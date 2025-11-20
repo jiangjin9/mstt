@@ -93,7 +93,7 @@ class ModuleStatistic(BaseRecipeAnalysis):
             logger.warning(f"No module analysis result, skipping dump data")
             return
         self.dump_data(df, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER,
-                       self.TABLE_MODULE_STATISTIC, index=False)
+                       table_name=self.TABLE_MODULE_STATISTIC, index=False)
 
     def save_csv(self, mapper_res):
         columns_to_merge = ['Parent Module', 'Module']

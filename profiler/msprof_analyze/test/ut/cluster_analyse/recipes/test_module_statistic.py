@@ -154,7 +154,7 @@ class TestModuleStatistic(unittest.TestCase):
             {"kernel_name": "k2", "kernel_ts": 31, "kernel_end": 35, "op_name": "op1", "op_ts": 15, "op_end": 40},
             {"kernel_name": "k3", "kernel_ts": 50, "kernel_end": 60, "op_name": "op2", "op_ts": 45, "op_end": 70}
         ])
-        root = self.analysis._build_node_tree(module_df, kernel_df)
+        root = self.analysis.build_node_tree(module_df, kernel_df)
         # 根节点应有1个子module节点mod1
         self.assertTrue(hasattr(root, 'children'))
         root_child = [c.name for c in root.children]
@@ -180,7 +180,7 @@ class TestModuleStatistic(unittest.TestCase):
         """测试_build_node_tree，module_df和kernel_df都为空时应返回None"""
         module_df = pd.DataFrame(columns=["startNs", "endNs", "name"])
         kernel_df = pd.DataFrame(columns=["kernel_name", "kernel_ts", "kernel_end", "op_name", "op_ts", "op_end"])
-        root = self.analysis._build_node_tree(module_df, kernel_df)
+        root = self.analysis.build_node_tree(module_df, kernel_df)
         self.assertIsNone(root)
 
     def test_create_root_node_when_module_and_kernel_df_given_then_min_max_used(self):
@@ -189,7 +189,7 @@ class TestModuleStatistic(unittest.TestCase):
         kernel_df = pd.DataFrame([
             {"kernel_name": "k1", "kernel_ts": 5, "kernel_end": 30, "op_name": "op1", "op_ts": 2, "op_end": 40}
         ])
-        root = self.analysis._create_root_node(module_df, kernel_df)
+        root = self.analysis.create_root_node(module_df, kernel_df)
         self.assertEqual(root.start, 2)
         self.assertEqual(root.end, 100)
         self.assertEqual(root.name, "")

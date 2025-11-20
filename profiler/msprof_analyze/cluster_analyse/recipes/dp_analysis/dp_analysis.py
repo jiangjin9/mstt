@@ -170,7 +170,7 @@ class DPAnalysis(BaseRecipeAnalysis):
     
     def save_db(self):
         '''save analysis results to db'''
-        self.dump_data(self.dp_events, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, self.TABLE_DB_NAME)
+        self.dump_data(self.dp_events, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, table_name=self.TABLE_DB_NAME)
         logger.info(f"DP events data saved to table {self.TABLE_DB_NAME} in database.")
     
     def generate_dp_plots(self):

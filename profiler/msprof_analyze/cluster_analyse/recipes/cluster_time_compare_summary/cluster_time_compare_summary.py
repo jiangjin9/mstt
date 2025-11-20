@@ -117,4 +117,4 @@ class ClusterTimeCompareSummary(BaseRecipeAnalysis):
 
     def save_db(self):
         self.dump_data(self.compare_result, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER,
-                       self.TABLE_CLUSTER_TIME_COMPARE_SUMMARY, index=False)
+                       table_name=self.TABLE_CLUSTER_TIME_COMPARE_SUMMARY, index=False)

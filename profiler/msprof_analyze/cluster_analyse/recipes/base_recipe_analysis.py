@@ -105,7 +105,11 @@ class BaseRecipeAnalysis(ABC):
             )
         )
 
-    def dump_data(self, data, file_name, table_name=None, index=True, custom_db_path=None):
+    def dump_data(self, data, file_name, **kwargs):
+        table_name = kwargs.get("table_name", None)
+        custom_db_path = kwargs.get("custom_db_path", None)
+        index = kwargs.get("index", True)
+        unit = kwargs.get("unit", None)
         if table_name:
             result_db = custom_db_path if custom_db_path else os.path.join(self.output_path, file_name)
             conn, cursor = DBManager.create_connect_db(result_db)
@@ -117,7 +121,7 @@ class BaseRecipeAnalysis(ABC):
         else:
             result_csv = os.path.join(self.output_path, file_name)
             if isinstance(data, pd.DataFrame):
-                data = convert_unit(data, self.DB_UNIT, self.UNIT)
+                data = convert_unit(data, self.DB_UNIT, unit if unit else self.UNIT)
                 data.to_csv(result_csv, index=index)
             else:
                 logger.error(f"Unknown dump data type: {type(data)}")
