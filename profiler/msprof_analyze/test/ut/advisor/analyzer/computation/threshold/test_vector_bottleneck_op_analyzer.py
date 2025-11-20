@@ -16,18 +16,18 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
-from msprof_analyze.advisor.analyzer.computation.vector_bottleneck_operator.vector_bottleneck_op_analyzer import VectorBottleneckOPAnalyzer
-from msprof_analyze.advisor.result.result import OptimzeResult
+from msprof_analyze.advisor.analyzer.computation.vector_bottleneck_operator.vector_bottleneck_op_analyzer import VectorBottleneckOPAnalyzer, OperatorPriority
+from msprof_analyze.advisor.result.result import OptimizeResult
 from msprof_analyze.advisor.display.html.priority_background_color import PriorityBackgroundColor
 
-class TestThresholdOPAnalyzer(unittest.TestCase):
+class TestVectorBottleneckOPAnalyzer(unittest.TestCase):
     def setUp(self):
         self.collection_path = "/path/to/collection"
-        self.analyzer = ThresholdOPAnalyzer(self.collection_path)
+        self.analyzer = VectorBottleneckOPAnalyzer(self.collection_path)
 
 
-    @patch('msprof_analyze.advisor.analyzer.computation.vector_bottleneck_operator.threshold_op_checker.ProfilingDataset')
-    @patch('msprof_analyze.advisor.analyzer.computation.vector_bottleneck_operator.threshold_op_checker.ThresholdOPChecker')
+    @patch('msprof_analyze.advisor.analyzer.computation.vector_bottleneck_operator.vector_bottleneck_op_analyzer.ProfilingDataset')
+    @patch('msprof_analyze.advisor.analyzer.computation.vector_bottleneck_operator.vector_bottleneck_op_analyzer.ThresholdOPChecker')
     def test_optimize(self, mock_checker, mock_dataset):
         mock_checker_instance = MagicMock()
         mock_checker.return_value = mock_checker_instance
@@ -41,20 +41,20 @@ class TestThresholdOPAnalyzer(unittest.TestCase):
         mock_checker_instance.get_name.return_value = 'CheckerName'
         mock_checker_instance.get_tune_op_list.return_value = ["TyneOp1", 'TuneOp2']
 
-        mock_result = MagicMock(sepc=OptimzeResult)
+        mock_result = MagicMock(sepc=OptimizeResult)
         self.analyzer.result = mock_result
         result = self.analyzer.optimize(rank=1, add_render_list=True)
         self.assertEqual(result, mock_result)
 
     def test_get_priority(self):
         mock_checker = MagicMock()
-        mock_checker.priority = 'high'
+        mock_checker.priority = OperatorPriority.HIGH
         self.assertEqual(self.analyzer.get_priority(mock_checker), PriorityBackgroundColor.high)
 
-        mock_checker.priority = 'mid'
+        mock_checker.priority = OperatorPriority.MEDIUM_LOW
         self.assertEqual(self.analyzer.get_priority(mock_checker), PriorityBackgroundColor.medium)
 
-        mock_checker.priority = 'low'
+        mock_checker.priority = OperatorPriority.LOW
         self.assertEqual(self.analyzer.get_priority(mock_checker), PriorityBackgroundColor.low)
 
 if __name__ == '__main__':

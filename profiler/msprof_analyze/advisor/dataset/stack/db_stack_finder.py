@@ -74,7 +74,7 @@ class DBStackFinder:
         api_str.value AS api_name,
         api.startNs / 1000.0 AS ts,
         (api.endNs - api.startNs) / 1000.0 AS dur,
-        GROUP_CONCAT(stack_str.value, ';') AS call_stack
+        GROUP_CONCAT(stack_str.value, ';\n') AS call_stack
     FROM task_connections tc
     JOIN PYTORCH_API api ON tc.api_conn_id = api.connectionId
     JOIN STRING_IDS api_str ON api.name = api_str.id

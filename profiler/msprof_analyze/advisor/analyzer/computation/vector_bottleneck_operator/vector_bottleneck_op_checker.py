@@ -143,9 +143,9 @@ class VectorBottleneckOPChecker(OperatorChecker):
 
     def get_step_time(self, profiling_dataset: ProfilingDataset) -> float:
         if profiling_dataset.data_type == Constant.TEXT:
-            return self.step_trace_time_last_step_time()
+            return self.step_trace_time_avg_step_time()
         elif profiling_dataset.data_type == Constant.DB:
-            return DBStepTimeFinder(profiling_dataset.op_summary.file_path).get_last_step_time()
+            return DBStepTimeFinder(profiling_dataset.op_summary.file_path).get_avg_step_time()
         return 0.0
 
     def get_operator_stack_info(self, profiling_dataset: ProfilingDataset, op_name_list: dict):
@@ -174,10 +174,8 @@ class VectorBottleneckOPChecker(OperatorChecker):
         for op_name, task_type in op_name_list.items():
             stack = stack_helper.get_task_stack_by_op_name([op_name], task_type)
             for stack_info in stack:
-                if '\n' in stack_info[-1]:
-                    break
-                stack_info[-1] = stack_info[-1].replace(';', ';\r\n')
-                stack_list.extend(stack)
+                stack_info[-1] = stack_info[-1].replace(';\n', ';\r\n')
+            stack_list.extend(stack)
         return stack_list
 
     def make_render(self, html_render, add_render_list=True, **kwargs):
@@ -327,14 +325,23 @@ class VectorBottleneckOPChecker(OperatorChecker):
                     return root
         return ""
     
-    def step_trace_time_last_step_time(self) -> float:
+    def step_trace_time_avg_step_time(self) -> float:
         profile_path = self.get_profile_path(self.collection_path)
         step_trace_time_path = os.path.join(profile_path, Constant.SINGLE_OUTPUT, Constant.STEP_TIME_CSV)
         csv_data = FileManager.read_csv_file(step_trace_time_path, StepTraceBean)
         if not csv_data:
             logger.info("step_trace_time.csv is empty:%s", step_trace_time_path)
             return 0.0
-        return csv_data[-1].step_time
+        valid_times = [
+            step.step_time for step in csv_data
+            if step.step_time is not None and isinstance(step.step_time, (int, float)) and step.step_time >= 0
+        ]
+        if valid_times:
+            total_time = sum(valid_times)
+            avg_time = total_time / len(valid_times)
+        else:
+            avg_time = 0.0
+        return avg_time
 
 class ExampleSuggestionChecker:
     _INPUT_SHAPE_LIMIT = "input_shape_limit"

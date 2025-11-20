@@ -30,17 +30,18 @@ class DBStepTimeFinder:
         self.related_table = Constant.TABLE_STEP_TIME
         self.step_time: float = 0.0
 
-    QUERY_STEP_TIME_SQL = """
-        SELECT startNs, endNs
+    QUERY_AVG_STEP_TIME_SQL = """
+        SELECT AVG(endNs - startNs) AS avg_step_time
         FROM STEP_TIME
-        ORDER BY id DESC
-        LIMIT 1;
+        WHERE startNs IS NOT NULL
+            AND endNs IS NOT NULL
+            AND endNs >= startNs
     """
 
     def get_last_step_time(self) -> float:
         if not DBManager.check_tables_in_db(self._db_path, self.related_table):
             return 0.0
-        if not self._query_step_time(self.QUERY_STEP_TIME_SQL):
+        if not self._query_step_time(self.QUERY_AVG_STEP_TIME_SQL):
             return 0.0
         return self.step_time
 
@@ -51,7 +52,7 @@ class DBStepTimeFinder:
             df = pd.read_sql(sql, conn)
             if df is None or df.empty:
                 return False
-            self.step_time = (df['endNs'] - df['startNs'])[0] / 1000
+            self.step_time = df['avg_step_time'][0] / 1000
             return True
         except Exception as e:
             logger.error("Error loading step time: {%s}", e)
