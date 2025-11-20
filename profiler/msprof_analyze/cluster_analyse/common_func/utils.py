@@ -70,8 +70,12 @@ def stdev(df, aggregated):
 
 
 def convert_unit(df: pd.DataFrame, src_unit, dst_unit):
+    if dst_unit == "Ms":
+        conversion_factor = 1000000.0
+    else:
+        conversion_factor = 1000.0
     df.loc[:, df.columns.str.endswith(src_unit)] = df.loc[:, df.columns.str.endswith(src_unit)].apply(
-        lambda x: x / 1000.0)
+        lambda x: x / conversion_factor)
     df = df.rename(columns=lambda x: x.replace(src_unit, "".join(["(", dst_unit, ")"])))
     return df
 
