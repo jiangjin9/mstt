@@ -70,7 +70,6 @@ export class TextLayer extends Layer {
                 dynamic: false, // 为了统一数据格式，没有实际作用
             }
         }));
-        if (options.transform.scale < 0.7 || textList.length === 0) return
         if (!this.widthPipeline || !this.cullPipeline || !this.finalizePipeline)
             this.buildComputePipeline()
         const atlas = this.textProgram.atlas
