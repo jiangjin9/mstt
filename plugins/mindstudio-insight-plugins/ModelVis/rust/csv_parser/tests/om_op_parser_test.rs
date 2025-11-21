@@ -30,7 +30,7 @@ mod om_op_parser_tests {
     #[test]
     fn test_parse_with_blank_type_om_op_csv() {
         let csv_data = r#"Index,OpType,NPUDump,DataType,Address,GroundTruth,DataType,TensorIndex,Shape,CosineSimilarity,MaxAbsoluteError,AccumulatedRelativeError,RelativeEuclideanDistance,KullbackLeiblerDivergence,StandardDeviation,MeanAbsoluteError,RootMeanSquareError,MaxRelativeError,MeanRelativeError,CompareFailReason
-        0,,Conv2D,float32,,NaN,NaN,0,"[1,3,224,224]",0.98,0.001,0.0001,0.0005,0.0002,0.001,0.0005,0.0007,0.001,NaN,NoFailure"#;
+        0,,,float32,,NaN,NaN,0,"[1,3,224,224]",0.98,0.001,0.0001,0.0005,0.0002,0.001,0.0005,0.0007,0.001,NaN,NoFailure"#;
         let cursor = Cursor::new(csv_data);
         let result = parse_csv_data::<_>(cursor);
         assert_eq!(result.unwrap_err().to_string(), "File is empty or has invalid data");
