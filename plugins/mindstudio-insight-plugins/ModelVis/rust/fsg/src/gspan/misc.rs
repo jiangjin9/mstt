@@ -90,7 +90,7 @@ pub fn get_backward<'a, 'b>(
             //   1. 有 B.label < A.label
             //   2. 当 B.label == A.label 时，有 e1_label < e_label
             //   3. 当 B.label == A.label && e1_label == e_label 时，需有 C.label <= B.label
-            // 按上面的逻辑伪代码应该是: 
+            // 按上面的逻辑伪代码应该是:
             //   若 g.key_opkey[&e1.from] < g.key_opkey[&e2.to] ||
             //     (g.key_opkey[&e1.from] == g.key_opkey[&e2.to] && e1.e_label < edge.e_label) ||
             //     (g.key_opkey[&e1.from] == g.key_opkey[&e2.to] && e1.e_label == edge.e_label && g.key_opkey[&e1.to] <= g.key_opkey[&e2.to]) 返回 edge
