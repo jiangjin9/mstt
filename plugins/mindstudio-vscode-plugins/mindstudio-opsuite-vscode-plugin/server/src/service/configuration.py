@@ -205,10 +205,33 @@ class SanitizerConfiguration(BaseConfiguration):
         return super().post_config(data_list)
 
     def default_config(self, project, op, config_type='sanitizer'):
-        return super().default_config(project, op, config_type)
+        base_config = super().default_config(project, op, config_type)
+        base_config[0]['user_options']['detection'] = {
+            'memcheck': 'default'
+        }
+        return base_config
 
     def _process_custom_options(self, process_data) -> list:
-        return []
+        user_options = process_data.get('user_options', {})
+        custom_options_parts = []
+        detection_opts = process_data.get('detection', {})
+        for detection_opt, options in detection_opts.items():
+            if options is None or options == '':
+                continue
+            custom_options_parts.append(f"-t {detection_opt}")
+            opts = [opt.strip() for opt in options.split(',') if opt.strip()]
+            for opt in opts:
+                if opt == 'default':
+                    continue
+                custom_options_parts.append(f"--{opt}=yes")
+
+        if 'log_level' in user_options:
+            custom_options_parts.append(f"--log-level={user_options['log_level']}")
+        if 'max_debug_size' in user_options:
+            custom_options_parts.append(f"--max-debug-size={user_options['max_debug_size']}")
+        if 'block-id' in user_options:
+            custom_options_parts.append(f"--block-id={user_options['block_id']}")
+        return custom_options_parts
 
 
 @register_config_process
