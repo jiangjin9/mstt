@@ -69,14 +69,14 @@ pub(crate) fn parse_om_op(path: &str) -> Result<Vec<OperatorDesc>, ParseError> {
 }
 
 fn invalid_str(str: &str, row_count: usize) -> bool {
-    str.is_empty() || check_csv_injection(&str, row_count)
+    check_csv_injection(&str, row_count)
 }
 
 fn invalid_operator(row_count: usize, operator: &OperatorDesc) -> bool {
-    invalid_str(&operator.name, row_count) ||
+    operator.name.is_empty() || invalid_str(&operator.name, row_count) ||
         invalid_str(&operator.op_type, row_count) ||
         invalid_str(&operator.data_type, row_count) ||
-        invalid_str(&operator.tensor_index, row_count) ||
+        operator.tensor_index.is_empty() || invalid_str(&operator.tensor_index, row_count) ||
         invalid_str(&operator.shape, row_count) ||
         invalid_str(&operator.cosine_similarity, row_count) ||
         invalid_str(&operator.max_absolute_error, row_count) ||
