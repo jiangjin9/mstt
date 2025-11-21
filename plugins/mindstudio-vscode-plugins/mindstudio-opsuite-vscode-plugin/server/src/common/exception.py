@@ -15,3 +15,6 @@ class ServerException(Exception):
 
 class InValidRequestException(ServerException):
     status_code = 400
+
+class ServerException(ServerException):
+    status_code = 500
