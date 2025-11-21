@@ -3,7 +3,7 @@
  */
 use crate::AppState;
 use ahash::{HashMap, HashMapExt};
-use parser::{parse_bin, Model};
+use parser::{parse_bin, Model, FileType};
 use serde::Serialize;
 use smartstring::alias::String;
 use std::collections::VecDeque;
@@ -13,7 +13,6 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 use tauri::{async_runtime, AppHandle, Emitter};
 use tauri_plugin_log::log;
-use crate::commands::Point;
 use crate::commands::utils::cache::{get_graph_cache_dir, get_subgraph_layout_cache_path,
                                     load_subgraph_layout, save_subgraph_layout, LayoutCacheEntry};
 use crate::commands::utils::check_path;
@@ -43,24 +42,27 @@ struct GraphQueueItem {
 pub struct GraphLayer {
     name: String,
     paths: PathList,
+    model_type: Option<String>,
     children: Vec<GraphLayer>,
 }
 
-fn layer_recursive(model: &Model, parent_list: &mut PathList) -> GraphLayer {
+fn layer_recursive(model: &Model, parent_list: &mut PathList, model_type: Option<String>) -> GraphLayer {
     let name = model.name.clone();
     parent_list.push(name.clone());
     let layer = if model.subgraphes.is_empty() {
         GraphLayer {
             name,
             paths: parent_list.clone(),
+            model_type,
             children: vec![],
         }
     } else {
         GraphLayer {
             name: model.name.clone(),
             paths: parent_list.clone(),
+            model_type,
             children: model.subgraphes.values()
-                .map(|graph| layer_recursive(graph, parent_list))
+                .map(|graph| layer_recursive(graph, parent_list, None))
                 .collect(),
         }
     };
@@ -78,12 +80,13 @@ pub async fn layout_bin(handle: AppHandle, path: String, state: tauri::State<'_,
 
     let s1 = Instant::now();
     check_path(&path)?;
+    let model_type = Some(String::from(FileType::from(path.as_str()).as_str()));
     let model = parse_bin(&path)?;
     log::info!("parse costs {:?}", s1.elapsed());
 
     // 计算子图层级结构
     let mut stack = vec![];
-    let layers = layer_recursive(&model, &mut stack);
+    let layers = layer_recursive(&model, &mut stack, model_type);
 
     let graph_dir = get_graph_cache_dir(path.as_str())?;
     async_runtime::spawn(async move {
