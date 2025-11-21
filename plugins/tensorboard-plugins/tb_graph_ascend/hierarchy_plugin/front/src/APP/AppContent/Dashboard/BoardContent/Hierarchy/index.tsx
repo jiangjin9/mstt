@@ -35,6 +35,8 @@ const Hierarchy = (params: HierarchyProps) => {
   const selectedNode = useGraphStore((state) => state.selectedNode);
   const setSelectedNode = useGraphStore((state) => state.setSelectedNode);
   const getCurrentSelection = useGraphStore((state) => state.getCurrentMetaData);
+  const hightLightMatchedNode = useGraphStore((state) => state.hightLightMatchedNode);
+  const setHightLightMatchedNode = useGraphStore((state) => state.setHightLightMatchedNode);
 
   // 使用自定义 Hook
   const { containerRef, graphRef, expanding } = useHierarchyGraph({
@@ -44,8 +46,10 @@ const Hierarchy = (params: HierarchyProps) => {
     selectedNode,
     currentMetaDir,
     currentMetaFile,
+    hightLightMatchedNode,
     setSelectedNode,
     getCurrentSelection,
+    setHightLightMatchedNode,
   });
 
   return (

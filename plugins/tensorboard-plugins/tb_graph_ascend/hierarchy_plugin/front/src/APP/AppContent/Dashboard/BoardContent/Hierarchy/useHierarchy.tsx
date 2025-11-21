@@ -51,22 +51,30 @@ interface UseHierarchyGraphProps {
   graphType: GRAPH_TYPE;
   currentMetaDir: string | null;
   currentMetaFile: string | null;
-  getCurrentSelection: () => any;
-  messageApi: any; // 可替换为具体类型
+  messageApi: any;
   colors: PrecisionColorType;
   selectedNode: string;
+  hightLightMatchedNode: {
+    nodeName: string;
+    nodeType: GRAPH_TYPE;
+  };
+
+  getCurrentSelection: () => any;
   setSelectedNode: (node: string) => void;
+  setHightLightMatchedNode: (node: { nodeName: string; nodeType: GRAPH_TYPE }) => void;
 }
 
 export const useHierarchyGraph = ({
   graphType,
   currentMetaDir,
   currentMetaFile,
-  getCurrentSelection,
+  hightLightMatchedNode,
   messageApi,
   colors,
   selectedNode,
   setSelectedNode,
+  getCurrentSelection,
+  setHightLightMatchedNode,
 }: UseHierarchyGraphProps) => {
   const containerRef = useRef<SVGGElement>(null);
   const graphRef = useRef<SVGSVGElement>(null);
@@ -346,10 +354,13 @@ export const useHierarchyGraph = ({
       needChangeNodeCenter.current = true;
     }
     // 高亮匹配的节点
-    // if (graphType !== 'Single') {
-    //   const matchedNodes = hierarchyObject[nodeName]?.matchedNodeLink;
-    //   this.hightLightMatchedNode?.(matchedNodes, this.graphType);
-    // }
+    if (graphType !== 'Single') {
+      const matchedNodes = hierarchyObject[nodeName]?.matchedNodeLink;
+      setHightLightMatchedNode({
+        nodeName: matchedNodes?.[matchedNodes?.length - 1],
+        nodeType: graphType,
+      });
+    }
     //this.set('hightLightNodeName', selectedNode); // 设置高亮节点
   };
 
@@ -524,6 +535,13 @@ export const useHierarchyGraph = ({
       renderGraph(hierarchyObject, selectedNode);
     }
   }, [hierarchyObjectRef.current, colors, selectedNode]);
+
+  useEffect(() => {
+    const { nodeName, nodeType } = hightLightMatchedNode;
+    if (nodeName && nodeType !== graphType) {
+      renderGraph(hierarchyObjectRef.current, nodeName);
+    }
+  }, [hightLightMatchedNode]);
 
   return {
     expanding,

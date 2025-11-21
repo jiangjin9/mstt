@@ -20,6 +20,7 @@ import type { ApiResponse } from '../common/type';
 import type { GraphConfigType, FileInfoListType } from './types/useGraphStore';
 import type { DefaultOptionType } from 'antd/es/select';
 import type { CurrentMetaDataType } from '../common/type';
+import { GRAPH_TYPE } from '../common/constant';
 
 interface GraphStorType {
     messageApi: any;
@@ -33,6 +34,10 @@ interface GraphStorType {
     currentLang: 'zh-CN' | 'en';
 
     selectedNode: string;
+    hightLightMatchedNode: {
+        'nodeName': string;
+        'nodeType': GRAPH_TYPE;
+    };
 
     fileInfoList: ApiResponse<FileInfoListType>;
     metaDirOptions: DefaultOptionType[];
@@ -61,6 +66,7 @@ interface GraphStorType {
     setCurrentLang: (lang: 'zh-CN' | 'en') => void;
 
     setSelectedNode: (node: string) => void;
+    setHightLightMatchedNode: (node: { 'nodeName': string; 'nodeType': GRAPH_TYPE; }) => void;
 
     updateCurrentMetaFileByDir: (dir: string) => void;
 
@@ -83,6 +89,10 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
     currentLang: "zh-CN",
 
     selectedNode: "",
+    hightLightMatchedNode: {
+        'nodeName': "",
+        'nodeType': GRAPH_TYPE.NPU,
+    },
 
     fileInfoList: {} as ApiResponse<FileInfoListType>,
     metaDirOptions: [] as DefaultOptionType[],
@@ -124,6 +134,7 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
     setCurrentLang: (lang: 'zh-CN' | 'en') => set({ currentLang: lang }),
 
     setSelectedNode: (node: string) => set({ selectedNode: node }),
+    setHightLightMatchedNode: (node: { 'nodeName': string; 'nodeType': GRAPH_TYPE; }) => set({ hightLightMatchedNode: node }),
 
     updateCurrentMetaFileByDir: (dir: string) => {
         const type = get().fileInfoList?.data?.[dir]?.type as GraphStorType['currentMetaFileType'];
@@ -182,7 +193,7 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
                 const microStepOptions = Array.from({ length: Number(data?.microSteps) + 1 }, (_, index) => ({
                     label: index === 0 ? 'ALL' : String(index - 1),
                     value: index - 1,
-                }));          
+                }));
                 set({ microStepOptions: microStepOptions });
             }
             if (data?.steps && data?.steps?.length > 0) {
