@@ -31,7 +31,7 @@ pub mod dot;
 use dot::*;
 
 mod dispatch;
-use dispatch::{FileType, FileType::*};
+pub use dispatch::{FileType, FileType::*};
 
 pub mod str_ext;
 pub use str_ext::StrExt;
@@ -45,29 +45,26 @@ use crate::om_json::parse_om_json;
 pub type StdString = String;
 
 pub fn parse_bin(path: &str) -> Result<Model> {
-    if path.ends_with(".pbtxt") {
-        let mut model = parse_onnx_pbtxt(path)?;
-        model.populate_node_connections();
-        return Ok(model);
-    }
-
-    if path.ends_with(".dot") {
-        let content = read_dot(path)?;
-        let mut model = parse_dot(&content)?;
-        model.populate_node_connections();
-        return Ok(model);
-    }
-
-    if path.ends_with(".json") {
-        let mut model = parse_om_json(path)?;
-        model.populate_node_connections();
-        return Ok(model);
-    }
-
     match FileType::from(path) {
         ONNX => parse_onnx(path),
         MindIR => parse_mindir(path),
         GeIR => parse_geir(path),
+        PBTXT => {
+            let mut model = parse_onnx_pbtxt(path)?;
+            model.populate_node_connections();
+            Ok(model)
+        },
+        DOT => {
+            let content = read_dot(path)?;
+            let mut model = parse_dot(&content)?;
+            model.populate_node_connections();
+            Ok(model)
+        },
+        OmJson => {
+            let mut model = parse_om_json(path)?;
+            model.populate_node_connections();
+            Ok(model)
+        }
         Unsupported => Err(anyhow!(format!("Unsupported FileType: {path:?}"))),
     }
 }
