@@ -25,6 +25,7 @@ import {
   BENCH_STROKE_COLOR,
   DURATION_TIME,
   GRAPH_TYPE,
+  MOVE_STEP,
   NO_MATCHED_NODE_COLOR,
   NODE_TYPE,
   NODE_TYPE_STYLES,
@@ -55,13 +56,14 @@ interface UseHierarchyGraphProps {
   colors: PrecisionColorType;
   selectedNode: string;
   hightLightMatchedNode: {
-    nodeName: string;
-    nodeType: GRAPH_TYPE;
+    [key: string]: string;
   };
 
   getCurrentSelection: () => any;
   setSelectedNode: (node: string) => void;
-  setHightLightMatchedNode: (node: { nodeName: string; nodeType: GRAPH_TYPE }) => void;
+  setHightLightMatchedNode: (hightLightMatchedNode: {
+    [key in GraphType]?: string;
+  }) => void;
 }
 
 export const useHierarchyGraph = ({
@@ -315,7 +317,7 @@ export const useHierarchyGraph = ({
   ) => {
     if (!containerRef.current) return;
     const prefix = PREFIX_MAP[graphType];
-    const selectedNodeName = selectedNode.startsWith(prefix) ? selectedNode : `${prefix}${selectedNode}`;
+    const selectedNodeName = selectedNode?.startsWith(prefix) ? selectedNode : `${prefix}${selectedNode}`;
     const config = { colors, isOverflowFilter: false, graphType };
     const renderData = preProcessData(hierarchyObject, selectedNodeName, config, transform);
     const containerD3 = d3.select(containerRef.current);
@@ -356,9 +358,10 @@ export const useHierarchyGraph = ({
     // 高亮匹配的节点
     if (graphType !== 'Single') {
       const matchedNodes = hierarchyObject[nodeName]?.matchedNodeLink;
+      const matchedNodesName = matchedNodes[matchedNodes.length - 1];
       setHightLightMatchedNode({
-        nodeName: matchedNodes?.[matchedNodes?.length - 1],
-        nodeType: graphType,
+        [graphType]: selectedNode,
+        [graphType === GRAPH_TYPE.NPU ? GRAPH_TYPE.BENCH : GRAPH_TYPE.NPU]: matchedNodesName,
       });
     }
     //this.set('hightLightNodeName', selectedNode); // 设置高亮节点
@@ -417,7 +420,9 @@ export const useHierarchyGraph = ({
   const bindEventListener = (container: SVGGElement, graph: SVGSVGElement) => {
     const cleanSelectedNodeEvent = bindSelectedNodeEvent(container);
     const cleanChangeNodeExpandStateEvent = bindChangeNodeExpandStateEvent(container, graph);
+    const cleanWheelEvent = bindWheelEvent(container, graph);
     return () => {
+      cleanWheelEvent();
       cleanSelectedNodeEvent();
       cleanChangeNodeExpandStateEvent();
     };
@@ -493,7 +498,6 @@ export const useHierarchyGraph = ({
     const onDoubleClickGraphEvent = (event: any) => {
       event.preventDefault();
     };
-
     const throttleDoubleClickNodeEvent = throttle(onDoubleClickNodeEvent, 16);
     document.addEventListener('changeMatchNodeExpandState', throttleDoubleClickNodeEvent);
     container.addEventListener('dblclick', throttleDoubleClickNodeEvent);
@@ -502,6 +506,23 @@ export const useHierarchyGraph = ({
       container.removeEventListener('dblclick', throttleDoubleClickNodeEvent);
       graph?.removeEventListener('dblclick', onDoubleClickGraphEvent);
       document.removeEventListener('changeMatchNodeExpandState', throttleDoubleClickNodeEvent);
+    };
+  };
+
+  const bindWheelEvent = (container: SVGGElement, graph: SVGSVGElement) => {
+    const onwheelEvent = (event: any) => {
+      const transformStr = container?.getAttribute('transform') || '';
+      const transform = parseTransform(transformStr);
+      const delta = event.deltaY > 0 ? -MOVE_STEP : MOVE_STEP;
+      transform.y = transform.y + delta;
+      changeGraphPosition(container as unknown as HTMLElement, transform.x, transform.y, transform.scale);
+      // const newTransform = d3.zoomIdentity.translate(transform.x, transform.y).scale(transform.scale);
+      // this.minimap?.zoom(newTransform);
+    };
+    const throttleWheelEvent = throttle(onwheelEvent, 16);
+    graph?.addEventListener('wheel', throttleWheelEvent);
+    return () => {
+      graph?.removeEventListener('wheel', throttleWheelEvent);
     };
   };
 
@@ -537,10 +558,8 @@ export const useHierarchyGraph = ({
   }, [hierarchyObjectRef.current, colors, selectedNode]);
 
   useEffect(() => {
-    const { nodeName, nodeType } = hightLightMatchedNode;
-    if (nodeName && nodeType !== graphType) {
-      renderGraph(hierarchyObjectRef.current, nodeName);
-    }
+    const hightLightNodeName = hightLightMatchedNode[graphType];
+    renderGraph(hierarchyObjectRef.current, hightLightNodeName);
   }, [hightLightMatchedNode]);
 
   return {
