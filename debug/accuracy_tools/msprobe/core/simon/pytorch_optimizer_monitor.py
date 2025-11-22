@@ -1,6 +1,6 @@
 import torch
 from abc import ABC, abstractmethod
-from collections import namedtuple
+from collections import defaultdict, namedtuple
 
 from .base_monitor import BaseMonitor
 
@@ -52,16 +52,28 @@ class GeneralOptimizerMon(OptimizerMon):
 
 
 class PyTorchOptimizerMonitor(BaseMonitor):
-    def __init__(self, config, writer):
-        super().__init__(config, writer)
+    def __init__(self):
+        super().__init__()
         self.optimizer_mon = None
         self.optimizer_context = defaultdict(lambda: type('obj', (object,), {'step': 0, 'metric_dict': {}}))
         self.param2name = {}
         self.name2param = {}
         self.pre_step_hooks = []
         self.post_step_hooks = []
+        self.params_have_main_grad = False
 
-    def start(self, model, optimizer):
+    def set_config(self, config):
+        normalized_config = config.get("optimizer", config) if isinstance(config, dict) else config
+        super().set_config(normalized_config)
+        if isinstance(normalized_config, dict):
+            self.params_have_main_grad = bool(normalized_config.get("params_have_main_grad", False))
+
+    def start(self, model=None, optimizer=None, **context):
+        self.set_context(model=model, optimizer=optimizer, **context)
+        model = model or self._context.get("model")
+        optimizer = optimizer or self._context.get("optimizer")
+        if model is None or optimizer is None:
+            raise ValueError("Model and optimizer must be provided to start PyTorchOptimizerMonitor")
         self.optimizer_mon = OptimizerMonFactory.create_optimizer_mon(optimizer)
         self._register_param_name(model)
         self.hook_optimizer(optimizer)

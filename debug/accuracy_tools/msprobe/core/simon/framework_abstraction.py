@@ -18,7 +18,9 @@ _MONITOR_REGISTRY: Dict[str, Dict[str, MonitorTarget]] = {
         "module": "msprobe.core.simon.pytorch_module_monitor:ModuleMonitor",
         "optimizer": "msprobe.core.simon.pytorch_optimizer_monitor:PyTorchOptimizerMonitor",
     },
-    Const.MS_FRAMEWORK: {},
+    Const.MS_FRAMEWORK: {
+        "module": "msprobe.core.simon.mindspore_module_monitor:MindSporeModuleMonitor",
+    },
 }
 
 # Registry for monitors that are framework agnostic.
@@ -107,9 +109,27 @@ def list_monitors(framework: Optional[str] = None) -> Iterable[str]:
     return sorted(names)
 
 
-def create_monitor(framework: str, monitor_type: str, config: Dict[str, Any]) -> BaseMonitor:
+def _prepare_monitor_config(monitor_type: str, config: Any) -> Optional[Dict[str, Any]]:
+    if config is None:
+        return None
+    if not isinstance(config, dict):
+        raise ValueError(f"Monitor '{monitor_type}' config must be a dictionary.")
+    if not config.get("enabled", True):
+        return None
+
+    filtered = {k: v for k, v in config.items() if k != "enabled"}
+    if monitor_type in filtered:
+        return filtered
+    return {monitor_type: filtered}
+
+
+def create_monitor(framework: str, monitor_type: str, config: Any) -> Optional[BaseMonitor]:
+    prepared_config = _prepare_monitor_config(monitor_type, config)
+    if prepared_config is None:
+        return None
+
     key = _normalise_monitor_type(monitor_type)
-    factory = None
+    factory: Optional[MonitorTarget] = None
     if framework in _MONITOR_REGISTRY:
         factory = _MONITOR_REGISTRY[framework].get(key)
     if factory is None:
@@ -121,4 +141,7 @@ def create_monitor(framework: str, monitor_type: str, config: Dict[str, Any]) ->
             f"Available monitors: {available}"
         )
     monitor_cls = _ensure_factory(factory)
-    return monitor_cls(config)
+    monitor = monitor_cls()
+    if hasattr(monitor, "set_config"):
+        monitor.set_config(prepared_config)  # type: ignore[attr-defined]
+    return monitor

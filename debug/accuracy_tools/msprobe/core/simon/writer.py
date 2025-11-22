@@ -10,14 +10,25 @@ CSVWriter
 
 import csv
 import os
-from typing import Dict, Any, List
-from datetime import datetime
+import threading
+from queue import Queue
+from typing import Dict, Any, List, Optional
+from datetime import datetime, timezone
 
 class CSVWriter:
-    def __init__(self, out_dir: str = "simon_output"):
+    def __init__(self, out_dir: str = "simon_output", rank: int = 0, async_write: bool = False):
         self.out_dir = out_dir
-        os.makedirs(self.out_dir, exist_ok=True)
-        self._known_fields = {}  # monitor_name -> list of fields (header order)
+        self.rank = rank
+        self.rank_dir = os.path.join(self.out_dir, f"rank_{self.rank}")
+        os.makedirs(self.rank_dir, exist_ok=True)
+        self._known_fields = {}  # slug -> list of fields (header order)
+        self._async = async_write
+        self._queue: Optional[Queue] = Queue() if async_write else None
+        self._stop_event = threading.Event()
+        self._worker: Optional[threading.Thread] = None
+        if async_write:
+            self._worker = threading.Thread(target=self._run_worker, daemon=True)
+            self._worker.start()
 
     def _normalize_fieldname(self, k: str) -> str:
         return k
@@ -27,18 +38,27 @@ class CSVWriter:
         monitor_data: {
             "monitor": str,
             "rank": int,
+            "step": int,
             "rows": [ {key:val, ...}, ... ]
         }
         """
+        if self._async and self._queue is not None:
+            self._queue.put(monitor_data)
+            return None
+        return self._write_monitor_data_sync(monitor_data)
+
+    def _write_monitor_data_sync(self, monitor_data: Dict[str, Any]):
         monitor_name = monitor_data.get("monitor", "monitor")
-        fname = f"monitor_{monitor_name}.csv"
-        out_path = os.path.join(self.out_dir, fname)
+        slug = monitor_data.get("slug", monitor_name)
+        step = monitor_data.get("step", "unknown")
+        fname = f"{slug}_step_{step}.csv"
+        out_path = os.path.join(self.rank_dir, fname)
         rows = monitor_data.get("rows", [])
         if not rows:
             return out_path
 
         # determine header: union of existing header and keys in rows, maintain order
-        existing = self._known_fields.get(monitor_name, None)
+        existing = self._known_fields.get(slug, None)
         # union fields
         fields = []
         # base fields for prefix
@@ -67,7 +87,7 @@ class CSVWriter:
             fields = ordered
 
         # save known fields
-        self._known_fields[monitor_name] = fields
+        self._known_fields[slug] = fields
 
         file_exists = os.path.exists(out_path)
         # write
@@ -85,9 +105,30 @@ class CSVWriter:
                 if "rank" not in out_row:
                     out_row["rank"] = monitor_data.get("rank", "")
                 if "ts" not in out_row:
-                    out_row["ts"] = datetime.now(datetime.timezone.utc).timestamp()
+                    out_row["ts"] = datetime.now(timezone.utc).timestamp()
                 if "step" not in out_row:
                     out_row["step"] = r.get("step", "")
                 writer.writerow(out_row)
 
         return out_path
+
+    def _run_worker(self):
+        assert self._queue is not None
+        while not self._stop_event.is_set() or not self._queue.empty():
+            try:
+                item = self._queue.get(timeout=0.1)
+            except Exception:
+                continue
+            try:
+                self._write_monitor_data_sync(item)
+            finally:
+                self._queue.task_done()
+
+    def close(self):
+        if not self._async:
+            return
+        self._stop_event.set()
+        if self._queue is not None:
+            self._queue.join()
+        if self._worker is not None:
+            self._worker.join(timeout=1)
