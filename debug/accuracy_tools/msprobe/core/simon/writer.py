@@ -15,12 +15,14 @@ from queue import Queue
 from typing import Dict, Any, List, Optional
 from datetime import datetime, timezone
 
+from msprobe.core.common.file_utils import make_dir
+
 class CSVWriter:
     def __init__(self, out_dir: str = "simon_output", rank: int = 0, async_write: bool = False):
         self.out_dir = out_dir
         self.rank = rank
         self.rank_dir = os.path.join(self.out_dir, f"rank_{self.rank}")
-        os.makedirs(self.rank_dir, exist_ok=True)
+        make_dir(self.rank_dir)
         self._known_fields = {}  # slug -> list of fields (header order)
         self._async = async_write
         self._queue: Optional[Queue] = Queue() if async_write else None

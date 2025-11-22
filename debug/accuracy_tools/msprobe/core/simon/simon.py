@@ -36,6 +36,7 @@ class Simon:
             rank=self.rank,
             async_write=bool(self.config.get("async_write", False)),
         )
+        self._writer_closed = False
 
     def _load_config(self, config_path: str) -> Dict[str, Any]:
         return load_json(config_path)
@@ -82,7 +83,12 @@ class Simon:
         """
         Determines if data should be collected at the current step.
         """
-        return self.start_step <= self.current_step < self.stop_step
+        if not (self.start_step <= self.current_step < self.stop_step):
+            return False
+        if self.step_interval <= 1:
+            return True
+        # Collect every `step_interval` starting from start_step.
+        return (self.current_step - self.start_step) % self.step_interval == 0
 
     def should_save(self) -> bool:
         """
@@ -97,8 +103,14 @@ class Simon:
         """
         if self.target_ranks and self.rank not in self.target_ranks:
             return
+        static_ctx = {
+            "rank": self.rank,
+            "output_dir": self.config.get("output_dir", "./"),
+            "step_provider": lambda: self.current_step,
+        }
+        static_ctx.update(context)
         for monitor in self.monitors:
-            monitor.start(model=model, optimizer=optimizer, rank=self.rank, **context)
+            monitor.start(model=model, optimizer=optimizer, **static_ctx)
 
     def stop(self):
         """
@@ -108,9 +120,10 @@ class Simon:
             return
         for monitor in self.monitors:
             monitor.stop()
-        self.writer.close()  # Changed from save() to close()
+        self._flush_pending(force=True)
+        self._close_writer()
 
-    def _flush_pending(self) -> None:
+    def _flush_pending(self, force: bool = False) -> None:
         if not self._pending_rows:
             return
         for slug, rows in list(self._pending_rows.items()):
@@ -124,4 +137,13 @@ class Simon:
                 "rows": rows,
             }
             self.writer.write_monitor_data(monitor_data)
-            self._pending_rows[slug] = []
+            if force:
+                self._pending_rows[slug] = []
+
+    def _close_writer(self) -> None:
+        if self._writer_closed:
+            return
+        try:
+            self.writer.close()
+        finally:
+            self._writer_closed = True

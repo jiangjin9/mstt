@@ -99,6 +99,16 @@ def register_monitor(
     registry[key] = factory
 
 
+def register_monitor_decorator(monitor_type: str, framework: Optional[str] = None):
+    """
+    Decorator form of register_monitor for user-defined monitors.
+    """
+    def decorator(cls_or_fn):
+        register_monitor(monitor_type, cls_or_fn, framework=framework)
+        return cls_or_fn
+    return decorator
+
+
 def list_monitors(framework: Optional[str] = None) -> Iterable[str]:
     names = set(_COMMON_MONITORS.keys())
     if framework is None:

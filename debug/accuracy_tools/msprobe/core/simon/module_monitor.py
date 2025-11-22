@@ -36,6 +36,7 @@ class ModuleMonitor(BaseMonitor):
         super().set_config(config)
         self._validate_config()
         self.ops = self.config["module"].get("ops", ["min", "max", "mean", "norm", "nans"])
+        self._configure_ops(self.ops)
 
     def _validate_config(self) -> None:
         if "module" not in self.config:
@@ -107,22 +108,3 @@ class ModuleMonitor(BaseMonitor):
             for i, tensor in enumerate(tensors):
                 if FmkAdp.is_tensor(tensor):
                     data[f"{prefix}_{i}"] = self._compute_stats(tensor)
-
-    def _compute_stats(self, tensor: Any) -> Dict[str, float]:
-        arr = FmkAdp.asnumpy(tensor).reshape(-1)
-        stats: Dict[str, float] = {}
-        for op in self.ops:
-            try:
-                if op == "min":
-                    stats[op] = float(torch.min(tensor).cpu())
-                elif op == "max":
-                    stats[op] = float(torch.max(tensor).cpu())
-                elif op == "mean":
-                    stats[op] = float(torch.mean(tensor).cpu())
-                elif op == "norm":
-                    stats[op] = float(torch.linalg.norm(tensor).cpu())
-                elif op == "nans":
-                    stats[op] = float(torch.isnan(tensor).sum().cpu())
-            except Exception:
-                stats[op] = float("nan")
-        return stats
