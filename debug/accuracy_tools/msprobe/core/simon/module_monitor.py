@@ -82,9 +82,10 @@ class ModuleMonitor(BaseMonitor):
 
     def _register_hooks(self, model: Any) -> None:
         module_config = self.config["module"]
-        targets = set(module_config["targets"])
+        targets = module_config["targets"]  # 保持为列表，用于关键词匹配
         for name, module in _iter_named_modules(model):
-            if name in targets:
+            # 关键词匹配：只要模块名中包含任意一个关键词即可命中
+            if any(keyword in name for keyword in targets):
                 self.register_hook(module, name)
 
     def register_hook(self, module: Any, module_name: str) -> None:  # pragma: no cover - to be implemented by subclasses
