@@ -56,8 +56,9 @@ export const drawThumbnail = () => {
 export const workerNewProj = (data: NodesEdges) =>
     WebWorker.postMessage({ type: "new-proj", data })
 
-export const workerTransform = (translate: Translate, zoom: number) =>
+export const workerTransform = (translate: Translate, zoom: number) => {
     WebWorker.postMessage({ type: "transform", translate, zoom })
+}
 
 type MainThreadResizePayload = Omit<ResizePayload, "type">
 export const workerResize = (payload: MainThreadResizePayload) => {
@@ -99,20 +100,33 @@ export const workerToggleTheme = (theme: Theme) =>
 export const workerSearch = (query: string) =>
     WebWorker.postMessage({ type: "search", query })
 
-export const workerHitTest = (clientX: number, clientY: number, allGraphs: LayoutRet, translateCache: { [key: string]: Translate }) =>
-    WebWorker.postMessage({ type: "hit-test", clientX, clientY, allGraphs, translateCache })
+export const workerHitTest = (clientX: number, clientY: number) =>
+    WebWorker.postMessage({ type: "hit-test", clientX, clientY })
 
-export const workerHighlight = (target: RenderNode | RenderEdge) =>
+export const workerHighlight = (target: HitTestResult[]) =>
     WebWorker.postMessage({ type: "highlight", target })
 
 export const workerToggleDynOp = (mark: boolean) =>
     WebWorker.postMessage({ type: "toggle-dyn-op", mark })
 
-export const workerInitFsgs = (fsgs: string[][]) =>
-    WebWorker.postMessage({ type: "init-fsgs", fsgs })
+export const workerInitFsgs = (fsgNodes: FsgTableRow['nodes'], fsgEdges: FsgTableRow['edges']) => {
+    WebWorker.postMessage({ type: "init-fsgs", fsgNodes, fsgEdges })
+}
 
 export const workerToggleFsgs = (display: boolean) =>
     WebWorker.postMessage({ type: "toggle-fsgs", display })
 
 export const workerCleanUp = () =>
     WebWorker.postMessage({ type: "destroy" })
+
+export const workerChangeThumbnailView = (width: number, height: number) => {
+    WebWorker.postMessage({ type: "changeThumbnailView", width, height })
+}
+
+export const workerChangeThumbnailScroll = (scrollLeft: number, scrollTop: number) => {
+    WebWorker.postMessage({ type: "changeThumbnailScroll", scrollLeft, scrollTop })
+}
+
+export const workerMoveThumbnailRect = () => {
+    WebWorker.postMessage({ type: "moveThumbnailRect" })
+}
