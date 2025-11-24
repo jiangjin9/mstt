@@ -88,6 +88,7 @@ type LayoutRet = {
     children: LayoutRet[]
     name: string
     paths: string[]
+    model_type: ModelType
 }
 
 type Clusters = {
@@ -164,4 +165,12 @@ type ThumbnailInfo = {
     translateX: number
     translateY: number
     scale: number
+}
+
+type ExpandGraphData = {
+    [key: string]: {
+        [key: string]: {
+            [key: string]: string
+        }
+    }
 }

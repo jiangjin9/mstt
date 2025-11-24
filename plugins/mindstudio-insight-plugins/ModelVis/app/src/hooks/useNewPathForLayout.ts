@@ -31,23 +31,26 @@ import {
     dynamicNodesAtom,
     showThumbnailAtom,
     graphDataAtom,
+    expandGraphDataAtom,
 } from "stores"
 import { useRecentProjectStorage } from "stores/useRecentProjectStorage"
+import { ModelType } from "types/enum"
 
 type LayoutNewPath = (path: string | null) => Promise<void>
 
 export const useNewPathForLayout = (): LayoutNewPath => {
     const [modelPath, setModelPath] = useAtom(modelPathAtom)
     const history = useSelectionHistory()
-    const setCurrentGraphAtom = useSetAtom(currentGraphAtom)
-    const setGraphTreeAtom = useSetAtom(graphTreeAtom)
+    const setCurrentGraph = useSetAtom(currentGraphAtom)
+    const setGraphTree = useSetAtom(graphTreeAtom)
     const setGraphData = useSetAtom(graphDataAtom)
     const setDynamicVisible = useSetAtom(dynamicVisibleAtom)
     const setDynamicNodes = useSetAtom(dynamicNodesAtom)
     const setFsgPanelVisible = useSetAtom(fsgPanelVisibleAtom)
     const setFsgsVisible = useSetAtom(fsgVisibleAtom)
-    const setShowThumbnailAtom = useSetAtom(showThumbnailAtom)
+    const setShowThumbnail = useSetAtom(showThumbnailAtom)
     const setTranslate = useSetAtom(translateAtom)
+    const setExpandGraphData = useSetAtom(expandGraphDataAtom)
     const [, , , resetZoom] = useZoom()
     const setLoading = useSetAtom(loadingAtom)
     const { recentProjCacheAdd } = useRecentProjectStorage()
@@ -62,19 +65,20 @@ export const useNewPathForLayout = (): LayoutNewPath => {
 
         const start = performance.now()
         history.clear()
-        setCurrentGraphAtom({ children: [], name: '', paths: [] })
+        setCurrentGraph({ children: [], name: '', paths: [], model_type: ModelType.Unsupported })
         setGraphData({})
         setDynamicVisible(false)
         setDynamicNodes(null)
         setFsgsVisible(false)
-        setShowThumbnailAtom(false)
+        setShowThumbnail(false)
+        setExpandGraphData({})
 
         let res = null
         try {
             res = await invoke<LayoutRet>("layout_bin", { path })
             if (res !== null) {
-                setCurrentGraphAtom(res)
-                setGraphTreeAtom(res)
+                setCurrentGraph(res)
+                setGraphTree(res)
                 recentProjCacheAdd(path)
 
                 resetZoom()

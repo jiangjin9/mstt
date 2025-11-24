@@ -117,7 +117,7 @@ const SubGraphList = ({ height, isOpen, selectedKeys, setSelectedKeys }: SubGrap
       } else {
         setTranslate(translateCache[selectedKeys[0].join('')])
       }
-      setCurrentGraph({ name: selectGraphData.model.name, paths: selectGraphData.paths, children: [] })
+      setCurrentGraph({ name: selectGraphData.model.name, paths: selectGraphData.paths, children: [], model_type: graphTree.model_type })
       setLoading(false)
     }
   }, [selectedKeys, graphData])
