@@ -70,7 +70,7 @@ class CommunicationGroupMap(BaseRecipeAnalysis):
 
     def save_db(self):
         self.dump_data(self.group_df, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER,
-                       Constant.TABLE_COMMUNICATION_GROUP_MAPPING, index=False)
+                       table_name=Constant.TABLE_COMMUNICATION_GROUP_MAPPING, index=False)
 
     def _mapper_func(self, data_map, analysis_class):
         # read CommAnalyzerTime table

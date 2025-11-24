@@ -123,7 +123,7 @@ class SlowRankAnalysis(BaseRecipeAnalysis):
             logger.error("SlowRank analysis is not supported for notebook export type.")
 
     def save_db(self, perpector_df):
-        self.dump_data(perpector_df, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, "SlowRank")
+        self.dump_data(perpector_df, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, table_name="SlowRank")
 
     def save_notebook(self, perpector_df):
         self.dump_data(perpector_df, "rank_stats.csv")

@@ -98,12 +98,13 @@ class ComputeOpSum(BaseRecipeAnalysis):
         self.add_helper_file("cluster_display.py")
 
     def save_db(self):
-        self.dump_data(self.all_rank_stats, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, self.TABLE_ALL_RANK_STATS)
+        self.dump_data(self.all_rank_stats, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER,
+                       table_name=self.TABLE_ALL_RANK_STATS)
         self.dump_data(self.per_rank_stats_by_optype, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER,
-                       self.TABLE_PER_RANK_STATS_BY_OPTYPE)
+                       table_name=self.TABLE_PER_RANK_STATS_BY_OPTYPE)
         if not self.exclude_op_name:
             self.dump_data(self.per_rank_stats_by_opname, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER,
-                       self.TABLE_PER_RANK_STATS_BY_OPNAME)
+                           table_name=self.TABLE_PER_RANK_STATS_BY_OPNAME)
 
     def _mapper_func(self, data_map, analysis_class):
         profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)

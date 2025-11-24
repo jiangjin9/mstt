@@ -270,4 +270,4 @@ class ClusterTimeSummary(BaseRecipeAnalysis):
 
     def save_db(self):
         self.dump_data(self.stats_data, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER,
-                       Constant.TABLE_CLUSTER_TIME_SUMMARY, index=False)
+                       table_name=Constant.TABLE_CLUSTER_TIME_SUMMARY, index=False)

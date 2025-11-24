@@ -105,8 +105,8 @@ class SlowRankPPStageAnalysis(BaseRecipeAnalysis):
             logger.error("SlowRank PPstage is not supported for notebook export type.")
 
     def save_db(self):
-        self.dump_data(self.p2p_vote_result, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, "P2PAnalysisResult")
-        self.dump_data(self.pp_vote_result, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, "PPAnalysisResult")
+        self.dump_data(self.p2p_vote_result, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, table_name="P2PAnalysisResult")
+        self.dump_data(self.pp_vote_result, Constant.DB_CLUSTER_COMMUNICATION_ANALYZER, table_name="PPAnalysisResult")
     
     def map_rank_pp_stage(self):
         tp_size = self.distributed_args.get(self.TP_SIZE, 1)
