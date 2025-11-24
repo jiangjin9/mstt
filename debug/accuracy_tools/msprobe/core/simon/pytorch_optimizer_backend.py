@@ -17,6 +17,15 @@ class OptimizerMon:
     def fetch_grad(self, monitor, param2name: Dict[Any, str]):
         grad_dict: Dict[str, Any] = {}
         for param, name in param2name.items():
+            # Skip tensor-parallel duplicates if tp_group is provided.
+            if getattr(monitor, "tp_group", None) and hasattr(param, "tensor_model_parallel") and not param.tensor_model_parallel:
+                # For non-parallel params, only rank0 holds the gradient.
+                try:
+                    import torch.distributed as dist
+                    if dist.get_rank(group=monitor.tp_group) != 0:
+                        continue
+                except Exception:
+                    pass
             grad = param.main_grad if monitor.params_have_main_grad else param.grad
             if grad is None:
                 continue

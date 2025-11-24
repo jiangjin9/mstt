@@ -17,6 +17,7 @@ _MONITOR_REGISTRY: Dict[str, Dict[str, MonitorTarget]] = {
     Const.PT_FRAMEWORK: {
         "module": "msprobe.core.simon.pytorch_module_monitor:ModuleMonitor",
         "optimizer": "msprobe.core.simon.pytorch_optimizer_monitor:PyTorchOptimizerMonitor",
+        "weight_grad": "msprobe.core.simon.pytorch_weight_grad_monitor:PyTorchWeightGradMonitor",
     },
     Const.MS_FRAMEWORK: {
         "module": "msprobe.core.simon.mindspore_module_monitor:MindSporeModuleMonitor",

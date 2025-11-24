@@ -12,9 +12,21 @@ class PyTorchOptimizerMonitor(OptimizerMonitor):
         self.pre_step_hooks = []
         self.post_step_hooks = []
         self._patched_classes = {}
+        self.tp_group = None
 
     def build_backend(self, optimizer):
         return OptimizerMonFactory.create_optimizer_mon(optimizer)
+
+    def start(self, model=None, optimizer=None, **context):
+        self.set_context(model=model, optimizer=optimizer, **context)
+        self.tp_group = self._context.get("tp_group")
+        model = model or self._context.get("model")
+        optimizer = optimizer or self._context.get("optimizer")
+        if model is None or optimizer is None:
+            raise ValueError("Model and optimizer must be provided to start PyTorchOptimizerMonitor")
+        self.optimizer_mon = self.build_backend(optimizer)
+        self._register_param_name(model)
+        self.hook_optimizer(optimizer)
 
     def hook_optimizer(self, optimizer):
         self.pre_step_hooks.append(self.optimizer_pre_step_hook)

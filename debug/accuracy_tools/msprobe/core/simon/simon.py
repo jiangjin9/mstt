@@ -52,10 +52,13 @@ class Simon:
     def _build_monitors(self) -> List[BaseMonitor]:
         monitor_configs = self.config.get("monitors", {})
         monitors: List[BaseMonitor] = []
+        self._monitor_configs: Dict[str, Dict[str, Any]] = {}
         for monitor_type, monitor_config in monitor_configs.items():
             monitor = create_monitor(self.framework, monitor_type, monitor_config)
             if monitor is not None:
                 setattr(monitor, "slug", monitor_type)
+                if isinstance(monitor_config, dict):
+                    self._monitor_configs[monitor_type] = monitor_config
                 monitors.append(monitor)
         return monitors
 
@@ -63,13 +66,15 @@ class Simon:
         """
         Increments the step and triggers collection and saving if necessary.
         """
-        if self.target_ranks and self.rank not in self.target_ranks:
+        if not self._is_target_rank():
             return
 
         self.current_step += 1
 
         if self.should_collect():
             for monitor in self.monitors:
+                if not self._should_collect_monitor(monitor):
+                    continue
                 data = monitor.collect()
                 if not data:
                     continue
@@ -90,6 +95,18 @@ class Simon:
         # Collect every `step_interval` starting from start_step.
         return (self.current_step - self.start_step) % self.step_interval == 0
 
+    def _should_collect_monitor(self, monitor: BaseMonitor) -> bool:
+        slug = getattr(monitor, "slug", None)
+        cfg = self._monitor_configs.get(slug, {}) if hasattr(self, "_monitor_configs") else {}
+        interval = cfg.get("interval", self.step_interval)
+        m_start = cfg.get("start_step", self.start_step)
+        m_stop = cfg.get("stop_step", self.stop_step)
+        if not (m_start <= self.current_step < m_stop):
+            return False
+        if interval <= 1:
+            return True
+        return (self.current_step - m_start) % interval == 0
+
     def should_save(self) -> bool:
         """
         Determines if data should be saved at the current step.
@@ -101,7 +118,7 @@ class Simon:
         """
         Starts all registered monitors.
         """
-        if self.target_ranks and self.rank not in self.target_ranks:
+        if not self._is_target_rank():
             return
         static_ctx = {
             "rank": self.rank,
@@ -116,7 +133,7 @@ class Simon:
         """
         Stops all registered monitors and saves any remaining data.
         """
-        if self.target_ranks and self.rank not in self.target_ranks:
+        if not self._is_target_rank():
             return
         for monitor in self.monitors:
             monitor.stop()
@@ -147,3 +164,6 @@ class Simon:
             self.writer.close()
         finally:
             self._writer_closed = True
+
+    def _is_target_rank(self) -> bool:
+        return not self.target_ranks or self.rank in self.target_ranks
