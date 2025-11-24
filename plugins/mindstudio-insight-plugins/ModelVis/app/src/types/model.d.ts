@@ -51,6 +51,7 @@ type AttrValue =
     | TensorsTuple
 
 type ModelNode = {
+    name?: string
     input: string[]
     output: string[]
     opType: string
@@ -66,6 +67,7 @@ type ModelData = {
     name: string
     nodes: ModelNodes
     parameters: ModelParameters
+    clusters: { [key: string]: ModelData }
 }
 
 type RenderNode = BoundingRect & {
@@ -86,6 +88,7 @@ type LayoutRet = {
     children: LayoutRet[]
     name: string
     paths: string[]
+    model_type: ModelType
 }
 
 type Clusters = {
@@ -99,6 +102,7 @@ type GraphData = {
     nodes: RenderNode[]
     edges: RenderEdge[]
     clusters: Clusters[]
+    paths: string[]
 }
 
 type Subgraphs = {
@@ -119,12 +123,17 @@ type NodeId = {
 type FsgInstance = {
     node_num: number
     node_ids: NodeId[]
+    edges: Array<{
+        from: string
+        to: string
+    }>
 }
 
 type FsgRet = {
     optype_struct: string
     total: number
     instances: FsgInstance[]
+    structure: { tid: number | string }
 }
 
 type FsgTableRow = {
@@ -137,6 +146,7 @@ type FsgTableRow = {
     meanMteTime: number
     totalMteTime: number
     nodes: string[][]
+    edges: FsgInstance['edges'][]
     fsgIndex: number
 }
 
@@ -155,4 +165,12 @@ type ThumbnailInfo = {
     translateX: number
     translateY: number
     scale: number
+}
+
+type ExpandGraphData = {
+    [key: string]: {
+        [key: string]: {
+            [key: string]: string
+        }
+    }
 }
