@@ -18,7 +18,7 @@ import { type DialogFilter, open } from "@tauri-apps/plugin-dialog"
 const EntryFilter: Record<string, DialogFilter> = {
     pb: {
         name: "pb format model",
-        extensions: ["onnx", "mindir", "geir", "pbtxt", "dot"]
+        extensions: ["onnx", "mindir", "geir", "pbtxt", "dot", "json"]
     },
     csv: {
         name: "operator csv",
