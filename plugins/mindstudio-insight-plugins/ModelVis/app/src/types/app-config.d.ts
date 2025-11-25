@@ -29,12 +29,13 @@ type AppLanguage = {
     content: LangPart
 }
 
-type RequestError = {
-    [key: string]: {
-        code: number,
-        message_en: string,
-        message_cn: string,
-        backtrace?: string,
+type ErrorItem = {
+    code: number,
+    message_en: string,
+    message_cn: string,
+    backtrace?: string,
+}
 
-    }
+type RequestError = {
+    [key: string]: ErrorItem
 }
