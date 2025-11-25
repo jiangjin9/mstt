@@ -70,8 +70,8 @@ fn vs_main(
         let arrowAngle = 30.0 * 3.1415926535 / 180.0;
         let arrowLength = width * 6.0;
 
-        let wing1Dir = normalize(cos(arrowAngle) * finalDir + sin(arrowAngle) * finalNormal);
-        let wing2Dir = normalize(cos(arrowAngle) * finalDir - sin(arrowAngle) * finalNormal);
+        let wing1Dir = normalize((cos(arrowAngle) * finalDir) + (sin(arrowAngle) * finalNormal));
+        let wing2Dir = normalize((cos(arrowAngle) * finalDir) - (sin(arrowAngle) * finalNormal));
         let posScreen = (uniforms.transform * vec3<f32>(p1, 1.0)).xy;
 
         // 使用 0~5 的 vertex_index 绘制两个三角形：(0,1,2) 和 (2,1,3)

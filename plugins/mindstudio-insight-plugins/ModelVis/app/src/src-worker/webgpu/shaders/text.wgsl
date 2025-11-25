@@ -2,7 +2,7 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 
-struct Uniforms { transform: mat3x3f, viewport: vec2f, time: f32, pad: f32 }
+struct Uniforms { transform: mat3x3f, viewport: vec2f }
 
 struct VSOut {
     @builtin(position) position: vec4f,
@@ -33,7 +33,6 @@ fn vs_main(
         vec2f(uvRect.x, uvRect.y), vec2f(uvRect.z, uvRect.y), vec2f(uvRect.z, uvRect.w),
         vec2f(uvRect.x, uvRect.y), vec2f(uvRect.z, uvRect.w), vec2f(uvRect.x, uvRect.w)
     );
-
 
     let idx: u32 = vid % 6u;
     let local = corner[idx] * size + pos;
