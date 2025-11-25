@@ -13,22 +13,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
-from collections import defaultdict, deque
-
+from collections import deque
+from enum import Enum
 import pandas as pd
 from msprof_analyze.prof_common.logger import get_logger
 
 logger = get_logger()
 
 
-class NodeType:
+class NodeType(Enum):
     MODULE_EVENT_NODE = 0
     CPU_OP_EVENT = 1
     KERNEL_EVENT = 2
 
 
 class TreeNode:
+    """基础树节点"""
+
     def __init__(self, start, end, node_type, name):
         self.start = start
         self.end = end
@@ -39,19 +40,60 @@ class TreeNode:
     def add_child(self, node):
         self.children.append(node)
 
+    @classmethod
+    def create_from_df(cls, df, node_type, start_col, end_col, name_col):
+        """从DataFrame创建基础树节点列表"""
+        if df is None or df.empty:
+            return []
+        return [
+            cls(row[start_col], row[end_col], node_type, row[name_col])
+            for _, row in df.iterrows()
+        ]
+
+
+class ModuleNode(TreeNode):
+    """模块节点，扩展模块相关属性"""
+
+    def __init__(self, start, end, name, module_type="forward"):
+        super().__init__(start, end, NodeType.MODULE_EVENT_NODE, name)
+        self.module_type = module_type  # "forward", "backward", "optimizer"等
+
+    @property
+    def is_backward(self):
+        return self.module_type == "backward"
+
+    @classmethod
+    def create_from_df(cls, df, start_col, end_col, name_col):
+        """从DataFrame创建模块节点列表"""
+        if df is None or df.empty:
+            return []
+        nodes = []
+        for _, row in df.iterrows():
+            node = cls(row[start_col], row[end_col], row[name_col])
+            # 设置模块类型
+            if 'module_type' in row and pd.notna(row['module_type']):
+                node.module_type = row['module_type']
+            elif 'is_backward' in row and row['is_backward']:
+                node.module_type = "backward"
+            nodes.append(node)
+        return nodes
+
 
 class TreeBuilder:
     """树构建和遍历的通用工具类"""
 
     @staticmethod
     def create_tree_nodes_from_df(df, node_type, start_col, end_col, name_col):
-        """从DataFrame创建树节点列表"""
+        """从DataFrame创建树节点列表 - 工厂方法"""
         if df is None or df.empty:
             return []
-        return [
-            TreeNode(row[start_col], row[end_col], node_type, row[name_col])
-            for _, row in df.iterrows()
-        ]
+
+        # 根据节点类型选择对应的创建方法
+        if node_type == NodeType.MODULE_EVENT_NODE:
+            return ModuleNode.create_from_df(df, start_col, end_col, name_col)
+        else:
+            # CPU_OP_EVENT和KERNEL_EVENT使用基础TreeNode
+            return TreeNode.create_from_df(df, node_type, start_col, end_col, name_col)
 
     @staticmethod
     def build_tree_from_events(events, global_start=None, global_end=None):
@@ -67,7 +109,7 @@ class TreeBuilder:
         if global_start is None or global_end is None:
             global_start = min(event.start for event in events)
             global_end = max(event.end for event in events)
-        root = TreeNode(global_start, global_end, NodeType.MODULE_EVENT_NODE, "")
+        root = ModuleNode(global_start, global_end, "", "forward")
 
         # 构建树结构
         stack = [root]
@@ -96,7 +138,7 @@ class TreeBuilder:
     def traverse_module_tree(root_node, callback, max_traverse_depth=20):
         """遍历模块树并执行回调函数"""
 
-        def _traverse(node, module_deque, depth=0):
+        def _traverse(node, module_node_deque, depth=0):
             if depth > max_traverse_depth:
                 logger.warning(f"Max traversal depth {max_traverse_depth} reached, traversal stopped. "
                                f"Some information may be lost")
@@ -106,10 +148,10 @@ class TreeBuilder:
 
             for child in node.children:
                 if child.node_type == NodeType.MODULE_EVENT_NODE:
-                    module_deque.append(node.name)
-                    _traverse(child, module_deque, depth + 1)
-                    module_deque.pop()
+                    module_node_deque.append(node)  # 存储节点对象而不是名称
+                    _traverse(child, module_node_deque, depth + 1)
+                    module_node_deque.pop()
                 else:
-                    callback(node, child, module_deque.copy())
+                    callback(node, child, module_node_deque.copy())
 
         _traverse(root_node, deque(), 0)
