@@ -253,7 +253,7 @@ const ThumbnailCanvas = ({
       container.addEventListener("scroll", handleScroll)
     }
 
-    // 手动触发一次，保证数据发生变化但不触发 scroll 事件时出现异常
+    // 手动触发一次，避免数据发生变化但不触发 scroll 事件时出现异常
     handleScroll()
     // 动态计算模拟滚动条长度
     if (thumbnailInfo === null) return

@@ -27,7 +27,7 @@ export const getAttributes = (attributes: [string, AttrValue][], renderList: JSX
   }
   renderList.push(
     <Divider />,
-    <h1 className="my-[5px] font-medium text-slate-600 text-sm dark:text-slate-400" title={t("panel.attrs")}>{t("panel.attrs")}</h1>,
+    <h1 className="my-[5px] font-medium text-slate-600 text-sm dark:text-slate-400 truncate" title={t("panel.attrs")}>{t("panel.attrs")}</h1>,
   )
   attributes.forEach(([name, attr]) => renderList.push(<Attribute key={name} name={name} attr={attr} />))
 }
