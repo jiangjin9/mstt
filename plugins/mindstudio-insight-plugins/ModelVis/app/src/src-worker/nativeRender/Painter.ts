@@ -14,6 +14,9 @@ class Painter {
     readonly arrowAngle = Math.PI / 6
     private context!: OffscreenCanvasRenderingContext2D
     private highlightcontext!: OffscreenCanvasRenderingContext2D
+    private defaultColor = '#000000'
+    private defaultEdgeWidth = 1
+    private defaultNodeWidth = 2
 
     constructor(canvas: OffscreenCanvas, highlightcanvas: OffscreenCanvas, devicePixelRatio: number) {
         this.canvas = canvas
@@ -65,8 +68,8 @@ class Painter {
         const textStyle = style.layers.find((item) => item.id === 'node-labels')
 
         this.context.save()
-        this.context.fillStyle = (options.theme === 'light' ? textStyle?.paint['text-color-light'] : textStyle?.paint['text-color-dark']) ?? '#000000'
-        this.context.lineWidth = nodeStyle?.paint['node-stroke-width'] ?? 2
+        this.context.fillStyle = (options.theme === 'light' ? textStyle?.paint['text-color-light'] : textStyle?.paint['text-color-dark']) ?? this.defaultColor
+        this.context.lineWidth = nodeStyle?.paint['node-stroke-width'] ?? this.defaultNodeWidth
         this.context.textAlign = 'center'
         for (const node of data.nodes) {
             const { id, opType, x, y, width, height, dynamic } = node
@@ -110,8 +113,8 @@ class Painter {
         const edgeStyle = style.layers.find((item) => item.id === 'edges')
 
         this.context.save()
-        this.context.strokeStyle = edgeStyle?.paint['edge-color'] ?? '#000000'
-        this.context.lineWidth = edgeStyle?.paint['edge-width'] ?? 1
+        this.context.strokeStyle = edgeStyle?.paint['edge-color'] ?? this.defaultColor
+        this.context.lineWidth = edgeStyle?.paint['edge-width'] ?? this.defaultEdgeWidth
         for (const edge of data.edges) {
             const { x, y, width, height, points } = edge
             if (!rectIntersectsScreen(x, y, width, height, options.transform, options.viewport)) continue
@@ -146,10 +149,10 @@ class Painter {
     private renderClusters(style: GraphStyle, data: RenderData, options: RenderOptions) {
         const clusterStyle = style.layers.find((item) => item.id === 'cluster')
         const textStyle = style.layers.find((item) => item.id === 'node-labels')
-        const edgeLightColor = clusterStyle?.paint['edge-color-light'] ?? clusterStyle?.paint['edge-color'] ?? '#000000'
-        const edgeDarkColor = clusterStyle?.paint['edge-color-dark'] ?? clusterStyle?.paint['edge-color'] ?? '#000000'
-        const edgeColor = options.theme === 'light' ? edgeLightColor : edgeDarkColor; const edgeWidth = clusterStyle?.paint['edge-width'] ?? 1
-        const textColor = (options.theme === 'light' ? textStyle?.paint['text-color-light'] : textStyle?.paint['text-color-dark']) ?? '#000000'
+        const edgeLightColor = clusterStyle?.paint['edge-color-light'] ?? clusterStyle?.paint['edge-color'] ?? this.defaultColor
+        const edgeDarkColor = clusterStyle?.paint['edge-color-dark'] ?? clusterStyle?.paint['edge-color'] ?? this.defaultColor
+        const edgeColor = options.theme === 'light' ? edgeLightColor : edgeDarkColor; const edgeWidth = clusterStyle?.paint['edge-width'] ?? this.defaultEdgeWidth
+        const textColor = (options.theme === 'light' ? textStyle?.paint['text-color-light'] : textStyle?.paint['text-color-dark']) ?? this.defaultColor
 
         this.context.save()
         for (const cluster of data.clusters) {
@@ -177,9 +180,9 @@ class Painter {
     private renderFsg(style: GraphStyle, data: RenderData, options: RenderOptions) {
         if (data.fsg === undefined) return
         const fsgStyle = style.layers.find((item) => item.id === 'fsg')
-        const edgeLightColor = fsgStyle?.paint['edge-color-light'] ?? fsgStyle?.paint['edge-color'] ?? '#000000'
-        const edgeDarkColor = fsgStyle?.paint['edge-color-dark'] ?? fsgStyle?.paint['edge-color'] ?? '#000000'
-        const edgeColor = options.theme === 'light' ? edgeLightColor : edgeDarkColor; const edgeWidth = fsgStyle?.paint['edge-width'] ?? 1
+        const edgeLightColor = fsgStyle?.paint['edge-color-light'] ?? fsgStyle?.paint['edge-color'] ?? this.defaultColor
+        const edgeDarkColor = fsgStyle?.paint['edge-color-dark'] ?? fsgStyle?.paint['edge-color'] ?? this.defaultColor
+        const edgeColor = options.theme === 'light' ? edgeLightColor : edgeDarkColor; const edgeWidth = fsgStyle?.paint['edge-width'] ?? this.defaultEdgeWidth
 
         this.context.save()
         this.context.lineWidth = edgeWidth
@@ -229,7 +232,7 @@ class Painter {
         const highlightNodeStyle = style.layers.find((item) => item.id === 'highlightNodes')
 
         this.highlightcontext.save()
-        this.highlightcontext.lineWidth = highlightNodeStyle?.paint['node-stroke-width'] ?? 2
+        this.highlightcontext.lineWidth = highlightNodeStyle?.paint['node-stroke-width'] ?? this.defaultNodeWidth
         this.highlightcontext.strokeStyle = options.theme === 'dark' ? '#FFFFFF88' : '#F12C5F88'
         this.highlightcontext.fillStyle = options.theme === 'dark' ? '#FFFFFF88' : '#9F52E088'
         for (const node of data.highlightNodes) {
@@ -249,8 +252,8 @@ class Painter {
         const highlightEdgeStyle = style.layers.find((item) => item.id === 'highlightEdges')
 
         this.highlightcontext.save()
-        this.highlightcontext.strokeStyle = highlightEdgeStyle?.paint['edge-color'] ?? '#000000'
-        this.highlightcontext.lineWidth = highlightEdgeStyle?.paint['edge-width'] ?? 1
+        this.highlightcontext.strokeStyle = highlightEdgeStyle?.paint['edge-color'] ?? this.defaultColor
+        this.highlightcontext.lineWidth = highlightEdgeStyle?.paint['edge-width'] ?? this.defaultEdgeWidth
         for (const edge of data.highlightEdges) {
             const { x, y, width, height, points } = edge
             if (!rectIntersectsScreen(x, y, width, height, options.transform, options.viewport)) continue
