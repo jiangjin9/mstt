@@ -34,9 +34,9 @@ export class TextLayer extends Layer {
                 id,
                 opType: id,
                 x,
-                y: y - 30,
+                y: y - 30, // 30 为了将 cluster 的名称移动到第一条边的上面
                 height: 30,
-                width: id.length * 7,
+                width: id.length * 7, // 7 每个字符的宽，防止文本出现偏移
                 dynamic: false, // 为了统一数据格式，没有实际作用
             }
         }));
