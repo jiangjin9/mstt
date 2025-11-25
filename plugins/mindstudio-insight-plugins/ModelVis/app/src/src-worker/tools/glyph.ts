@@ -30,6 +30,7 @@ export const processGlyphMetadata = (meta: any): Map<number, GlyphInfo> => {
         const { unicode: code, atlasBounds, planeBounds, advance } = glyph
 
         if (!atlasBounds) {
+            // code 为32是空格字符，工具生成的文件缺少一些值，需要特殊处理
             if (code === 32)
                 glyphMap.set(code, {
                     code,
