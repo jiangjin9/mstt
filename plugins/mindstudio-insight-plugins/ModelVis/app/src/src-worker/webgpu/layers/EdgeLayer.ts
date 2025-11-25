@@ -48,7 +48,6 @@ export class EdgeLayer extends Layer {
                 uniformBindGroup: this.uniformBindGroup
             })
         }
-        return
     }
 
     prepareGPUCull(data: RenderData, style: LayerStyle, options: RenderOptions) {
