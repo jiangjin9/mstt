@@ -54,18 +54,23 @@ export class FuzzySearch<T> {
         }
 
         const qlen = query.length;
+        if (qlen == 0) {
+            return 0;
+        }
         let queryIndex = 0;
         let matches = 0;
         let firstMatchIndex = -1;
 
         for (let i = 0; i < text.length && queryIndex < qlen; i++) {
-            if (text[i] === query[queryIndex]) {
-                if (firstMatchIndex === -1) {
-                    firstMatchIndex = i;
-                }
-                matches++;
-                queryIndex++;
+            if (text[i] !== query[queryIndex]) {
+                continue;
             }
+
+            if (firstMatchIndex === -1) {
+                firstMatchIndex = i;
+            }
+            matches++;
+            queryIndex++;
         }
 
         if (queryIndex !== query.length) {

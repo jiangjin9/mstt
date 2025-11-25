@@ -145,14 +145,21 @@ export class Thumbnail {
 		// 绘制框
 		this.thumbnailRectCtx.strokeStyle = '#FF5353';
 		this.thumbnailRectCtx.lineWidth = 1;
-		this.drowLine(this.thumbnailRectCtx, thumbX, 0, thumbX, canvasHeight);
-		this.drowLine(this.thumbnailRectCtx, thumbX + ex, 0, thumbX + ex, canvasHeight);
-		this.drowLine(this.thumbnailRectCtx, 0, thumbY, canvasWidth, thumbY);
-		this.drowLine(this.thumbnailRectCtx, 0, thumbY + ey, canvasWidth, thumbY + ey);
+		this.drawLine(this.thumbnailRectCtx, thumbX, 0, thumbX, canvasHeight);
+		this.drawLine(this.thumbnailRectCtx, thumbX + ex, 0, thumbX + ex, canvasHeight);
+		this.drawLine(this.thumbnailRectCtx, 0, thumbY, canvasWidth, thumbY);
+		this.drawLine(this.thumbnailRectCtx, 0, thumbY + ey, canvasWidth, thumbY + ey);
 
 		// 填充
 		this.thumbnailRectCtx.fillStyle = 'rgba(255, 83, 83, 0.1)';
 		this.thumbnailRectCtx.fillRect(thumbX, thumbY, ex, ey);
+	}
+
+	private drawLine(ctx: OffscreenCanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number) {
+		ctx.beginPath();
+		ctx.moveTo(x1, y1);
+		ctx.lineTo(x2, y2);
+		ctx.stroke();
 	}
 
 	changeThumbnailView(thumbnailViewWidth: number, thumbnailViewHeight: number) {
@@ -166,13 +173,6 @@ export class Thumbnail {
 
 	changeThumbnailScroll(scrollLeft: number, scrollTop: number) {
 		this.scroll = { scrollLeft, scrollTop };
-	}
-
-	private drowLine(ctx: OffscreenCanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number) {
-		ctx.beginPath();
-		ctx.moveTo(x1, y1);
-		ctx.lineTo(x2, y2);
-		ctx.stroke();
 	}
 
 	destroy() {

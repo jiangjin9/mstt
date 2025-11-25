@@ -117,7 +117,7 @@ export const bezierSegmentsFromPoints = (points: RenderEdge['points']): Segment[
         const c2 = { x: (2 / 3) * q1.x + (1 / 3) * p1.x, y: (2 / 3) * q1.y + (1 / 3) * p1.y };
         segments.push({ p0, c1, c2, p1, kind: 0 });
     } else {
-        for (let i = 0; i <= points.length - 4; i += 3) {
+        for (let i = 0; i < points.length - 3; i += 3) {
             const p0 = points[i];
             const c1 = points[i + 1];
             const c2 = points[i + 2];
