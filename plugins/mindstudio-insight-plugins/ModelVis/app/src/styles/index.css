@@ -82,13 +82,33 @@ image {
     background: rgba(30, 41, 59, 0.7);
 }
 
-.path-name {
-    cursor: pointer;
-    &:hover {
-        color: #4096FF;
-    }
+.dark .ant-input {
+    background-color: var(--color-dark-secondary) !important;
+    color: #ffffff !important;
+    border-color: #434343 !important;
+    caret-color: #1677ff;
 }
 
-.current-path-name {
-    color: #1677FF;
+.dark .ant-input::placeholder {
+    color: #ffffff;
+    opacity: 0.5;
+}
+  
+.dark .ant-input:hover {
+    border-color: #40a9ff !important;
+}
+
+.dark .ant-input:focus {
+    border-color: #1677ff !important;
+}
+
+.dark .ant-input-search-button {
+    background-color: var(--color-dark-medium) !important;
+    border-color: #434343 !important;
+    color: #ffffff !important;
+}
+
+.dark .ant-input-search-button:hover {
+    border-color: #1677ff !important;
+    color: #1677ff !important;
 }
