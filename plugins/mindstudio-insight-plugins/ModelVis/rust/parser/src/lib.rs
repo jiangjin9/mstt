@@ -37,7 +37,7 @@ pub mod str_ext;
 pub use str_ext::StrExt;
 
 pub mod string_ext;
-mod om_json;
+pub mod om_json;
 mod serde_helper;
 pub use string_ext::SmartStringExt;
 use crate::om_json::parse_om_json;

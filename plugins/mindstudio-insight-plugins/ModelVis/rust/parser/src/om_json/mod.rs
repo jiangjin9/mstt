@@ -143,8 +143,13 @@ pub fn fill_model_defaults(model_json: &mut Value) {
 }
 
 pub fn parse_om_json(path: &str) -> anyhow::Result<Model> {
-
     let json_data = fs::read_to_string(path)?;
+    let model = parse_om_data(&json_data)?;
+    Ok(model)
+}
+
+pub fn parse_om_data(json_data: &str) -> anyhow::Result<Model> {
+
     let mut value: Value = serde_json::from_str(&json_data)?;
 
     // 2. 遍历 graph -> op -> input_desc
