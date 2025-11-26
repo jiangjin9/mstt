@@ -14,13 +14,16 @@
 # limitations under the License.
 
 import os
-from collections import defaultdict, deque
+from collections import defaultdict
+from typing import List
 
 import pandas as pd
 
 from msprof_analyze.cluster_analyse.common_func.excel_utils import ExcelUtils
 from msprof_analyze.prof_common.db_manager import DBManager
-from msprof_analyze.prof_exports.module_statistic_export import FrameworkOpToKernelExport, ModuleMstxRangeExport
+from cluster_analyse.recipes.module_statistic.tree_build import NodeType, TreeNode, ModuleNode, TreeBuilder
+from msprof_analyze.prof_exports.module_statistic_export import (FrameworkOpToKernelExport, ModuleMstxRangeExport,
+                                                                 FwdBwdFlowExport)
 from msprof_analyze.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
 from msprof_analyze.prof_common.constant import Constant
 from msprof_analyze.prof_common.logger import get_logger
@@ -28,22 +31,128 @@ from msprof_analyze.prof_common.logger import get_logger
 logger = get_logger()
 
 
-class NodeType:
-    MODULE_EVENT_NODE = 0
-    CPU_OP_EVENT = 1
-    KERNEL_EVENT = 2
+def ensure_numeric_columns(df, time_columns):
+    """确保时间列是数值类型"""
+    if df is None or df.empty:
+        return df
+    for col in time_columns:
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors='coerce').astype('int64')
+    return df
 
 
-class TreeNode:
-    def __init__(self, start, end, node_type, name):
-        self.start = start
-        self.end = end
-        self.node_type = node_type
-        self.name = name
-        self.children = []
+class BackwardModuleCreator:
 
-    def add_child(self, node):
-        self.children.append(node)
+    def __init__(self, profiler_db_path):
+        self.profiler_db_path = profiler_db_path
+
+    def run(self, module_df):
+        if module_df.empty:
+            logger.info(f"No module event. Skip backward module creation.")
+            return pd.DataFrame()
+
+        fwd_bwd_df = self._query_fwd_bwd_connections()
+        if fwd_bwd_df.empty:
+            logger.info(f"No fwd-bwd connections. Skip backward module creation.")
+            return pd.DataFrame()
+
+        return self.create_backward_module_events(module_df, fwd_bwd_df)
+
+    def create_backward_module_events(self, module_df, fwd_bwd_df):
+        # 创建模块节点和前向节点
+        module_nodes = TreeBuilder.create_tree_nodes_from_df(
+            module_df, NodeType.MODULE_EVENT_NODE, 'startNs', 'endNs', 'name')
+
+        fwd_nodes = TreeBuilder.create_tree_nodes_from_df(
+            fwd_bwd_df, NodeType.CPU_OP_EVENT, 'fwd_ts', 'fwd_end', 'fwd_name')
+
+        # 构建树
+        all_nodes = module_nodes + fwd_nodes
+        global_start = min(module_df['startNs'].min(), fwd_bwd_df['fwd_ts'].min())
+        global_end = max(module_df['endNs'].max(), fwd_bwd_df['fwd_end'].max())
+        root = TreeBuilder.build_tree_from_events(all_nodes, global_start, global_end)
+
+        # 根据建树结果，得到前向算子归属的模块
+        fwd_module_mappings = self._collect_fwd_module_mappings(root)
+        if not fwd_module_mappings:
+            return pd.DataFrame()
+
+        # 合并前向反向数据并创建新的模块事件
+        return self._generate_bwd_module_events(fwd_module_mappings, fwd_bwd_df)
+
+    def _collect_fwd_module_mappings(self, root):
+        """前向算子与模型层级的映射关系"""
+        results = []
+
+        def process_fwd_node(module_node, fwd_node, module_node_deque):
+            """处理前向节点"""
+            if not isinstance(module_node, ModuleNode):
+                return
+
+            module = module_node.name
+            module_parent = "/".join([node.name for node in module_node_deque]).strip("/")
+
+            # 跳过没有module归属的前向节点
+            if not module and not module_parent:
+                return
+
+            results.append({
+                'module_parent': module_parent,
+                'module': module,
+                'module_start': module_node.start,
+                'module_end': module_node.end,
+                'fwd_name': fwd_node.name,
+                'fwd_ts': fwd_node.start,
+                'fwd_end': fwd_node.end,
+            })
+
+        TreeBuilder.traverse_module_tree(root, callback=process_fwd_node)
+        return results
+
+    def _generate_bwd_module_events(self, fwd_module_mappings, fwd_bwd_df):
+        """生成反向传播的模块事件"""
+        # 转换为DataFrame并排序
+        fwd_module_df = pd.DataFrame(fwd_module_mappings)
+        fwd_module_df = fwd_module_df.sort_values(by=['module_start', 'fwd_ts'], ascending=[True, True])
+
+        # 合并前向反向数据
+        merged_df = pd.merge(fwd_module_df, fwd_bwd_df, on=['fwd_name', 'fwd_ts', 'fwd_end'], how='inner')
+        if merged_df.empty:
+            return pd.DataFrame()
+
+        # 创建新的模块事件
+        merged_df.sort_values(by=['bwd_ts'], inplace=True)
+        merged_df['group'] = (merged_df[['module_parent', 'module', 'module_start', 'module_end']]
+                              != merged_df[['module_parent', 'module', 'module_start', 'module_end']]
+                              .shift()).any(axis=1).cumsum()
+
+        # 生成父模块事件
+        parent_bwd_modules = merged_df.groupby('group').agg(
+            name=('module_parent', 'first'),
+            startNs=('bwd_ts', lambda x: x.min() - 1),
+            endNs=('bwd_end', lambda x: x.max() + 1),
+        )
+        parent_bwd_modules = parent_bwd_modules[parent_bwd_modules['name'] != ""]
+
+        # 生成具体backward模块事件
+        bwd_modules = merged_df.groupby('group').agg(
+            name=('module', 'first'),
+            startNs=('bwd_ts', 'min'),
+            endNs=('bwd_end', 'max'),
+        )
+        new_modules = pd.concat([parent_bwd_modules, bwd_modules])
+        new_modules[ModuleNode.MODULE_TYPE_COL_NAME] = ModuleNode.BACKWARD
+
+        return new_modules
+
+    def _query_fwd_bwd_connections(self):
+        # 查询前向反向数据
+        fwd_bwd_export = FwdBwdFlowExport(self.profiler_db_path, recipe_name="")
+        fwd_bwd_df = fwd_bwd_export.read_export_db()
+        if fwd_bwd_df is None or fwd_bwd_df.empty:
+            return pd.DataFrame()
+        fwd_bwd_df = ensure_numeric_columns(fwd_bwd_df, ['fwd_ts', 'fwd_end', 'bwd_ts', 'bwd_end'])
+        return fwd_bwd_df
 
 
 class ModuleStatistic(BaseRecipeAnalysis):
@@ -121,44 +230,58 @@ class ModuleStatistic(BaseRecipeAnalysis):
                 logger.error(f"Save excel failed, err: {e}")
 
     def _mapper_func(self, data_map, analysis_class):
-        """
-
-        kernel_df = pd.DataFrame()
-        """
-        # Query Data
+        """主要的映射处理函数"""
         profiler_db_path = data_map.get(Constant.PROFILER_DB_PATH)
         rank_id = data_map.get(Constant.RANK_ID)
-        module_export = ModuleMstxRangeExport(profiler_db_path, self._recipe_name, domain_name=self.MODULE_DOMAIN_NAME)
-        module_df = module_export.read_export_db()  # module_df columns：["startNs", "endNs", "name"]
-        if module_df is None or module_df.empty:
-            logger.error(f"Can not export mstx range event with domain: {self.MODULE_DOMAIN_NAME}, from rank {rank_id}")
-            return rank_id, pd.DataFrame()
-        # kernel_df columns：["kernel_name", "kernel_ts", "kernel_end", "op_name", "op_ts", "op_end"]
-        kernel_df = self._query_framework_op_to_kernel(profiler_db_path)
-        if kernel_df is None or kernel_df.empty:
-            logger.error(f"Can not export framework op to kernel mapper from rank {rank_id}")
-            return rank_id, pd.DataFrame()
-        # Convert time related columns' type to be int
-        mstx_time_columns = ['startNs', 'endNs']
-        module_df[mstx_time_columns] = module_df[mstx_time_columns].astype(int)
-        kernel_time_columns = ['kernel_ts', 'kernel_end', 'op_ts', 'op_end']
-        kernel_df[kernel_time_columns] = kernel_df[kernel_time_columns].astype(int)
 
-        # Build Tree
-        root = self._build_node_tree(module_df, kernel_df)
+        # 查询数据
+        module_df, kernel_df = self._query_all_data(profiler_db_path, rank_id)
+        if module_df is None or module_df.empty:
+            return rank_id, pd.DataFrame()
+
+        # 处理反向传播数据
+        backward_creator = BackwardModuleCreator(profiler_db_path)
+        bwd_module_df = backward_creator.run(module_df)
+        if not bwd_module_df.empty:
+            module_df = pd.concat([module_df, bwd_module_df])
+
+        # 构建树并处理
+        root = self._build_complete_tree(module_df, kernel_df)
         if not root:
             logger.error(f"Empty event tree for rank {rank_id}")
             return rank_id, pd.DataFrame()
-        # Convert to Dataframe
+
         verbose_df = self._flatten_tree_to_dataframe(root)
         if verbose_df.empty:
             logger.error(f"Failed to extract event tree data for rank {rank_id}")
             return rank_id, pd.DataFrame()
-        # 区分module与算子序列，并计算device_time平均值
-        stat_df = self._aggregate_module_operator_stats(verbose_df.copy())
+
+        stat_df = self._aggregate_module_operator_stats(verbose_df)
         return rank_id, stat_df
 
+    def _query_all_data(self, profiler_db_path, rank_id):
+        """查询所有需要的数据"""
+        # 查询模块数据
+        module_export = ModuleMstxRangeExport(profiler_db_path, self._recipe_name, domain_name=self.MODULE_DOMAIN_NAME)
+        module_df = module_export.read_export_db()
+        if module_df is None or module_df.empty:
+            logger.error(f"Can not export mstx range event from rank {rank_id}")
+            return None, None
+
+        module_df = ensure_numeric_columns(module_df, ['startNs', 'endNs'])
+
+        # 查询kernel数据
+        kernel_df = self._query_framework_op_to_kernel(profiler_db_path)
+        if kernel_df is None or kernel_df.empty:
+            logger.error(f"Can not export framework op to kernel mapper from rank {rank_id}")
+            return None, None
+
+        kernel_df = ensure_numeric_columns(kernel_df, ['kernel_ts', 'kernel_end', 'op_ts', 'op_end'])
+
+        return module_df, kernel_df
+
     def _query_framework_op_to_kernel(self, profiler_db_path):
+        """查询框架op到kernel的映射数据"""
         valid_dfs = []
         for table_name in self.KERNEL_RELATED_TABLE_LIST:
             if not DBManager.check_tables_in_db(profiler_db_path, table_name):
@@ -167,180 +290,194 @@ class ModuleStatistic(BaseRecipeAnalysis):
             df = export.read_export_db()
             if df is not None and not df.empty:
                 valid_dfs.append(df)
+
         if not valid_dfs:
             return None
+
         try:
             return pd.concat(valid_dfs, ignore_index=True)
         except Exception as e:
             logger.error(f"Failed to concatenate framework op to kernel dataframes: {str(e)}")
             return None
 
-    def _build_node_tree(self, module_df, kernel_df):
-        nodes = []
+    def _build_complete_tree(self, module_df, kernel_df):
+        """构建完整的树结构"""
+        # 创建模块节点
+        module_nodes = TreeBuilder.create_tree_nodes_from_df(
+            module_df, NodeType.MODULE_EVENT_NODE, 'startNs', 'endNs', 'name')
 
-        # 1. 创建mstx节点
-        for _, row in module_df.iterrows():
-            nodes.append(TreeNode(
-                row['startNs'],
-                row['endNs'],
-                NodeType.MODULE_EVENT_NODE,
-                row['name']
-            ))
+        # 创建OP和kernel节点
+        op_nodes = []
+        if kernel_df is not None and not kernel_df.empty:
+            # 按op_name分组处理kernel数据
+            op_groups = defaultdict(list)
+            for _, row in kernel_df.iterrows():
+                op_groups[(row['op_name'], row['op_ts'], row['op_end'])].append(row)
 
-        # 2. 按op_name分组处理kernel数据
-        op_groups = defaultdict(list)
-        for _, row in kernel_df.iterrows():
-            op_groups[(row['op_name'], row['op_ts'], row['op_end'])].append(row)
+            # 创建op节点和对应的kernel节点
+            for (op_name, op_ts, op_end), kernels in op_groups.items():
+                op_node = TreeNode(op_ts, op_end, NodeType.CPU_OP_EVENT, op_name)
 
-        # 3. 创建op节点和对应的kernel节点
-        for (op_name, op_ts, op_end), kernels in op_groups.items():
-            # 创建op节点
-            op_node = TreeNode(
-                op_ts,
-                op_end,
-                NodeType.CPU_OP_EVENT,
-                op_name
-            )
+                # 为每个op添加对应的kernel节点
+                for kernel in kernels:
+                    kernel_node = TreeNode(
+                        kernel['kernel_ts'], kernel['kernel_end'],
+                        NodeType.KERNEL_EVENT, kernel['kernel_name']
+                    )
+                    op_node.add_child(kernel_node)
 
-            # 为每个op添加对应的kernel节点
-            for kernel in kernels:
-                kernel_node = TreeNode(
-                    kernel['kernel_ts'],
-                    kernel['kernel_end'],
-                    NodeType.KERNEL_EVENT,
-                    kernel['kernel_name']
-                )
-                op_node.add_child(kernel_node)
+                op_nodes.append(op_node)
 
-            nodes.append(op_node)
-
-        if not nodes:
-            logger.error(f"Empty node (module_event/cpu_op/kernel), skipping tree build")
+        # 合并所有节点并构建树
+        all_nodes = module_nodes + op_nodes
+        if not all_nodes:
+            logger.error("Empty node (module_event/cpu_op/kernel), skipping tree build")
             return None
 
-        # 4. 按开始时间升序、结束时间降序排序
-        nodes.sort(key=lambda x: (x.start, -x.end))
-
-        # 5. 构建树结构
-        root = self._create_root_node(module_df, kernel_df)
-        stack = [root]
-
-        for node in nodes:
-            # 找到最近的能包含当前节点的父节点
-            while stack[-1].start > node.start or stack[-1].end < node.end:
-                stack.pop()
-
-            # 添加到父节点的children中
-            stack[-1].add_child(node)
-            stack.append(node)
-
-        return root
-
-    def _create_root_node(self, module_df, kernel_df):
+        # 计算全局时间范围
         global_start = min(module_df['startNs'].min(), kernel_df['kernel_ts'].min(), kernel_df['op_ts'].min())
         global_end = max(module_df['endNs'].max(), kernel_df['kernel_end'].max(), kernel_df['op_end'].max())
-        root = TreeNode(global_start, global_end, NodeType.MODULE_EVENT_NODE, "")
-        return root
+        return TreeBuilder.build_tree_from_events(all_nodes, global_start, global_end)
 
     def _flatten_tree_to_dataframe(self, root_node):
+        """将树结构扁平化为DataFrame"""
         results = []
 
-        def traverse(node, module_deque, depth=0):
-            if depth > self.MAX_TRAVERSE_DEPTH:
-                logger.warning(f"Max traversal depth {self.MAX_TRAVERSE_DEPTH} reached, traversal stopped. "
-                               f"Some information may be lost")
+        def process_module_op_pair(module_node, op_node, module_node_deque):
+            """处理模块-算子对"""
+            # 类型检查确保是ModuleNode
+            if not isinstance(module_node, ModuleNode):
                 return
-            if node.node_type != NodeType.MODULE_EVENT_NODE:
-                return
-            for op_child in node.children:
-                if op_child.node_type == NodeType.MODULE_EVENT_NODE:
-                    module_deque.append(node.name)
-                    traverse(op_child, module_deque, depth + 1)
-                    module_deque.pop()
-                if op_child.node_type == NodeType.CPU_OP_EVENT:
-                    module = node.name
-                    module_parent = "/".join(module_deque)
-                    # 跳过没有module归属的op
-                    if not module and not module_parent:
-                        continue
-                    # 收集该op下的所有kernel信息
-                    kernel_names = []
-                    total_device_time = 0.0
-                    for kernel_child in op_child.children:
-                        if kernel_child.node_type == NodeType.KERNEL_EVENT:
-                            kernel_names.append(kernel_child.name)
-                            duration = kernel_child.end - kernel_child.start
-                            total_device_time += duration
-                    results.append({
-                        'module_parent': module_parent,
-                        'module': module,
-                        'module_start': node.start,
-                        'module_end': node.end,
-                        'op_name': op_child.name,
-                        'op_start': op_child.start,
-                        'op_end': op_child.end,
-                        'kernel_list': ', '.join(kernel_names),
-                        'device_time': total_device_time
-                    })
 
-        traverse(root_node, deque(), 0)
+            # 从节点对象获取名称
+            module = module_node.name
+            # 从节点对象队列构建父模块路径
+            module_parent = "/".join([node.name for node in module_node_deque]).strip("/")
+
+            # 跳过没有module归属的op
+            if not module and not module_parent:
+                return
+
+            # 判断是否为backward：检查当前节点或父节点链中是否有backward
+            is_backward = module_node.is_backward or any(
+                isinstance(parent, ModuleNode) and parent.is_backward
+                for parent in module_node_deque
+            )
+
+            # 收集该op下的所有kernel信息
+            kernel_names = []
+            total_device_time = 0.0
+            for kernel_child in op_node.children:
+                if kernel_child.node_type == NodeType.KERNEL_EVENT:
+                    kernel_names.append(kernel_child.name)
+                    duration = kernel_child.end - kernel_child.start
+                    total_device_time += duration
+
+            results.append({
+                'module_parent': module_parent,
+                'module': module if not is_backward else '[BACKWARD]' + module,
+                'module_start': module_node.start,
+                'module_end': module_node.end,
+                'op_name': op_node.name,
+                'op_start': op_node.start,
+                'op_end': op_node.end,
+                'kernel_list': ', '.join(kernel_names),
+                'device_time': total_device_time
+            })
+
+        # 使用通用的树遍历方法
+        TreeBuilder.traverse_module_tree(root_node, process_module_op_pair)
+
         if not results:
             return pd.DataFrame()
+
         # 转换为DataFrame并排序
         df = pd.DataFrame(results)
         df = df.sort_values(by=['module_start', 'op_start'], ascending=[True, True])
         return df
 
     def _aggregate_module_operator_stats(self, df):
+        """聚合模块算子统计信息"""
+        stat_df = self._aggregate_module_stats(df)
+        return self._format_stat_df_columns(stat_df)
+
+    def _aggregate_module_stats(self, df):
+        """聚合模块统计信息"""
         if df is None or df.empty:
             logger.warning("Empty dataframe received for aggregation")
             return pd.DataFrame()
 
         # 为每个算子添加在module下的顺序位置
-        distinct_module_columns = ['module_parent', 'module', 'module_start', 'module_end']
+        distinct_module_columns = ['module_parent', 'module', 'module_start', 'module_end', 'module_type']
         df['op_order'] = df.groupby(distinct_module_columns).cumcount()
+
         # 创建seq_key保证唯一性，并分配ID
         op_seq = df.groupby(distinct_module_columns)['op_name'].transform(lambda x: '/'.join(x))
         df['seq_key'] = df['module_parent'] + "|" + df['module'] + "|" + op_seq
         df['seq_id'] = pd.factorize(op_seq)[0]
         df.drop(columns=['seq_key'], inplace=True)
 
+        # 聚合统计
         stat_df = (
             df.groupby(['module_parent', 'module', 'op_name', 'op_order', 'kernel_list', 'seq_id'])
             .agg(
-                module_start=('module_start', 'first'),  # 取第一个 module_start
-                module_end=('module_end', 'first'),  # 取第一个 module_end
-                total_kernel_duration=('device_time', 'sum'),  # 计算 device_time 的总时间
-                avg_kernel_duration=('device_time', 'mean'),  # 计算 device_time 的平均时间
-                op_count=('device_time', 'count')  # 计算每组的行数（计数）
+                module_start=('module_start', 'first'),
+                module_end=('module_end', 'first'),
+                total_kernel_duration=('device_time', 'sum'),
+                avg_kernel_duration=('device_time', 'mean'),
+                op_count=('device_time', 'count'),
+                op_start=('op_start', 'min')
             ).reset_index()
         )
-        stat_df = (stat_df.sort_values(by=['module_start', 'op_order']).
-                   drop(columns=['module_start', 'module_end', 'seq_id', 'op_order']).reset_index(drop=True))
 
-        return self._format_stat_df_columns(stat_df)
+        # 当模块名称完全一致，但实际序列不一致时，添加suffix区分
+        def process_duplicate_modules(df_group):
+            if df_group['seq_id'].nunique() > 1:
+                unique_seq_by_time = df_group.sort_values(by=['module_start'])['seq_id'].unique()
+                seq_id_to_suffix = {seq_id: i for i, seq_id in enumerate(unique_seq_by_time)}
+                df_group = df_group.copy()
+                df_group['module'] = df_group.apply(
+                    lambda row: f"{row['module']}_{seq_id_to_suffix[row['seq_id']]}", axis=1
+                )
+            return df_group
+
+        stat_df = stat_df.groupby(['module', 'module_parent']).apply(
+            lambda x: process_duplicate_modules(x)
+        ).reset_index(drop=True)
+
+        # 排序和清理
+        stat_df = (stat_df.sort_values(by=['op_start', 'op_order'])
+                   .drop(columns=['module_start', 'module_end', 'seq_id', 'op_order', 'op_start'])
+                   .reset_index(drop=True))
+
+        return stat_df
 
     def _format_stat_df_columns(self, stat_df):
+        """格式化统计DataFrame的列名"""
         try:
             if self._export_type == Constant.DB:
-                stat_df = stat_df.rename(columns={
+                column_mapping = {
                     'module_parent': 'parentModule',
                     'op_name': 'opName',
                     'kernel_list': 'kernelList',
                     'op_count': 'opCount',
                     'total_kernel_duration': 'totalKernelDuration(ns)',
-                    'avg_kernel_duration': 'avgKernelDuration(ns)'})
+                    'avg_kernel_duration': 'avgKernelDuration(ns)'
+                }
             elif self._export_type == Constant.EXCEL:
-                stat_df = stat_df.rename(columns={
+                column_mapping = {
                     'module_parent': 'Parent Module',
                     'module': 'Module',
                     'op_name': 'Op Name',
                     'kernel_list': 'Kernel List',
                     'op_count': 'Op Count',
                     'total_kernel_duration': 'Total Kernel Duration(ns)',
-                    'avg_kernel_duration': 'Avg Kernel Duration(ns)'})
+                    'avg_kernel_duration': 'Avg Kernel Duration(ns)'
+                }
+            else:
+                return stat_df
+
+            return stat_df.rename(columns=column_mapping)
         except Exception as e:
             logger.error(f"Failed to format statistic data's title, error message: {e}")
             return pd.DataFrame()
-        return stat_df
-
