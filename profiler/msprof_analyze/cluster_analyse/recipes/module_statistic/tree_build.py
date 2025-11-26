@@ -28,7 +28,6 @@ class NodeType(Enum):
 
 
 class TreeNode:
-    """基础树节点"""
 
     def __init__(self, start, end, node_type, name):
         self.start = start
@@ -52,15 +51,17 @@ class TreeNode:
 
 
 class ModuleNode(TreeNode):
-    """模块节点，扩展模块相关属性"""
+    MODULE_TYPE_COL_NAME = "module_type"
+    BACKWARD = 'Backward'
+    FORWARD = 'Forward'
 
-    def __init__(self, start, end, name, module_type="forward"):
+    def __init__(self, start, end, name, module_type=None):
         super().__init__(start, end, NodeType.MODULE_EVENT_NODE, name)
-        self.module_type = module_type  # "forward", "backward", "optimizer"等
+        self.module_type = module_type if module_type is not None else self.FORWARD
 
     @property
     def is_backward(self):
-        return self.module_type == "backward"
+        return self.module_type == self.BACKWARD
 
     @classmethod
     def create_from_df(cls, df, start_col, end_col, name_col):
@@ -70,34 +71,25 @@ class ModuleNode(TreeNode):
         nodes = []
         for _, row in df.iterrows():
             node = cls(row[start_col], row[end_col], row[name_col])
-            # 设置模块类型
-            if 'module_type' in row and pd.notna(row['module_type']):
-                node.module_type = row['module_type']
-            elif 'is_backward' in row and row['is_backward']:
-                node.module_type = "backward"
+            if cls.MODULE_TYPE_COL_NAME in row and pd.notna(row[cls.MODULE_TYPE_COL_NAME]):
+                node.module_type = row[cls.MODULE_TYPE_COL_NAME]
             nodes.append(node)
         return nodes
 
 
 class TreeBuilder:
-    """树构建和遍历的通用工具类"""
 
     @staticmethod
     def create_tree_nodes_from_df(df, node_type, start_col, end_col, name_col):
-        """从DataFrame创建树节点列表 - 工厂方法"""
         if df is None or df.empty:
             return []
-
-        # 根据节点类型选择对应的创建方法
         if node_type == NodeType.MODULE_EVENT_NODE:
             return ModuleNode.create_from_df(df, start_col, end_col, name_col)
         else:
-            # CPU_OP_EVENT和KERNEL_EVENT使用基础TreeNode
             return TreeNode.create_from_df(df, node_type, start_col, end_col, name_col)
 
     @staticmethod
     def build_tree_from_events(events, global_start=None, global_end=None):
-        """从事件列表构建树结构"""
         if not events:
             logger.error("Empty events, skipping tree build")
             return None
@@ -122,7 +114,6 @@ class TreeBuilder:
                        stack[-1].end < event.end):
                     stack.pop()
             else:
-                # 对于MODULE_EVENT_NODE节点，正常查找父节点
                 while stack[-1].start > event.start or stack[-1].end < event.end:
                     stack.pop()
 
@@ -136,8 +127,6 @@ class TreeBuilder:
 
     @staticmethod
     def traverse_module_tree(root_node, callback, max_traverse_depth=20):
-        """遍历模块树并执行回调函数"""
-
         def _traverse(node, module_node_deque, depth=0):
             if depth > max_traverse_depth:
                 logger.warning(f"Max traversal depth {max_traverse_depth} reached, traversal stopped. "
