@@ -1,31 +1,23 @@
-#  Copyright (c) 2025, Huawei Technologies.
-#  All Rights Reserved.
-#  #
-#  Licensed under the Apache License, Version 2.0 (the "License");
-#  you may not use this file except in compliance with the License.
-#  You may obtain a copy of the License at
-#  #
-#      http://www.apache.org/licenses/LICENSE-2.0
-#  #
-#  Unless required by applicable law or agreed to in writing, software
-#  distributed under the License is distributed on an "AS IS" BASIS,
-#  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-#  See the License for the specific language governing permissions and
-#  limitations under the License.
+#  Copyright (c) 2025 Huawei Technologies Co., Ltd.
+#
+#  This source code is licensed under the MIT license found in the
+#  LICENSE file in the root directory of this source tree.
 #  ==============================================================================
-
 from flask import Blueprint, request
 
-from service.configuration import BaseConfiguration
+from common.exception import InValidRequestException
+from service.configuration import config_process_registry
 
 configuration_bp = Blueprint('configuration', __name__)
+
 
 @configuration_bp.route('/<config_type>', methods=['GET'])
 def get_configuration(config_type):
     project_id = request.args.get('project_id')
-    if not project_id:
-        return {'code': 1, 'data': {'status': 'failure', 'message': 'request body is invalid'}}
-    data = BaseConfiguration.get_config(project_id, config_type)
+    op = request.args.get('op', None)
+    if not project_id or config_type not in config_process_registry:
+        raise InValidRequestException('request body is invalid')
+    data = config_process_registry.get(config_type).get_config(project_id, config_type, op)
     return {
         'code': 0,
         'data': data,
@@ -35,11 +27,10 @@ def get_configuration(config_type):
 
 @configuration_bp.route('/<config_type>', methods=['POST'])
 def post_configuration(config_type):
-    data = request.get_json()
-    if not data:
-        return {'code': 1, 'data': {'status': 'failure', 'message': 'request body is empty'}}
-    data['config_type'] = config_type
-    config_id = BaseConfiguration.post_config(data)
+    data_list = request.get_json()
+    if not data_list or config_type not in config_process_registry:
+        raise InValidRequestException('request body is invalid')
+    config_id = config_process_registry.get(config_type).post_config(data_list)
     return {
         'code': 0,
         'data': config_id,

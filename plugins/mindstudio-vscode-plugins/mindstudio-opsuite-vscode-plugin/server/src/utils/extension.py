@@ -1,3 +1,8 @@
+#  Copyright (c) 2025 Huawei Technologies Co., Ltd.
+#
+#  This source code is licensed under the MIT license found in the
+#  LICENSE file in the root directory of this source tree.
+#  ==============================================================================
 import json
 import os
 import time
@@ -49,7 +54,7 @@ def register_extension(extension_publisher, extension_name, extension_version):
             "identifier": {
                 "id": extension_id
             },
-            "extension_version": extension_version,
+            "version": extension_version,
             "location": {
                 "$mid": 1,
                 "fsPath": fs_path,
@@ -73,7 +78,7 @@ def register_extension(extension_publisher, extension_name, extension_version):
 
         # 更新或添加插件定义
         if existing_index >= 0:
-            if extensions_list[existing_index].get('extension_version', '') == extension_version:
+            if extensions_list[existing_index].get('version', '') == extension_version:
                 app_logger.info('Extension already registered')
                 return True
             extensions_list[existing_index] = extension_definition

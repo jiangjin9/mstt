@@ -1,20 +1,10 @@
-#  Copyright (c) 2025, Huawei Technologies.
-#  All Rights Reserved.
-#  #
-#  Licensed under the Apache License, Version 2.0 (the "License");
-#  you may not use this file except in compliance with the License.
-#  You may obtain a copy of the License at
-#  #
-#      http://www.apache.org/licenses/LICENSE-2.0
-#  #
-#  Unless required by applicable law or agreed to in writing, software
-#  distributed under the License is distributed on an "AS IS" BASIS,
-#  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-#  See the License for the specific language governing permissions and
-#  limitations under the License.
+#  Copyright (c) 2025 Huawei Technologies Co., Ltd.
+#
+#  This source code is licensed under the MIT license found in the
+#  LICENSE file in the root directory of this source tree.
 #  ==============================================================================
 
-from sqlalchemy import Column, Integer, String, DateTime, Text, ForeignKey
+from sqlalchemy import Column, Integer, String, DateTime, Text, ForeignKey, JSON
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 
@@ -42,15 +32,15 @@ class TConfig(Base):
     __tablename__ = "t_config"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    #build,debug,sanitizer,opprof
+    config_name = Column(String, nullable=False)
     config_type = Column(String, nullable=False)
-    #build.sh的位置
     script = Column(String, nullable=False)
+    target_dir = Column(String, nullable=True)
+    target_file = Column(String, nullable=True)
     custom_options = Column(String, nullable=True)
+    user_options = Column(JSON, nullable=True)
     project_id = Column(Integer, ForeignKey("t_project.id"), nullable=False)
-    #TODO: modify op_ids to single op id
-    op_ids = Column(Text)
-    op_example_id = Column(Text)
+    op = Column(Text)
     create_by = Column(String)
     create_time = Column(DateTime, default=func.now())
     update_by = Column(String)
@@ -87,7 +77,7 @@ class Operator(Base):
     project_id = Column(Integer, ForeignKey("t_project.id"), nullable=False)
     op_class = Column(String, nullable=False)
     op_name = Column(String, nullable=False)
-    examples = Column(Text, nullable=False)
+    examples = Column(Text, nullable=True)
     create_by = Column(String)
     create_time = Column(DateTime, default=func.now())
     update_by = Column(String)
@@ -105,7 +95,7 @@ class Sanitizer(Base):
     task_id = Column(Integer, ForeignKey("t_task_record.id"), nullable=False)
     project_id = Column(Integer, ForeignKey("t_project.id"), nullable=False)
     sanitizer_name = Column(String, nullable=False)
-    op_ids = Column(Text)
+    op = Column(Text)
     config = Column(Text)
     output_path = Column(String)
     statistic = Column(Text)
@@ -146,7 +136,7 @@ class OpProf(Base):
     task_id = Column(Integer, ForeignKey("t_task_record.id"), nullable=False)
     project_id = Column(Integer, ForeignKey("t_project.id"), nullable=False)
     opprof_name = Column(String, nullable=False)
-    op_ids = Column(Text)
+    op = Column(Text)
     config = Column(Text)
     output_path = Column(String)
     analysis_type = Column(String)
