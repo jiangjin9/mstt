@@ -40,7 +40,7 @@
       "debug": [
         {
           "id": "bt",
-          "name": "Coredump 调用堆栈",
+          "name": "算子调用堆栈",
           "when": "inDebugMode"
         },
         {

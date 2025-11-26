@@ -20,8 +20,8 @@ export class BtProvider implements vscode.TreeDataProvider<vscode.TreeItem> {
 
     refresh(data): void {
         this.data = data.map(i => ({
-            label: i.oneColumn,
-            id: i.right,
+            label: i.oneColumn || i.all,
+            id: i.right || i.all,
             tooltip: i.all,
             description: i.right,
             name: i.name
@@ -85,13 +85,19 @@ export default function initBtTreeView(context: vscode.ExtensionContext) {
         item = e?.selection?.[0]?.id;
         name = e?.selection?.[0]?.name;
 
-        const launch = vscode.workspace.getConfiguration('launch')?.configurations || [];
-        const extraDirs = launch.find(i => i.sourcecodeExtraScanDirs)?.sourcecodeExtraScanDirs || [];
-
-        extraDirs.push(vscode.workspace.workspaceFolders![0].uri.fsPath);
-
         if (item) {
-            vscode.debug.activeDebugSession?.customRequest?.('queryFileName', { all: [...new Set(extraDirs)], name });
+            try {
+                const rightSplit = item.split(':');
+                const doc = await vscode.workspace.openTextDocument(rightSplit[0]);
+                const editor = await vscode.window.showTextDocument(doc);
+
+                const pos = new vscode.Position(parseInt(rightSplit[1]) - 1, parseInt(rightSplit[2]));
+
+                editor.selection = new vscode.Selection(pos, pos);
+                editor.revealRange(new vscode.Range(pos, pos));
+            } catch (e) {
+                vscode.window.showWarningMessage(`未找到匹配文件，或读取目录无权限`);
+            }
         }
     });
 }

@@ -134,7 +134,7 @@ export class MIBase extends EventEmitter {
 			const itemSplit = i.split(' at ');
 			const left = itemSplit[0].replace(/^\s*\*\s*/, '');
 			const oneColumn = left.split(':')[0];
-			const right = itemSplit[1];
+			const right = itemSplit[1] || '';
 			const name = right.split(':')[0];
 			const all = i.replace(/^\s*\*\s*/, '');
 
