@@ -96,7 +96,7 @@ export default function initBtTreeView(context: vscode.ExtensionContext) {
                 editor.selection = new vscode.Selection(pos, pos);
                 editor.revealRange(new vscode.Range(pos, pos));
             } catch (e) {
-                vscode.window.showWarningMessage(`未找到匹配文件，或读取目录无权限`);
+                vscode.window.showWarningMessage(e.message || e.stack);
             }
         }
     });
