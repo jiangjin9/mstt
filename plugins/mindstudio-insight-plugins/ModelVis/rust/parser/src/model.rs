@@ -31,6 +31,7 @@ pub struct Model {
 }
 
 impl Model {
+    const MAX_DEPTH: usize = 5;
     pub fn populate_node_connections(&mut self) {
         for (src, tgt) in &self.edges {
             if let Some(src_node) = self.nodes.get_mut(src) {
@@ -40,6 +41,33 @@ impl Model {
                 tgt_node.input.push(src.clone());
             }
         }
+    }
+
+    pub fn find_node_by_key_mut(&mut self, key: &str) -> Option<&mut Node> {
+        self.find_node_by_key_recursive_mut(key, 0)
+    }
+
+    fn find_node_by_key_recursive_mut(&mut self, key: &str, depth: usize) -> Option<&mut Node> {
+        if depth > Self::MAX_DEPTH {
+            return None;
+        }
+        let v = self.nodes.get_mut(key);
+        if v.is_some() {
+            return v;
+        }
+        for model in self.clusters.values_mut() {
+            let res = model.find_node_by_key_recursive_mut(key, depth + 1);
+            if res.is_some() {
+                return res;
+            }
+        }
+        for model in self.subgraphes.values_mut() {
+            let res = model.find_node_by_key_recursive_mut(key, depth + 1);
+            if res.is_some() {
+                return res;
+            }
+        }
+        None
     }
 }
 

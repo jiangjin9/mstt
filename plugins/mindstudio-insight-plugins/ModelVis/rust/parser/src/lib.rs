@@ -56,8 +56,7 @@ pub fn parse_bin(path: &str) -> Result<Model> {
         },
         DOT => {
             let content = read_dot(path)?;
-            let mut model = parse_dot(&content)?;
-            model.populate_node_connections();
+            let model = parse_dot(&content)?;
             Ok(model)
         },
         OmJson => {
