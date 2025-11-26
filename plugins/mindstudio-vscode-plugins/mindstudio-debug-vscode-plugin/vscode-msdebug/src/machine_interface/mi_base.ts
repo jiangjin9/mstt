@@ -257,7 +257,8 @@ export class MIBase extends EventEmitter {
 			if (operatorObjectFile != '') {
 				cmd = cmd + " \"" + escape(operatorObjectFile) + "\""
 			}
-			return [this.sendRaw(cmd)];
+			const setting_for_bt = "setting set frame-format \"frame #${frame.index}: ${frame.pc}{ ${module.file.basename}{\`${function.name-with-args}{${frame.no-debug}${function.pc-offset}}}}{ at ${line.file.fullpath}:${line.number}{:${line.column}}}\""
+			return [this.sendRaw(cmd), this.sendCliCommand(setting_for_bt)];
 		}
 		const cmds = [
 			this.sendCommand("gdb-set target-async on"),

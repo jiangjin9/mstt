@@ -275,11 +275,6 @@
                 "type": "array",
                 "description": "Scripts to load environment variables for the MI debugger",
                 "default": []
-              },
-              "sourcecodeExtraScanDirs": {
-                "type": "array",
-                "description": "Extended scan path",
-                "default": []
               }
             }
           }
