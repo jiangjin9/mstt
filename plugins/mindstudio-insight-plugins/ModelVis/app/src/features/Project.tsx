@@ -18,6 +18,7 @@ import {
   useCleanup,
   useClickOutside,
   useI18n,
+  useMessage,
   useNewPathForLayout,
   useVisible
 } from "hooks"
@@ -26,17 +27,23 @@ import TrashIcon from "icons/trash.svg?react"
 import XIcon from "icons/x.svg?react"
 import { useAtomValue, useSetAtom, } from "jotai"
 import { joinCls, openDialog } from "libs"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { modelPathAtom, expandGraphDataAtom, currentGraphAtom } from "stores"
 import { useRecentProjectStorage } from "stores/useRecentProjectStorage"
 import { Button } from "antd"
 import UploadIcon from "icons/upload.svg?react"
 import { ModelType } from 'types/enum'
 
+let lastExpandCsvRequestedParam: string | null
+
 const ExpandImport = () => {
   const [loadingExportBtn, setLoadingExportBtn] = useState<boolean>(false)
   const setExpandGraphData = useSetAtom(expandGraphDataAtom)
+  const modelPath = useAtomValue(modelPathAtom)
+  const { error } = useMessage()
+
   const expandImport = async () => {
+    let lastExpandCsvRequestedParam = modelPath
     const path = await openDialog('csv')
 
     if (path == null) {
@@ -44,13 +51,21 @@ const ExpandImport = () => {
     }
     setLoadingExportBtn(true)
     try {
-      const res = await invoke<ExpandGraphData>("csv_parse", {path})
+      const res = await invoke<ExpandGraphData>("csv_parse", { path })
+      if (lastExpandCsvRequestedParam !== modelPath) {
+        return
+      }
       setExpandGraphData(res)
-    } catch {
+    } catch (err) {
+      error(err as RequestError)
       setExpandGraphData({})
     }
     setLoadingExportBtn(false)
   }
+
+  useEffect(() => {
+    lastExpandCsvRequestedParam = null
+  }, [modelPath])
 
   return <Button type="primary" size="small" onClick={expandImport} className="mr-2" loading={loadingExportBtn}
     icon={<UploadIcon className="h-[16px] w-[16px]" />} />
