@@ -159,7 +159,7 @@ export class DebugSessionExt extends DebugSession {
 		const coredumpInfo = isCoredump ? await this.miDebugger.getCoredumpInfo() : null;
 
 		const allCores = isCoredump ? coredumpInfo.allCores : await this.miDebugger.getKernelInfo();
-		const index = allCores.findIndex(i => i[isCoredump ? 3 : 7].includes('*')) + 1;
+		const index = allCores.findIndex(i => i[isCoredump ? 4 : 7].includes('*')) + 1;
 
 		this.sendEvent(new ChangeKernelEvent({ type: allCores?.[index]?.[1], focusId: allCores?.[index]?.[0], allKernel: allCores, mode: this.mode }));
 	}

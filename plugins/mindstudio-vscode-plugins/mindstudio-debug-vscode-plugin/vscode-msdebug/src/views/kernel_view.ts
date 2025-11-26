@@ -124,6 +124,7 @@ class KernelViewProvider implements vscode.WebviewViewProvider {
                                 <td></td>
                                 <td>CoreId</td>
                                 <td>CoreType</td>
+                                <td>PC</td>
                                 <td>DeviceId</td>
                                 <td>ChipType</td>
                             </tr>
