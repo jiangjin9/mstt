@@ -132,6 +132,18 @@ export class DebugSessionExt extends DebugSession {
 		this.sendEvent(new Event('tableResult', { table: coredumpInfo.allTables }));
 	}
 
+	async sendBtInfo() {
+		const btInfo = await this.miDebugger.getBtInfo();
+
+		this.sendEvent(new Event('btResult', { table: btInfo }));
+	}
+
+	async sendFileNameInfo(args) {
+		const coredumpInfo = await this.miDebugger.getFileNameInfo(args);
+
+		this.sendEvent(new Event('fileNameResult', { table: coredumpInfo }));
+	}
+
 	async sendRegisterInfo() {
 		const registerInfo = await this.miDebugger.getKernelRegisterInfo();
 

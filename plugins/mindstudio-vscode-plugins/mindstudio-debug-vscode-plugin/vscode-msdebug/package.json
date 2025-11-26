@@ -39,6 +39,11 @@
     "views": {
       "debug": [
         {
+          "id": "bt",
+          "name": "Coredump 调用堆栈",
+          "when": "inDebugMode"
+        },
+        {
           "id": "msdebug.Kernel",
           "name": "Kernel Focus",
           "initialSize": 200,
@@ -68,9 +73,37 @@
       {
         "command": "msdebug.ReadMemoryCustom",
         "title": "Read Memory"
+      },
+      {
+        "command": "bt.ReadBt",
+        "title": "刷新",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "bt.Copy",
+        "title": "复制",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "bt.OpenFile",
+        "title": "打开文件"
       }
     ],
     "menus": {
+      "view/item/context": [
+        {
+          "command": "bt.Copy",
+          "group": "inline",
+          "when": "view == bt"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "bt.ReadBt",
+          "when": "view == bt",
+          "group": "navigation"
+        }
+      ],
       "editor/context": [
         {
           "command": "msdebug.ReadMemory",
@@ -241,6 +274,11 @@
               "environmentScripts": {
                 "type": "array",
                 "description": "Scripts to load environment variables for the MI debugger",
+                "default": []
+              },
+              "sourcecodeExtraScanDirs": {
+                "type": "array",
+                "description": "Extended scan path",
                 "default": []
               }
             }

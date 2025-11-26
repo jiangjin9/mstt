@@ -21,6 +21,7 @@ class MemoryView {
             if (event.event === 'changeKernel') {
                 this.cacheData = event.body;
                 this.kernelView._view?.webview.postMessage(this.cacheData);
+                vscode.debug.activeDebugSession?.customRequest?.('queryBt', {});
             }
     
             if (event.event === 'changeKernelError') {

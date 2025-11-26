@@ -21,6 +21,9 @@ import {isFileExist} from "../utils/file_util"
 import {validatePath} from "../utils/file_util"
 import {exec} from "child_process"
 import {ErrorStreamRecordHandler} from "../utils/mi_parse_type/ErrorStreamRecordHandler"
+import { promisify } from "util";
+
+const execP = promisify(exec);
 
 export class MIBase extends EventEmitter {
 	constructor(public application: string, envs: any, mode:string) {
@@ -117,6 +120,48 @@ export class MIBase extends EventEmitter {
 		}
 	}
 
+	async getBtInfo(): Promise<string[]> {
+		const res = await this.sendCliCommand('bt');
+
+		const infoStr = res.getResult('result').replace(/\\{1,3}[trn]/g, '');
+		const content = infoStr.trim() || '';
+		const contentSplit = content.split(/\s{2,}/);
+		const results = contentSplit.slice(1);
+
+		const allBt = [];
+
+		results.forEach(i => {
+			const itemSplit = i.split(' at ');
+			const left = itemSplit[0].replace(/^\s*\*\s*/, '');
+			const oneColumn = left.split(':')[0];
+			const right = itemSplit[1];
+			const name = right.split(':')[0];
+			const all = i.replace(/^\s*\*\s*/, '');
+
+			allBt.push({ left, right, name, all, oneColumn });
+		});
+
+		return allBt;
+	}
+
+	async getFileNameInfo(args): Promise<string[]> {
+		const result = [];
+		let stdout = '';
+
+		for (const i of args.all) {
+			try {
+				const res = await execP(`find ${i} -type f -name ${args.name} 2>/dev/null`);
+				stdout = res.stdout || '';
+			} catch(e) {
+				stdout = e.stdout || '';
+			}
+
+			result.push(...stdout.split('\n').filter(i => i));
+		}
+
+		return result;
+	}
+
 	async getKernelRegisterInfo(): Promise<any> {
 		return new Promise((resolve, reject) => {
 			this.sendCliCommand('register read -a').then(result => {
@@ -124,18 +169,36 @@ export class MIBase extends EventEmitter {
 				const content = infoStr.trim() || '';
 				const contentSplit = content.split(/\s{2,}/);
 				let registerVariableArr = [];
+				let tmpType = '';
+
 				for (const element of contentSplit) {
+					const matchType = element.match(/[A-Z][a-zA-Z0-9_]+:\\n$/);
 					const match = element.match(/^([a-zA-Z_\-][a-zA-Z0-9_\-]*|\[\d+\]|\s*)\s*=\s*([a-zA-Z0-9_\-]*)n?/);
+					const matchDetail = element.includes('::');
+
+					if (matchDetail) {
+						const item = registerVariableArr[registerVariableArr.length - 1];
+
+						if (item) {
+							item.codeDetail = element.split('\\n')[0];
+						}
+					}
+
 					if (match) {
 						let regName = match[1];
 						let regValue = match[2];
 						let registerVariable = {
 							name: regName,
-							type: '',
+							type: tmpType.split(':')[0],
 							value: regValue,
 							variablesReference: 0
 						}
+
 						registerVariableArr.push(registerVariable)
+					}
+
+					if (matchType) {
+						tmpType = matchType[0];
 					}
 				}
 				resolve(registerVariableArr);
