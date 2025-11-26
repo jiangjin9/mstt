@@ -42,17 +42,18 @@ def ensure_numeric_columns(df, time_columns):
 
 
 class BackwardModuleCreator:
+
     def __init__(self, profiler_db_path):
         self.profiler_db_path = profiler_db_path
 
     def run(self, module_df):
         if module_df.empty:
-            logger.warning(f"No module event. Skip backward module creation.")
+            logger.info(f"No module event. Skip backward module creation.")
             return pd.DataFrame()
 
         fwd_bwd_df = self._query_fwd_bwd_connections()
         if fwd_bwd_df.empty:
-            logger.warning(f"No fwd-bwd connections. Skip backward module creation.")
+            logger.info(f"No fwd-bwd connections. Skip backward module creation.")
             return pd.DataFrame()
 
         return self.create_backward_module_events(module_df, fwd_bwd_df)
@@ -71,7 +72,7 @@ class BackwardModuleCreator:
         global_end = max(module_df['endNs'].max(), fwd_bwd_df['fwd_end'].max())
         root = TreeBuilder.build_tree_from_events(all_nodes, global_start, global_end)
 
-        # 收集前向节点的模块信息
+        # 根据建树结果，得到前向算子归属的模块
         fwd_module_mappings = self._collect_fwd_module_mappings(root)
         if not fwd_module_mappings:
             return pd.DataFrame()
@@ -80,7 +81,7 @@ class BackwardModuleCreator:
         return self._generate_bwd_module_events(fwd_module_mappings, fwd_bwd_df)
 
     def _collect_fwd_module_mappings(self, root):
-        """收集前向算子与模型层级的映射关系"""
+        """前向算子与模型层级的映射关系"""
         results = []
 
         def process_fwd_node(module_node, fwd_node, module_node_deque):
@@ -120,33 +121,29 @@ class BackwardModuleCreator:
             return pd.DataFrame()
 
         # 创建新的模块事件
-        new_module_events = []
         merged_df.sort_values(by=['bwd_ts'], inplace=True)
-        group_df = merged_df['group'] = (
-                    merged_df[['module_parent', 'module', 'module_start', 'module_end']] != merged_df[
-                ['module_parent', 'module', 'module_start', 'module_end']].shift()).any(axis=1).cumsum()
+        merged_df['group'] = (merged_df[['module_parent', 'module', 'module_start', 'module_end']]
+                              != merged_df[['module_parent', 'module', 'module_start', 'module_end']]
+                              .shift()).any(axis=1).cumsum()
 
         # 生成父模块事件
-        aa = merged_df.groupby('group').agg(
+        parent_bwd_modules = merged_df.groupby('group').agg(
             name=('module_parent', 'first'),
             startNs=('bwd_ts', lambda x: x.min() - 1),
             endNs=('bwd_end', lambda x: x.max() + 1),
         )
-        aa = aa[aa['name'] != ""]
-        aa['module_type'] = 'backward'  # 标记为backward
+        parent_bwd_modules = parent_bwd_modules[parent_bwd_modules['name'] != ""]
 
         # 生成具体backward模块事件
-        bb = merged_df.groupby('group').agg(
+        bwd_modules = merged_df.groupby('group').agg(
             name=('module', 'first'),
             startNs=('bwd_ts', 'min'),
             endNs=('bwd_end', 'max'),
         )
-        bb['module_type'] = 'backward'  # 标记为backward
+        new_modules = pd.concat([parent_bwd_modules, bwd_modules])
+        new_modules[ModuleNode.MODULE_TYPE_COL_NAME] = ModuleNode.BACKWARD
 
-        new_module_events.extend(aa.to_dict('records'))
-        new_module_events.extend(bb.to_dict('records'))
-
-        return pd.DataFrame(new_module_events)
+        return new_modules
 
     def _query_fwd_bwd_connections(self):
         # 查询前向反向数据
@@ -338,17 +335,8 @@ class ModuleStatistic(BaseRecipeAnalysis):
             return None
 
         # 计算全局时间范围
-        global_start = min(
-            module_df['startNs'].min(),
-            kernel_df['kernel_ts'].min() if kernel_df is not None else float('inf'),
-            kernel_df['op_ts'].min() if kernel_df is not None else float('inf')
-        )
-        global_end = max(
-            module_df['endNs'].max(),
-            kernel_df['kernel_end'].max() if kernel_df is not None else float('-inf'),
-            kernel_df['op_end'].max() if kernel_df is not None else float('-inf')
-        )
-
+        global_start = min(module_df['startNs'].min(), kernel_df['kernel_ts'].min(), kernel_df['op_ts'].min())
+        global_end = max(module_df['endNs'].max(), kernel_df['kernel_end'].max(), kernel_df['op_end'].max())
         return TreeBuilder.build_tree_from_events(all_nodes, global_start, global_end)
 
     def _flatten_tree_to_dataframe(self, root_node):
@@ -370,7 +358,7 @@ class ModuleStatistic(BaseRecipeAnalysis):
             if not module and not module_parent:
                 return
 
-            # 判断是否为backward：检查当前节点或父节点链中是否有backward标记
+            # 判断是否为backward：检查当前节点或父节点链中是否有backward
             is_backward = module_node.is_backward or any(
                 isinstance(parent, ModuleNode) and parent.is_backward
                 for parent in module_node_deque
@@ -387,15 +375,14 @@ class ModuleStatistic(BaseRecipeAnalysis):
 
             results.append({
                 'module_parent': module_parent,
-                'module': module,
+                'module': module if not is_backward else '[BACKWARD]' + module,
                 'module_start': module_node.start,
                 'module_end': module_node.end,
                 'op_name': op_node.name,
                 'op_start': op_node.start,
                 'op_end': op_node.end,
                 'kernel_list': ', '.join(kernel_names),
-                'device_time': total_device_time,
-                'is_backward': is_backward  # 添加backward标记
+                'device_time': total_device_time
             })
 
         # 使用通用的树遍历方法
@@ -421,7 +408,7 @@ class ModuleStatistic(BaseRecipeAnalysis):
             return pd.DataFrame()
 
         # 为每个算子添加在module下的顺序位置
-        distinct_module_columns = ['module_parent', 'module', 'module_start', 'module_end', 'is_backward']
+        distinct_module_columns = ['module_parent', 'module', 'module_start', 'module_end', 'module_type']
         df['op_order'] = df.groupby(distinct_module_columns).cumcount()
 
         # 创建seq_key保证唯一性，并分配ID
@@ -432,13 +419,14 @@ class ModuleStatistic(BaseRecipeAnalysis):
 
         # 聚合统计
         stat_df = (
-            df.groupby(['module_parent', 'module', 'op_name', 'op_order', 'kernel_list', 'seq_id', 'is_backward'])
+            df.groupby(['module_parent', 'module', 'op_name', 'op_order', 'kernel_list', 'seq_id'])
             .agg(
                 module_start=('module_start', 'first'),
                 module_end=('module_end', 'first'),
                 total_kernel_duration=('device_time', 'sum'),
                 avg_kernel_duration=('device_time', 'mean'),
-                op_count=('device_time', 'count')
+                op_count=('device_time', 'count'),
+                op_start=('op_start', 'min')
             ).reset_index()
         )
 
@@ -449,17 +437,17 @@ class ModuleStatistic(BaseRecipeAnalysis):
                 seq_id_to_suffix = {seq_id: i for i, seq_id in enumerate(unique_seq_by_time)}
                 df_group = df_group.copy()
                 df_group['module'] = df_group.apply(
-                    lambda row: f"{row['module']} {seq_id_to_suffix[row['seq_id']]}", axis=1
+                    lambda row: f"{row['module']}_{seq_id_to_suffix[row['seq_id']]}", axis=1
                 )
             return df_group
 
-        stat_df = stat_df.groupby(['module', 'module_parent', 'is_backward']).apply(
+        stat_df = stat_df.groupby(['module', 'module_parent']).apply(
             lambda x: process_duplicate_modules(x)
         ).reset_index(drop=True)
 
         # 排序和清理
-        stat_df = (stat_df.sort_values(by=['module_start', 'op_order'])
-                   .drop(columns=['module_start', 'module_end', 'seq_id', 'op_order'])
+        stat_df = (stat_df.sort_values(by=['op_start', 'op_order'])
+                   .drop(columns=['module_start', 'module_end', 'seq_id', 'op_order', 'op_start'])
                    .reset_index(drop=True))
 
         return stat_df
@@ -474,8 +462,7 @@ class ModuleStatistic(BaseRecipeAnalysis):
                     'kernel_list': 'kernelList',
                     'op_count': 'opCount',
                     'total_kernel_duration': 'totalKernelDuration(ns)',
-                    'avg_kernel_duration': 'avgKernelDuration(ns)',
-                    'is_backward': 'isBackward'  # 添加backward列映射
+                    'avg_kernel_duration': 'avgKernelDuration(ns)'
                 }
             elif self._export_type == Constant.EXCEL:
                 column_mapping = {
@@ -485,8 +472,7 @@ class ModuleStatistic(BaseRecipeAnalysis):
                     'kernel_list': 'Kernel List',
                     'op_count': 'Op Count',
                     'total_kernel_duration': 'Total Kernel Duration(ns)',
-                    'avg_kernel_duration': 'Avg Kernel Duration(ns)',
-                    'is_backward': 'Is Backward'  # 添加backward列映射
+                    'avg_kernel_duration': 'Avg Kernel Duration(ns)'
                 }
             else:
                 return stat_df
