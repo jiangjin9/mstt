@@ -191,6 +191,14 @@ export class DebugSessionExt extends DebugSession {
 			this.sendTableInfo();
 		}
 
+		if (command === 'queryBt') {
+			this.sendBtInfo();
+		}
+
+		if (command === 'queryFileName') {
+			this.sendFileNameInfo(args);
+		}
+
 		if (command === 'queryRegister') {
 			this.sendRegisterInfo();
 		}
