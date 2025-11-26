@@ -11,7 +11,7 @@ use tokio::sync::oneshot::Receiver;
 use crate::commands::analyze_duration::analyze_duration;
 use crate::commands::layout_bin::layout_bin;
 use crate::commands::mine_fsg::mine_fsg;
-use crate::commands::csv_parse::csv_parse;
+use crate::commands::csv_parse::parse_om_additional_node_info;
 
 pub struct AppState {
     layout_cancel_sender: Mutex<Option<oneshot::Sender<()>>>, // layout_bin 专用：取消令牌（用于中断正在运行的任务）
@@ -104,7 +104,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .manage(AppState::init())
-        .invoke_handler(tauri::generate_handler![layout_bin, mine_fsg, analyze_duration, csv_parse])
+        .invoke_handler(tauri::generate_handler![layout_bin, mine_fsg, analyze_duration, parse_om_additional_node_info])
         .on_window_event(on_window_event)
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
