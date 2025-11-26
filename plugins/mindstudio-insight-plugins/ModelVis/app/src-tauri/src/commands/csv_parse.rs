@@ -8,7 +8,7 @@ use crate::errors::app_error::AppResult;
 use csv_parser::parser::om_op::parse_om_op_csv;
 
 #[tauri::command]
-pub async fn csv_parse(path: String) -> AppResult<Value> {
+pub async fn parse_om_additional_node_info(path: String) -> AppResult<Value> {
     let operators: Vec<OperatorDesc> = parse_om_op_csv(&path)?;
 
     let mut result = Map::new();
