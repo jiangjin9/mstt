@@ -157,7 +157,5 @@ pub fn parse_om_json(path: &str) -> anyhow::Result<Model> {
 
     model.populate_edges();
 
-    println!("{:?}", model);
-
     Ok(model)
 }
