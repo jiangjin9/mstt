@@ -1,0 +1,5 @@
+import action
+
+fn main() {
+	print!("hello world!");
+}
