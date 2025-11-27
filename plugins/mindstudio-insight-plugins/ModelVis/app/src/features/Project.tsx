@@ -51,7 +51,7 @@ const ExpandImport = () => {
     }
     setLoadingExportBtn(true)
     try {
-      const res = await invoke<ExpandGraphData>("csv_parse", { path })
+      const res = await invoke<ExpandGraphData>("parse_om_additional_node_info", { path })
       if (lastExpandCsvRequestedParam !== modelPath) {
         return
       }
