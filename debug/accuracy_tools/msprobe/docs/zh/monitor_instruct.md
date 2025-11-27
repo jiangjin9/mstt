@@ -1,4 +1,4 @@
-# Monitor 训练状态轻量化监控工具
+# Monitor训练状态轻量化监控工具
 
 ## 简介
 
@@ -11,13 +11,12 @@ Monitor训练状态轻量化监控工具，能够在较低性能损耗下收集�
 
 **约束**
 - PyTorch场景：torch不低于**2.1**
-- MindSpore场景：mindspore不低于**2.4.10**，仅支持**MindSpore动态图**，已支持**msadapter**套件
+- MindSpore场景：mindspore不低于**2.4.10**，仅支持**MindSpore动态图**，支持**msadapter**套件
 
 ## 快速入门
 
 根据需求监控相应对象。比如在loss上扬，grad norm正常的异常训练过程中，优先考虑监控模型前向过程；在grad norm异常的训练过程中，监控权重和激活值的梯度。
 推荐使用方式：权重梯度的监控性能损耗小（20B dense模型全量权重梯度监控，时间增加<1%，内存增加<1%），可以长期开启。激活值监控性能损耗大，在必要时开启或者仅监控部分。  
-
 
 **配置文件准备**
 
@@ -60,7 +59,6 @@ monitor.set_monitor(
     start_iteration=0  # 断点续训时提供当前iteration，默认从0开始
 ) 
 ```
-
 
 deepspeed与accelerate、transformers同时使用时，optimizer传值方式为`optimizer=optimizer.optimizer`，若未使用deepspeed，单独使用accelerate、transformers，optimizer传值方式为`optimizer=optimizer`。
 
@@ -311,7 +309,7 @@ param_name可以通过nn.Module的接口`named_parameters()`获取。
 ```
 
 ### l2可解释特征监控
-- 工具配置示例
+- 该功能可开启模型状态的高阶监控，工具配置示例：
 ```json
 {
     "l2_targets": {
@@ -361,7 +359,7 @@ param_name可以通过nn.Module的接口`named_parameters()`获取。
 工具的异常告警功能旨在自动判断训练过程中的异常现象，用户可通过在配置文件中配置alert字段来指定告警规则，并在训练过程中根据该规则及时打屏对用户发出告警。
 
 
-1. 训练前配置相关参数
+**异常告警规则**
 
 当前支持的异常告警规则如下：
 
@@ -398,14 +396,8 @@ param_name可以通过nn.Module的接口`named_parameters()`获取。
     },
 ```
 
-2. 实例化工具时传入流水线并行group
-```python
-monitor = TrainerMon(
-    "./monitor_config.json",
-    process_group=mpu.get_pipeline_model_parallel_group(),
-    params_have_main_grad=True  # 权重是否使用main_grad，通常megatron为True，deepspeed为False。默认为True。
-)
-```
+**异常提示说明**
+
 训练过程中，检测到异常后打屏提示，并将异常信息按照rank分组写入json文件，文件路径默认为`monitor_output/anomaly_detected`，异常信息示例如下：
 
 ```json
@@ -427,7 +419,7 @@ monitor = TrainerMon(
 
 其中call_{xxx}中的xxx为API的执行调用顺序，为后续异常事件排序做准备。
 
-3. 异常事件排序
+**异常事件排序**
 
 当模型训练过程中出现较多异常数据，需要对异常事件排序。工具提供topk的异常排序能力，按照api的执行顺序进行排序，便于定界首次异常点。异常分析命令示例：
 
