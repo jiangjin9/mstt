@@ -11,7 +11,7 @@ git clone https://gitcode.com/Ascend/mstt.git
 ```
 
 ### 2. 安装依赖
-dynolog的编译依赖，确保安装了以下依赖：
+dynolog的编译依赖，确保安装了以下依赖，用户手动安装的三方依赖由用户自行确保安全性，避免安装存在安全漏洞的版本：
 <table>
   <tr>
    <td>Language
@@ -113,4 +113,4 @@ bash scripts/build.sh -t rpm
 
 - msmonitor-plugin wheel包编译
 
-msmonitor-plugin wheel包提供IPCMonitor，MsptiMonitor等公共能力，使用nputrace和npumonitor功能前必须安装该wheel包，具体编译安装指导可参考[msmonitor-plugin编包指导](../plugin/README.md)。
+msmonitor-plugin wheel包提供IPCMonitor，MsptiMonitor等公共能力，使用nputrace和npu-monitor功能前必须安装该wheel包，具体编译安装指导可参考[msmonitor-plugin编包指导](../plugin/README.md)。
