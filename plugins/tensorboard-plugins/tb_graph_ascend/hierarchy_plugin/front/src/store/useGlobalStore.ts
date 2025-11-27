@@ -14,27 +14,21 @@
  * limitations under the License.
  */
 import { create } from 'zustand';
-import { CURRENT_PAGE, CURRENT_BOARD_SIDER, CURRENT_TAB } from '../common/constant';
+import { CURRENT_PAGE, CURRENT_TAB } from '../common/constant';
 
 interface GlobalStateType {
     currentTab: CURRENT_TAB
     currentPage: CURRENT_PAGE;
-    currentBoardSider: CURRENT_BOARD_SIDER;
-
     setCurrentTab: (tab: GlobalStateType['currentTab']) => void;
     setCurrentPage: (page: GlobalStateType['currentPage']) => void;
-    setCurrentBoardSider: (sider: GlobalStateType['currentBoardSider']) => void;
 }
 
 const useGlobalStore = create<GlobalStateType>()((set) => ({
     currentTab: CURRENT_TAB.PRECISION_TAB,
     currentPage: CURRENT_PAGE.DASHBOARD,
-    currentBoardSider: CURRENT_BOARD_SIDER.PRECISION_SIDER,
-    currentMetaDir: '',
-
     setCurrentTab: (tab: GlobalStateType['currentTab']) => set({ currentTab: tab }),
     setCurrentPage: (page: GlobalStateType['currentPage']) => set({ currentPage: page }),
-    setCurrentBoardSider: (sider: GlobalStateType['currentBoardSider']) => set({ currentBoardSider: sider }),
+
 }))
 
 export default useGlobalStore;
