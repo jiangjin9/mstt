@@ -11,7 +11,7 @@ use tokio::sync::oneshot::Receiver;
 use crate::commands::analyze_duration::analyze_duration;
 use crate::commands::layout_bin::layout_bin;
 use crate::commands::mine_fsg::mine_fsg;
-use crate::commands::csv_parse::parse_om_additional_node_info;
+use crate::commands::parse_om_additional_node_info::parse_om_additional_node_info;
 
 pub struct AppState {
     layout_cancel_sender: Mutex<Option<oneshot::Sender<()>>>, // layout_bin 专用：取消令牌（用于中断正在运行的任务）
