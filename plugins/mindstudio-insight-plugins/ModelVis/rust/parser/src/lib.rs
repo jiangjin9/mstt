@@ -60,7 +60,7 @@ pub fn parse_bin(path: &str) -> Result<Model> {
 
     if path.ends_with(".json") {
         let mut model = parse_om_json(path)?;
-        model.populate_node_connections();
+        model.populate_node_outputs();
         return Ok(model);
     }
 

@@ -43,6 +43,14 @@ impl Model {
         }
     }
 
+    pub fn populate_node_outputs(&mut self) {
+        for (src, tgt) in &self.edges {
+            if let Some(src_node) = self.nodes.get_mut(src) {
+                src_node.output.push(tgt.clone());
+            }
+        }
+    }
+
     pub fn populate_edges(&mut self) {
         let mut edges = Vec::new();
 
