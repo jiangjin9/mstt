@@ -2,42 +2,41 @@
 
 ## 简介
 
-训练状态轻量化监控工具，能够在较低性能损耗下收集和记录模型训练过程中的激活值、权重梯度、优化器状态和通信算子的中间值，实时呈现训练状态。
+Monitor训练状态轻量化监控工具，能够在较低性能损耗下收集和记录模型训练过程中的激活值、权重梯度、优化器状态和通信算子的中间值，实时呈现训练状态。
 
 ## 安装
-参见[msprobe安装](./msprobe_install_guide.md)。
+**环境准备**
 
-要求：
+安装msProbe工具，详情请参见[msProbe安装](./msprobe_install_guide.md)。
 
+**约束**
 - PyTorch场景：torch不低于**2.1**
 - MindSpore场景：mindspore不低于**2.4.10**，仅支持**MindSpore动态图**，已支持**msadapter**套件
 
-## 功能介绍
-下表中字段为训练状态轻量化监控工具的完整功能点：
+## 快速入门
 
-| 功能                                                         | 说明                                                         | 支持场景           |
-| ------------------------------------------------------------ | ------------------------------------------------------------ | ----------------- |
-| [权重监控](#权重监控)                                        | 开启权重监控                                                 | PyTorch、MindSpore |
-| [权重梯度监控](#权重梯度监控)                                | 开启权重梯度监控                                             | PyTorch、MindSpore |
-| [激活值监控](#激活值监控)                                    | 开启激活值监控                                               | PyTorch、MindSpore |
-| [优化器状态监控](#优化器状态监控)                            | 开启优化器状态监控                                           | PyTorch、MindSpore |
-| [采集module堆栈信息](#采集module堆栈信息)                               | 采集监控的第一个 step 的 module 对应的堆栈信息辅助问题定位                              | PyTorch、MindSpore |
-| [指定监控对象](#指定监控对象)                                | 指定监控的nn.Module(nn.Cell)及对应的输入输出                 | PyTorch、MindSpore |
-| [打印模型结构](#打印模型结构)                                | 打印模型结构                                                 | PyTorch           |
-| [l2可解释特征监控](#l2可解释特征监控)                         | 开启模型状态的高阶监控                                        | PyTorch           |
-| [输出格式和统计量](#输出格式和统计量)                        | format PyTorch支持`csv`、`tensorboard`和`api`，MindSpore仅支持`csv`，`ops`、`ndigits`均支持 | PyTorch、MindSpore |
-| [mbs粒度梯度监控](#mbs粒度梯度监控)                    | 开启梯度监控时，采集聚合前梯度时支持`micro_batch_size`粒度                 | PyTorch、MindSpore |
-| [异常告警](#异常告警)                    | 监控对象指标异常时自动告警，支持异常数据落盘                  | PyTorch、MindSpore |
-| [csv格式数据转tensorboard可视化显示](#csv格式数据转tensorboard可视化显示) | 将csv转为tensorboard文件显示                                 | PyTorch           |
-| [动态启停](#动态启停)                                        | 训练过程中动态修改配置开启监控                               | PyTorch、MindSpore |
-| [功能重载](#功能重载)                                        | 训练中开启激活值监控。待废弃，请使用动态启停功能代替。           | PyTorch           |
-
-## 快速上手
 根据需求监控相应对象。比如在loss上扬，grad norm正常的异常训练过程中，优先考虑监控模型前向过程；在grad norm异常的训练过程中，监控权重和激活值的梯度。
 推荐使用方式：权重梯度的监控性能损耗小（20B dense模型全量权重梯度监控，时间增加<1%，内存增加<1%），可以长期开启。激活值监控性能损耗大，在必要时开启或者仅监控部分。  
 
-### 工具使能
-在实际训练代码中找到模型、优化器定义的位置，使能monitor工具，通过配置文件（json）控制工具行为。如下分别为Pytorch场景和MindSpore场景下的使能方式。
+
+**配置文件准备**
+
+请在当前目录下创建一个`config.json`文件，此处以权重梯度采集为例：
+
+```json
+{
+    "targets": {},
+    "collect_times": 3,
+    "wg_distribution": true,
+    "format": "csv",
+    "ops": ["min","max", "mean", "norm"],
+    "ndigits": 16
+}
+```
+
+**工具使能**
+
+在实际训练代码中找到模型、优化器定义完成后、训练开始前的位置，加入工具使能代码，不同场景使能方式如下：
 
 - Pytorch使能方式:
 ```python
@@ -62,13 +61,10 @@ monitor.set_monitor(
 ) 
 ```
 
-*注意*：若框架为FSDP1，请先保证model包裹FSDP时设置use_orig_params=True。
-
-*注意*：补充deepspeed下常用框架的使能位置。
 
 deepspeed与accelerate、transformers同时使用时，optimizer传值方式为`optimizer=optimizer.optimizer`，若未使用deepspeed，单独使用accelerate、transformers，optimizer传值方式为`optimizer=optimizer`。
 
-1) 同时使用deepspeed和accelerate时，工具使能位置参考如下：
+同时使用deepspeed和accelerate时，工具使能位置参考如下：
 
 ```python
 model, optimizer, trainloader, evalloader, schedular = accelerator.prepare(...)
@@ -77,7 +73,7 @@ monitor = TrainerMon(...)
 monitor.set_monitor(....optimizer=optimizer.optimizer)
 ```
 
-2. 同时使用deepspeed和transformers时，工具使能位置参考如下：
+同时使用deepspeed和transformers时，工具使能位置参考如下：
 
 ```python
 # src/transformers/trainer.py
@@ -110,9 +106,10 @@ monitor.set_monitor(
 ) 
 ```
 
-请注意以下两点：
+**注意事项**
 - Mindspore功能在1.2.2版本后支持, <1.2.2版本不支持
-- 上述接口使用方式为1.2.2后更新的最新接口使用方式, <1.2.2版本的Pytorch旧接口使用方式为：
+- 若框架为FSDP1，请先保证model包裹FSDP时设置use_orig_params=True
+- 上述接口使用方式为1.2.2后更新的最新接口使用方式（**其中老版接口目前仍能使用，但预计将在2026年废弃，请及时更新到最新版使用方式**）, <1.2.2版本的Pytorch旧接口使用方式为：
 ```Python
 from msprobe.pytorch import TrainerMon
 monitor = TrainerMon(
@@ -140,10 +137,29 @@ monitor.monitor_gnorm_with_ad(
 | 主调接口修改    | 从monitor_gnorm_with_ad(...)改名为set_monitor(...)， 且此时optimizer从可选项改为必传项                                     |
 | 优化器包装接口废除 | set_wrapped_optimizer接口废除， optimizer传入由set_monitor主调完成                                                    |
 
-**其中老版接口目前仍能使用，但预计将在2026年废弃，请及时更新到最新版使用方式**
+
+## 训练状态监控工具功能介绍
+下表中字段为训练状态轻量化监控工具的完整功能点：
+
+| 功能                                                         | 说明                                                         | 支持场景           |
+| ------------------------------------------------------------ | ------------------------------------------------------------ | ----------------- |
+| [权重监控](#权重监控)                                        | 开启权重监控                                                 | PyTorch、MindSpore |
+| [权重梯度监控](#权重梯度监控)                                | 开启权重梯度监控                                             | PyTorch、MindSpore |
+| [激活值监控](#激活值监控)                                    | 开启激活值监控                                               | PyTorch、MindSpore |
+| [优化器状态监控](#优化器状态监控)                            | 开启优化器状态监控                                           | PyTorch、MindSpore |
+| [采集module堆栈信息](#采集module堆栈信息)                               | 采集监控的第一个 step 的 module 对应的堆栈信息辅助问题定位                              | PyTorch、MindSpore |
+| [指定监控对象](#指定监控对象)                                | 指定监控的nn.Module(nn.Cell)及对应的输入输出                 | PyTorch、MindSpore |
+| [打印模型结构](#打印模型结构)                                | 打印模型结构                                                 | PyTorch           |
+| [l2可解释特征监控](#l2可解释特征监控)                         | 开启模型状态的高阶监控                                        | PyTorch           |
+| [mbs粒度梯度监控](#mbs粒度梯度监控)                    | 开启梯度监控时，采集聚合前梯度时支持`micro_batch_size`粒度                 | PyTorch、MindSpore |
+| [异常告警](#异常告警)                    | 监控对象指标异常时自动告警，支持异常数据落盘                  | PyTorch、MindSpore |
+| [csv格式数据转tensorboard可视化显示](#csv格式数据转tensorboard可视化显示) | 将csv转为tensorboard文件显示                                 | PyTorch           |
+| [动态启停](#动态启停)                                        | 训练过程中动态修改配置开启监控                               | PyTorch、MindSpore |
+| [功能重载](#功能重载)                                        | 训练中开启激活值监控。待废弃，请使用动态启停功能代替。           | PyTorch           |
+
 
 ### 权重监控
-- 工具配置示例：
+- 该功能可开启权重监控，工具配置示例：
 ```json
 {  
     "targets": {
@@ -157,7 +173,7 @@ monitor.monitor_gnorm_with_ad(
 设置`param_distribution`为true，表示开启权重监控功能，默认值为false。
 
 ### 权重梯度监控
-- 工具配置示例：
+- 该功能可开启权重梯度监控，监控聚合前后的权重梯度，工具配置示例：
 ```json
 {  
     "targets": {
@@ -172,7 +188,7 @@ monitor.monitor_gnorm_with_ad(
 
 ### 激活值监控
 
-- 工具配置
+- 该功能可开启激活值监控，工具配置示例：
 ```json
 {  
     "targets": {
@@ -193,7 +209,7 @@ monitor.monitor_gnorm_with_ad(
 
 
 ### 优化器状态监控
-- 工具配置示例：
+- 该功能可开启优化器状态监控，工具配置示例：
 ```json
 {  
     "targets": {
@@ -209,7 +225,7 @@ monitor.monitor_gnorm_with_ad(
 本工具针对分布式计算框架megatron和deepspeed框架做了适配，暂不支持其他框架。
 
 ### 采集module堆栈信息
-- 工具配置示例：
+- 该功能可采集module堆栈详细信息，工具配置示例：
 ```json
 {  
     "targets": {
@@ -219,8 +235,6 @@ monitor.monitor_gnorm_with_ad(
 }  
 ```
 开启 `stack_info` 后会采集监控的第一个 step 的所有 module 的堆栈信息，输出格式仅支持 csv 。
-
-## 高阶功能
 
 
 ### 指定监控对象
@@ -333,58 +347,6 @@ param_name可以通过nn.Module的接口`named_parameters()`获取。
 | **sr(stable_rank)**            | linear_hook       | $\frac{\|W\|_F}{\|W\|_2}$（稳定秩，Frobenius范数除以谱范数）                        | 评估权重矩阵的有效秩，**低值**表示矩阵接近低秩不稳定状态  |
 | **kernel_norm**    | linear_hook       | $\|W\|_F$（Frobenius范数）                                                          | 权重矩阵的缩谱范数，反映输入在矩阵最大奇异向量张成空间的放大系数                                                   |
 
-
-### 输出格式和统计量
-
-工具配置示例：
-```json
-{
-    "format": "csv",
-    "ops": ["norm", "min", "max", "mean", "nans", "zeros"],
-    "ndigits": 12
-}
-```
-
-#### 输出路径 
-通过环境变量`MONITOR_OUTPUT_DIR`设置monitor输出路径，默认为`./monitor_output/`。
-```shell
-export MONITOR_OUTPUT_DIR=/xxx/output_dir
-```
-
-- 输出格式 
-  通过可选配置项`format`指定，当前支持`csv`， `tensorboard`， `api`。其中`csv`为默认缺省值。
-
-    - **tensorboard** 
-      监控结果写入tensorboard的event文件，启动tensorboard查看。  
-      激活值监控任务的tag为{vpp_stage}:{module_name}.{input or output}:{micro_step}/{rank}/{task}\_{ops}
-      其他监控任务的tag为{vpp_stage}:{param_name}/{rank}/{task}\_{ops} 
-    ```shell
-    tensorboard --logdir=$MONITOR_OUTPUT_DIR
-    ```
-    之后，运行以下SSH命令来建立端口转发，可以在本地通过http://localhost:6006访问tensorboard：
-    ```shell
-    ssh -N -L localhost:6006:localhost:6006 your_username@remote_server_address
-    ```
-
-    - **csv**
-      监控结果写入csv文件中，可以通过`ndigits`字段设置小数位数。  
-      表头为 vpp_stage | name | step | micro_step(optional) | *ops |。 
-      仅在激活值监控的输出文件中包含micor_step。
-      激活值监控的name为<module_name>.\<input or output>, 其他任务的name为<param_name>
-
-    - **api** 
-      监控结果不落盘，在训练过程中可以通过`generate_wgrad_metrics`、`generate_xy_metrics`等接口获取，使用方式参考[公开接口](#公开接口) 。
-
-- 统计量 
-通过配置项`ops`指定。当前支持`norm`, `min`, `max`, `mean`, `nans`，`zeros`。其中`nans`监控tensor中`nan`的数量，`zeros`统计tensor中数值小于`eps`的比例。
-
-- csv输出件合并
-
-  提供csv输出件合并功能，在配置json文件中设置`step_count_per_record`，表示每个csv文件存储多个step的监控数据。默认值为1，表示每个csv文件记录一个step的监控数据。
-  
-  如下图所示为梯度监控结果示例，配置`step_count_per_record`为5，连续监控10个step，每个csv文件记录了5个step的梯度数据。其中`grad_reduced_0-4.csv`为step0至step4共计5个step的聚合后梯度数据，`grad_unreduced_0-4.csv`为step0至step4共计5个step的聚合前梯度数据。
-
-  ![step_count_per_record](./figures/monitor/step_count_per_record.png)
 
 ### mbs粒度梯度监控
 
@@ -583,6 +545,45 @@ if {some condition}:
     monitor.reload_xy(xy_distribution=True)
 ```
 
+## 输出结果
+
+### 输出路径 
+通过环境变量`MONITOR_OUTPUT_DIR`设置monitor输出路径，默认为`./monitor_output/`。
+```shell
+export MONITOR_OUTPUT_DIR=/xxx/output_dir
+```
+
+### 输出格式 
+通过可选配置项`format`指定，当前支持`csv`， `tensorboard`， `api`。其中`csv`为默认缺省值。
+- **tensorboard** 
+      监控结果写入tensorboard的event文件，启动tensorboard查看。  
+      激活值监控任务的tag为{vpp_stage}:{module_name}.{input or output}:{micro_step}/{rank}/{task}\_{ops}
+      其他监控任务的tag为{vpp_stage}:{param_name}/{rank}/{task}\_{ops} 
+    ```shell
+    tensorboard --logdir=$MONITOR_OUTPUT_DIR
+    ```
+    之后，运行以下SSH命令来建立端口转发，可以在本地通过http://localhost:6006访问tensorboard：
+    ```shell
+    ssh -N -L localhost:6006:localhost:6006 your_username@remote_server_address
+    ```
+
+- **csv**
+  监控结果写入csv文件中，可以通过`ndigits`字段设置小数位数。  
+  表头为 vpp_stage | name | step | micro_step(optional) | *ops |。 
+  仅在激活值监控的输出文件中包含micor_step。
+  激活值监控的name为<module_name>.\<input or output>, 其他任务的name为<param_name>
+
+- **api** 
+  监控结果不落盘，在训练过程中可以通过`generate_wgrad_metrics`、`generate_xy_metrics`等接口获取，使用方式参考[公开接口](#公开接口) 。
+
+### csv输出件合并
+
+  提供csv输出件合并功能，在配置json文件中设置`step_count_per_record`，表示每个csv文件存储多个step的监控数据。默认值为1，表示每个csv文件记录一个step的监控数据。
+  
+  如下图所示为梯度监控结果示例，配置`step_count_per_record`为5，连续监控10个step，每个csv文件记录了5个step的梯度数据。其中`grad_reduced_0-4.csv`为step0至step4共计5个step的聚合后梯度数据，`grad_unreduced_0-4.csv`为step0至step4共计5个step的聚合前梯度数据。
+
+  ![step_count_per_record](./figures/monitor/step_count_per_record.png)
+
 ## 公开接口
 - monitor工具初始化
 ```python
@@ -750,4 +751,3 @@ TrainerMon.monitor_gnorm_with_ad(model, grad_acc_steps, optimizer, dp_group, tp_
 | "step_count_per_record" | 可选     | "format"为"csv"时生效，每个csv记录多少个step的数据，默认为1。                                                                                                                                                                                                                                                                                                                                       |
 | "append_output"         | 可选     | 适用于断点续训场景。多卡场景下生效，指定两个时间戳，将输出续写到这两个时间戳范围间的输出件中，不在范围内的rank不被续写。时间戳应来自原有输出件目录前缀，例如["Dec03_21-34-40", "Dec03_21-34-41"]。默认为[]，不续写。**仅PyTorch场景支持此参数**。                                                                                                                                                                                                                             |
 | "squash_name"           | 可选     | 是否简化参数名/模块名，多模态场景建议关闭，默认为True。                                                                                                                                                                                                                                                                                                                                                  |
-
