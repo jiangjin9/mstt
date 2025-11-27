@@ -52,18 +52,22 @@ type HitTestPayload = {
     type: "hit-test"
     clientX: number
     clientY: number
-    allGraphs: LayoutRet
-    translateCache: {[key:string]:Translate}
 }
 
 type HighlightPayload = {
     type: "highlight"
-    target: RenderNode | RenderEdge
+    target: HitTestResult[]
+}
+
+type HitTestResult = {
+    type: "node" | "edge"
+    data: RenderNode | RenderEdge
 }
 
 type InitFsgsPayload = {
     type: "init-fsgs"
-    fsgs: string[][]
+    fsgNodes: string[][]
+    fsgEdges: FsgInstance['edges'][]
 }
 
 type ToggleFsgsPayload = {
@@ -82,6 +86,18 @@ type ClearHighlightPayload = {
 
 type DestroyPayload = {
     type: "destroy"
+}
+
+type ChangeThumbnailViewPayload = {
+    type: "changeThumbnailView",
+    width: number,
+    height: number,
+}
+
+type ChangeThumbnailScrollPayload = {
+    type: "changeThumbnailScroll",
+    scrollLeft: number, 
+    scrollTop: number,
 }
 
 type Payload =

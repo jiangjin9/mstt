@@ -1,8 +1,8 @@
 /// 安全过滤：防止 CSV 注入（公式注入）
-/// 常见恶意前缀：= + @ -
+/// 常见恶意前缀：= @
 pub fn check_csv_injection(field: &str, row_count: usize) -> bool {
     if let Some(first_char) = field.chars().next() {
-        if "=+@-".contains(first_char) {
+        if "=@".contains(first_char) {
             let e_field = escape_special_chars(field);
             eprintln!("Line {}, Potential CSV formula injection detected, filtered: {}", row_count, &e_field);
             return true;

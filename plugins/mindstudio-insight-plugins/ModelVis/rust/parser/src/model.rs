@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use ahash::HashMap;
+use ahash::{HashMap, HashSet};
 use serde::{Serialize, Serializer, ser::SerializeStruct};
 use smartstring::alias::String;
 

@@ -27,7 +27,7 @@ ModelVis 是一个轻量级工具，用于可视化机器学习模型。受 [Net
 #### 2.1.1 打开报错
 
 <img alt="Mac 安装问题打开报错" src="imgs/mac-error.png" width="259" />
- 
+
 解决方法：在控制台输入指令 `xattr -cr /Applications/ModelVis.app`
 
 ## 三、使用说明
@@ -77,7 +77,7 @@ ModelVis 是一个轻量级工具，用于可视化机器学习模型。受 [Net
 选中表格一行，可查看这类重复结构中的一个图形在图中的位置。
 ![重复结构图形查看](imgs/fsg-position.png)
 1. 点击表格内的“上”、“下”箭头，可以上下跳转，查看某一个具体重复结构图形：
-![跳转具体的重复结构图形的箭头按钮](imgs/fsg-change.png);
+   ![跳转具体的重复结构图形的箭头按钮](imgs/fsg-change.png);
 2. 打开表头的“全部结构”开关，可以查看这类重复结构的全部图形：![显示全部重复结构图形的开关](imgs/fsg-all.png)。
 
 ### 3.6 Profiling 数据导入，耗时分析
@@ -99,7 +99,8 @@ ModelVis 是一个轻量级工具，用于可视化机器学习模型。受 [Net
 点击左下角工具提示中的 `Minimap` 按钮，可以打开缩略图，查看当前可视窗口展现的是模型的哪一部分。
 ![显示缩略图](imgs/minimap.png)
 
-## 4 打包时依赖
+
+## 四 打包时依赖
 
 确保安装 Maven 与 GraalVM 并配置好环境变量
 
@@ -114,3 +115,24 @@ PATH += "{GraalVM安装路径}/bin"
 mac用户可能需要先安装`brew install protobuf`
 
 若您需要切换Maven源，脚本可以接受一个参数，表示您的Maven setting文件的路径。
+
+
+## 五 开发者测试与覆盖率
+
+当需要运行测试用例，检查测试覆盖率时，需要做以下步骤。
+
+### 5.1 安装 cargo-tarpaulin
+
+```bash
+cargo install cargo-tarpaulin
+```
+
+### 5.2 运行测试脚本
+
+在 `app/package.json` 中启动脚本
+
+```bash
+bun run cargo-test
+```
+
+完成后，将会生成 `reports` 文件夹记录测试覆盖率
