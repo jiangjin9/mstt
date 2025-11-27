@@ -24,7 +24,7 @@ export const Loading = () => {
   if (!visible) return <></>
 
   return <div
-    className="fixed inset-0 z-50 flex items-center justify-center">
+    className="fixed inset-0 z-50 flex items-center justify-center z-[10000]">
     <DotLottieReact
       src={LoadingAnimation}
       loop

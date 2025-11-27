@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useCopyToClipboard, useI18n, useLanguage } from "hooks"
+import { useCopyToClipboard, useLanguage } from "hooks"
 import { useAtomValue } from "jotai"
 import { joinCls } from "libs"
 import {
@@ -23,17 +23,15 @@ import {
 import EdgeProperty from "./Edge"
 import Header from "./Header"
 import NodeProperty from "./Node"
-import PropertiesContext from "./context"
 import { useEffect, useState } from "react"
+import { getSelectNode } from "libs/tools"
 
 const Properties = () => {
   const model = useAtomValue(modelDataAtom)
   const current = useAtomValue(selectionAtom)
-  const t = useI18n()
   const { copyToClipboard } = useCopyToClipboard()
   const [isShow, setIsShow] = useState<boolean>(false)
   const [propertyContent, setPropertyContent] = useState<JSX.Element>()
-  const [contextValue, setContextValue] = useState({ nodes: {}, parameters: {}, t })
   const [appLanguage] = useLanguage()
 
   const initProperties = () => {
@@ -42,20 +40,19 @@ const Properties = () => {
       return
     }
 
-    const isNode = typeof current === "string"
-    const { nodes, parameters } = model
-
-    if (isNode && nodes[current] === undefined) {
-      setIsShow(false)
-      return
+    let content: JSX.Element
+    if (typeof current === "string") {
+      const selectNode = getSelectNode(model, current)
+      if (selectNode === undefined) {
+        setIsShow(false)
+        return
+      }
+      content = <NodeProperty node={selectNode} />
+    } else {
+      content = <EdgeProperty edge={current} />
     }
 
-    const content = isNode
-      ? <NodeProperty node={nodes[current]} />
-      : <EdgeProperty edge={current} />
-
     setPropertyContent(content)
-    setContextValue({ nodes, parameters, t })
     setIsShow(true)
   }
 
@@ -70,21 +67,19 @@ const Properties = () => {
     initProperties()
   }, [model, current, appLanguage.code])
 
-  return <PropertiesContext.Provider value={contextValue}>
-    <div className={joinCls(
-      "absolute top-16 right-16 z-50 max-h-3/4 w-64 sm:w-80",
-      "rounded-2xl shadow-xl backdrop-blur-sm hover:shadow-2xl",
-      "flex flex-col overflow-hidden transition-all duration-300",
-      "glass-effect border border-white/20 dark:border-slate-700/50",
-    )}
-      style={{ display: isShow ? '' : 'none' }}
-      onClick={clickHandle}
-    >
-      <Header />
-      {propertyContent}
-      <div className="h-2.5 bg-transparent" />
-    </div>
-  </PropertiesContext.Provider>
+  return <div className={joinCls(
+    "absolute top-16 right-16 z-50 max-h-3/4 w-64 sm:w-80",
+    "rounded-2xl shadow-xl backdrop-blur-sm hover:shadow-2xl",
+    "flex flex-col overflow-hidden transition-all duration-300",
+    "glass-effect border border-white/20 dark:border-slate-700/50",
+  )}
+    style={{ display: isShow ? '' : 'none' }}
+    onClick={clickHandle}
+  >
+    <Header />
+    {propertyContent}
+    <div className="h-2.5 bg-transparent" />
+  </div>
 }
 
 export default Properties

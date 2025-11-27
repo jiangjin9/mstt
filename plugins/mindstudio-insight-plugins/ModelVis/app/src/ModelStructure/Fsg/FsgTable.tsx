@@ -34,6 +34,8 @@ import { clsx } from 'libs'
 
 let opDuration: OpDuration = {}
 let fsgDataCach: FsgRet[] = []
+let lastFsgRequestedParam: string | null
+let lastOpTimeRequestedParam: string | null
 
 const getOpStructAvgTime = (opStruct: string, type: TimeType): number => {
   const opList = opStruct.split(',')
@@ -43,21 +45,19 @@ const getOpStructAvgTime = (opStruct: string, type: TimeType): number => {
 }
 
 const dedup = (graphs: FsgRet[]): FsgTableRow[] => {
-  const seen = new Set<string>()
   return graphs.map((item, index) => {
-    const dup_nodes = item.instances.map(i => i.node_ids.map(n => n.nid))
-
-    const nodes = dup_nodes.filter(arr => {
-      const sorted = arr.toSorted()
-      const key = sorted.join('')
-      return seen.has(key) ? false : seen.add(key) && true
+    const nodes: FsgTableRow['nodes'] = []
+    const edges: FsgTableRow['edges'] = []
+    item.instances.forEach(i => {
+      nodes.push(i.node_ids.map(n => n.nid))
+      edges.push(i.edges)
     })
 
     const meanDuration = getOpStructAvgTime(item.optype_struct, 'avg_duration_us')
     const meanMteTime = getOpStructAvgTime(item.optype_struct, 'avg_memory_move_time_us')
 
     return {
-      key: `${item.optype_struct}_${index}_${meanDuration}_${meanMteTime}`,
+      key: `${item.optype_struct}_${item.structure.tid}_${meanDuration}_${meanMteTime}`,
       fsg: item.optype_struct,
       count: nodes.length,
       nodeCount: item.instances[0]?.node_num ?? 0,
@@ -66,6 +66,7 @@ const dedup = (graphs: FsgRet[]): FsgTableRow[] => {
       meanMteTime,
       totalMteTime: meanMteTime * nodes.length,
       nodes,
+      edges,
       fsgIndex: 0,
     }
   }).filter(item => item.count > 0 && item.nodeCount > 0)
@@ -76,7 +77,8 @@ const sortFn = (lhs: FsgRet, rhs: FsgRet) =>
 
 const sortedFsgs = (raw: FsgRet[]) => raw.sort(sortFn)
 
-const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void, workerInitFsgs: (nodes: string[][]) => void): ColumnsType<FsgTableRow> => {
+const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void,
+  workerInitFsgs: (nodes: FsgTableRow['nodes'], edges: FsgTableRow['edges']) => void): ColumnsType<FsgTableRow> => {
   return [
     {
       dataIndex: 'fsg',
@@ -86,7 +88,7 @@ const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void, workerI
       sorter: (a: FsgTableRow, b: FsgTableRow): number => a.fsg.localeCompare(b.fsg),
       render: (value, record) => {
         return <div className='flex w-full'>
-          <div id={`jumpFsg_${record.fsg}`} className='w-[16px]'>
+          <div id={`jumpFsg_${record.key}`} className='w-[16px]'>
             <UpIcon
               className={clsx(
                 'ml-1 h-[12px] w-[12px]',
@@ -96,7 +98,7 @@ const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void, workerI
                 if (record.fsgIndex > 0) {
                   record.fsgIndex--
                   jumpFsg(record)
-                  workerInitFsgs([record.nodes[record.fsgIndex]])
+                  workerInitFsgs([record.nodes[record.fsgIndex]], [record.edges[record.fsgIndex]])
                 }
               }}
             />
@@ -109,7 +111,7 @@ const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void, workerI
                 if (record.fsgIndex < record.nodes.length - 1) {
                   record.fsgIndex++
                   jumpFsg(record)
-                  workerInitFsgs([record.nodes[record.fsgIndex]])
+                  workerInitFsgs([record.nodes[record.fsgIndex]], [record.edges[record.fsgIndex]])
                 }
               }}
             />
@@ -171,7 +173,8 @@ const getColumns = (t: I18nFunc, jumpFsg: (record: FsgTableRow) => void, workerI
 
 export const FsgTable = () => {
   const t = useI18n()
-  const [loading, setLoading] = useState<boolean>(false)
+  const [loadingExportCsv, setLoadingExportCsv] = useState<boolean>(false)
+  const [loadingQueryFsg, setLoadingQueryFsg] = useState<boolean>(false)
   const [fsgData, setFsgData] = useState<FsgTableRow[]>([])
   const [isFullDisplay, setIsFullDisplay] = useState<boolean>(false)
   const [selectedRow, setSelectedRow] = useState<FsgTableRow | undefined>()
@@ -195,38 +198,44 @@ export const FsgTable = () => {
   const data = useAtomValue(nodesEdgesAtom)
   const globalTheme = useAtomValue(themeAtom)
   const queryFsg = async (repeat: number, min: number, max: number) => {
-    setLoading(true)
+    const param = { path, minSup: repeat, min, max, name: currentGraph.name }
+    lastFsgRequestedParam = JSON.stringify(param)
+    setLoadingQueryFsg(true)
     try {
-      const res = await invoke<FsgRet[]>(
-        'mine_fsg',
-        { path, minSup: repeat, min, max, name: currentGraph.name }
-      )
+      let res = await invoke<FsgRet[]>('mine_fsg', param)
+      if (lastFsgRequestedParam !== JSON.stringify(param)) {
+        return
+      }
       const fsgs = dedup(sortedFsgs(res))
       setFsgData(fsgs)
       fsgDataCach = res
     } catch (err) {
       error(err as RequestError)
     }
-    setLoading(false)
+    setLoadingQueryFsg(false)
   }
   const exportOpDuration = async (path: string): Promise<void> => {
-    setLoading(true)
+    lastOpTimeRequestedParam = path
+    setLoadingExportCsv(true)
     try {
       const res = await invoke<OpDuration>('analyze_duration', { path })
-
-      opDuration = res
+      if (lastOpTimeRequestedParam !== path) {
+        return
+      } else {
+        opDuration = res
+      }
     } catch (err) {
       error(err as RequestError)
     }
     const fsgs = dedup(sortedFsgs(fsgDataCach))
     setFsgData(fsgs)
-    setLoading(false)
+    setLoadingExportCsv(false)
   }
 
   const onRow = (record: FsgTableRow) => {
     return {
       onClick: (e: React.MouseEvent) => {
-        const isJumpFsgIcon = document.getElementById(`jumpFsg_${record.fsg}`)?.contains(e.target as HTMLElement)
+        const isJumpFsgIcon = document.getElementById(`jumpFsg_${record.key}`)?.contains(e.target as HTMLElement)
 
         if (isJumpFsgIcon) {
           setSelectedRow(record)
@@ -240,33 +249,56 @@ export const FsgTable = () => {
         }
         setSelectedRow(record)
         jumpFsg(record)
-        workerInitFsgs(isFullDisplay ? record.nodes : [record.nodes[record.fsgIndex]])
+        if (isFullDisplay) {
+          workerInitFsgs(record.nodes, record.edges)
+        } else {
+          workerInitFsgs([record.nodes[record.fsgIndex]], [record.edges[record.fsgIndex]])
+        }
       }
     }
   }
 
-  useEffect(() => {
+  const commonClear = () => {
+    lastFsgRequestedParam = null
     setFsgData([])
-    setLoading(false)
+    setLoadingQueryFsg(false)
     setSelectedRow(undefined)
     setIsFullDisplay(false)
-    opDuration = {}
     fsgDataCach = []
+    workerInitFsgs([], [])
+  }
+
+  useEffect(() => {
+    commonClear()
+    lastOpTimeRequestedParam = null
+    opDuration = {}
+    setLoadingExportCsv(false)
   }, [path])
+
+  useEffect(() => {
+    commonClear()
+  }, [currentGraph])
 
   useEffect(() => {
     if (selectedRow === undefined) {
       return
     }
     if (isFullDisplay) {
-      workerInitFsgs(selectedRow.nodes)
+      workerInitFsgs(selectedRow.nodes, selectedRow.edges)
     } else {
-      workerInitFsgs([selectedRow.nodes[selectedRow.fsgIndex]])
+      workerInitFsgs([selectedRow.nodes[selectedRow.fsgIndex]], [selectedRow.edges[selectedRow.fsgIndex]])
     }
   }, [isFullDisplay])
 
   return <>
-    <Filter onQuery={queryFsg} exportOpDuration={exportOpDuration} isFullDisplay={isFullDisplay} setIsFullDisplay={setIsFullDisplay} />
+    <Filter
+      onQuery={queryFsg}
+      exportOpDuration={exportOpDuration}
+      isFullDisplay={isFullDisplay}
+      setIsFullDisplay={setIsFullDisplay}
+      loadingQueryBtn={loadingQueryFsg}
+      loadingExportBtn={loadingExportCsv}
+    />
     <ConfigProvider
       theme={{
         algorithm: globalTheme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
@@ -276,7 +308,7 @@ export const FsgTable = () => {
       <Table
         key={path}
         size='small'
-        loading={loading}
+        loading={loadingQueryFsg || loadingExportCsv}
         columns={columns}
         dataSource={fsgData}
         onRow={onRow}
