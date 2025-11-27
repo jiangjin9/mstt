@@ -10,7 +10,7 @@ set -e  # 遇错立即退出
 # 保存原始目录（实际上我们用子 shell 避免污染，但保持结构清晰）
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# 向上两级：macos/ → build/ → ModelVis/
+# 向上两级：macos/ → build_script/ → ModelVis/
 BUILD_DIR="$(dirname "$SCRIPT_DIR")"
 MODELVIS_DIR="$(dirname "$BUILD_DIR")"
 
