@@ -58,7 +58,6 @@ const ExpandImport = () => {
       setExpandGraphData(res)
     } catch (err) {
       error(err as RequestError)
-      setExpandGraphData({})
     }
     setLoadingExportBtn(false)
   }
