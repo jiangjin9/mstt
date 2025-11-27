@@ -13,31 +13,72 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import { invoke } from '@tauri-apps/api/core'
 import {
   useCleanup,
   useClickOutside,
   useI18n,
+  useMessage,
   useNewPathForLayout,
   useVisible
 } from "hooks"
 import FolderIcon from "icons/folder.svg?react"
 import TrashIcon from "icons/trash.svg?react"
 import XIcon from "icons/x.svg?react"
-import { useAtomValue, } from "jotai"
+import { useAtomValue, useSetAtom, } from "jotai"
 import { joinCls, openDialog } from "libs"
-import { useEffect } from "react"
-import { modelPathAtom } from "stores"
+import { useEffect, useState } from "react"
+import { modelPathAtom, expandGraphDataAtom, currentGraphAtom } from "stores"
 import { useRecentProjectStorage } from "stores/useRecentProjectStorage"
+import { Button } from "antd"
+import UploadIcon from "icons/upload.svg?react"
+import { ModelType } from 'types/enum'
+
+let lastExpandCsvRequestedParam: string | null
+
+const ExpandImport = () => {
+  const [loadingExportBtn, setLoadingExportBtn] = useState<boolean>(false)
+  const setExpandGraphData = useSetAtom(expandGraphDataAtom)
+  const modelPath = useAtomValue(modelPathAtom)
+  const { error } = useMessage()
+
+  const expandImport = async () => {
+    let lastExpandCsvRequestedParam = modelPath
+    const path = await openDialog('csv')
+
+    if (path == null) {
+      return
+    }
+    setLoadingExportBtn(true)
+    try {
+      const res = await invoke<ExpandGraphData>("parse_om_additional_node_info", { path })
+      if (lastExpandCsvRequestedParam !== modelPath) {
+        return
+      }
+      setExpandGraphData(res)
+    } catch (err) {
+      error(err as RequestError)
+    }
+    setLoadingExportBtn(false)
+  }
+
+  useEffect(() => {
+    lastExpandCsvRequestedParam = null
+  }, [modelPath])
+
+  return <Button type="primary" size="small" onClick={expandImport} className="mr-2" loading={loadingExportBtn}
+    icon={<UploadIcon className="h-[16px] w-[16px]" />} />
+}
 
 const Project = () => {
   const { recentProjectList } = useRecentProjectStorage();
   const { visible, open, close } = useVisible()
-
   const ref = useClickOutside<HTMLDivElement>(close)
 
   const t = useI18n()
 
   const modelPath = useAtomValue(modelPathAtom)
+  const currentGraph = useAtomValue(currentGraphAtom)
   const layoutNewPath = useNewPathForLayout()
 
   const cleanup = useCleanup()
@@ -57,7 +98,7 @@ const Project = () => {
     <button
       type="button"
       className={joinCls(
-        "rounded-md bg-violet-300 px-2 py-1 text-white max-w-full",
+        "rounded-md bg-violet-300 px-2 py-1 text-white max-w-[calc(100%-40px)]",
         "transition-colors dark:bg-cyan-300 truncate"
       )}
       title={`${modelPath}`}
@@ -65,6 +106,7 @@ const Project = () => {
     >
       {modelPath}
     </button>
+    {currentGraph.model_type === ModelType.OmJson && <div className="inline-block pl-[5px] h-full py-2"><ExpandImport /></div>}
 
     {visible && <div
       ref={ref}
@@ -129,7 +171,7 @@ export const RecentProj = ({ path, toggle }: ProjectLineProps) => {
       toggle(recentProjectList[0])
     }
   }
-  const getFileType = (path:string)=> {
+  const getFileType = (path: string) => {
     return path.split(".").pop()?.[0].toUpperCase() ?? "A"
   }
 

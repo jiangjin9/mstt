@@ -15,7 +15,7 @@
 
 import { Grid, Responsive, SearchModal, type WindowSize } from "features"
 import { useAtom, useAtomValue } from "jotai"
-import { clsx, debounce, getSubgraph, joinCls } from "libs"
+import { clsx, debounce } from "libs"
 import {
   type MouseEvent,
   type WheelEvent,
@@ -30,12 +30,12 @@ import {
   themeAtom,
   translateAtom,
   useZoom,
-  currentGraphAtom,
-  allGraphAtom,
-  translateCacheAtom,
-  searchVisibleAtom
+  searchVisibleAtom,
+  currentGraphAtom
 } from "stores"
 import {
+  drawThumbnail,
+  workerHighlight,
   workerHitTest,
   workerInit,
   workerLayoutRs,
@@ -49,20 +49,19 @@ import Properties from "./Properties"
 import Fsg from "./Fsg"
 import { isEqual } from "lodash"
 import { Thumbnail } from "./Canvas/Thumbnail"
+import { SubGraphListDrawer } from "./SubGraphList/SubGraphList"
 
 const ModelStructureComp = ({ width, height }: WindowSize) => {
   const [isDragging, setIsDragging] = useState(false)
   const isNotClickRef = useRef(false)
   const [origin, setOrigin] = useState<Point>({ x: 0, y: 0 })
-  const allGraphs = useAtomValue(allGraphAtom)
   const data = useAtomValue(nodesEdgesAtom)
-  const currentGraph = useAtomValue(currentGraphAtom)
   const [translate, setTranslate] = useAtom(translateAtom)
-  const [translateCache, setTranslateCache] = useAtom(translateCacheAtom)
   const searchVisible = useAtomValue(searchVisibleAtom)
   const [zoom, zoomIn, zoomOut] = useZoom()
   const theme = useAtomValue(themeAtom)
   const fsgVis = useAtomValue(fsgVisibleAtom)
+  const currentGraph = useAtomValue(currentGraphAtom)
 
   const ref = useRef<HTMLCanvasElement>(null!)
   const hlRef = useRef<HTMLCanvasElement>(null!)
@@ -106,15 +105,11 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
       isNotClickRef.current = false
       return
     }
-    setTranslateCache((oVal => {
-      oVal[currentGraph.name] = translate
-      return oVal
-    }))
 
-    const px = (clientX - bbox.left - translate.x) / zoom
-    const py = (clientY - bbox.top - translate.y) / zoom
+    const px = clientX - bbox.left
+    const py = clientY - bbox.top
 
-    workerHitTest(px, py, allGraphs, translateCache)
+    workerHitTest(px, py)
   }
 
   const handleWheel = debounce((ev: WheelEvent) => {
@@ -147,6 +142,7 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
     } catch (_e) {
       workerNewProj(data)
     }
+    drawThumbnail()
   }, [data])
 
   useEffect(() => {
@@ -158,6 +154,10 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
   useEffect(() => workerTransform(translate, zoom), [translate, zoom])
 
   useEffect(() => workerToggleTheme(theme), [theme])
+
+  useEffect(() => {
+    workerHighlight([])
+  }, [currentGraph])
 
   return <>
     <canvas
@@ -187,51 +187,16 @@ const ModelStructureComp = ({ width, height }: WindowSize) => {
   </>
 }
 
-const GraphPath = () => {
-  const [currentGraph, setCurrentGraph] = useAtom(currentGraphAtom)
-  const [translate, setTranslate] = useAtom(translateAtom)
-  const [translateCache, setTranslateCache] = useAtom(translateCacheAtom)
-  const allGraphs = useAtomValue(allGraphAtom)
-  if (!currentGraph || !allGraphs || currentGraph.paths.length < 1) return null
-
-  const onClickPath = (graphName: string) => {
-    const targetGraph = getSubgraph(allGraphs, graphName)
-    if (targetGraph) {
-      setTranslateCache((oVal => {
-        oVal[currentGraph.name] = translate
-        return oVal
-      }))
-      setCurrentGraph(targetGraph)
-      setTranslate(translateCache[graphName] ?? { x: 0, y: 0 })
-    }
-  }
-
-  return <div className={joinCls(
-    "absolute bottom-20 left-16 z-50 px-4 py-2.5",
-    "grid gap-x-2 rounded-xl",
-    "auto-cols-min grid-flow-col content-center",
-    "bg-neutral-100 dark:bg-dark-light"
-  )}>
-    {currentGraph.paths.map(((item, index) =>
-      index === currentGraph.paths.length - 1 ?
-        <span key={index} className={"current-path-name"}>{item}</span> :
-        <>
-          <span key={index} className={"path-name"} onClick={() => onClickPath(item)}>{item}</span>
-          <span key={`${index}_divider`} className="mx-1 text-xl">/</span>
-        </>))}
-  </div>
-}
-
 const ModelStructure = () => <>
   <Responsive className="relative h-full">
     {props => (
       <>
         <Grid {...props} />
         <ModelStructureComp {...props} />
+        <SubGraphListDrawer {...props} />
       </>
     )}
   </Responsive>
-  <GraphPath />
   <Fsg />
   <Properties />
   <Control />

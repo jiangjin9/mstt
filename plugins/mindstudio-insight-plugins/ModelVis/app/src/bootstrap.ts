@@ -42,5 +42,6 @@ await Promise.all([
         Math.max(Math.round(height * 0.71 / scaleFactor), 720)
     )),
     NativeWindow.center(),
-    NativeWindow.show()
 ])
+await NativeWindow.maximize();
+await NativeWindow.show();
