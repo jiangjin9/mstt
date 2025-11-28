@@ -14,21 +14,22 @@
 # limitations under the License.
 
 import collections
+import functools
+import inspect
 import os
 import re
-import subprocess
+import threading
 import time
-import inspect
+from collections import OrderedDict
 from datetime import datetime, timezone
 
 import numpy as np
 
-from msprobe.core.common.file_utils import (FileOpen, check_file_or_directory_path, load_json, load_construct_json)
 from msprobe.core.common.const import Const, CompareConst
-from msprobe.core.common.log import logger
-from msprobe.core.common.exceptions import MsprobeException
 from msprobe.core.common.decorator import recursion_depth_decorator
-
+from msprobe.core.common.exceptions import MsprobeException
+from msprobe.core.common.file_utils import (FileOpen, check_file_or_directory_path, load_json, load_construct_json)
+from msprobe.core.common.log import logger
 
 device = collections.namedtuple('device', ['type', 'index'])
 prefixes = ['api_stack', 'list', 'range', 'acl']
@@ -113,6 +114,82 @@ class DumpException(MsprobeBaseException):
 
     def __str__(self):
         return f"Dump Error Code {self.code}: {self.error_info}"
+
+
+class ThreadSafe:
+    """
+    线程安全控制工具类，提供三种使用方式：
+    1.上下文管理器：with ThreadSafe()
+    2.主动加锁与释放锁：ThreadSafe.acquire()/ThreadSafe.release()
+    3.方法装饰器：@ThreadSafe.synchronized
+    """
+    _lock = threading.RLock()
+
+    def __enter__(self):
+        self.__class__._lock.acquire()
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.__class__._lock.release()
+
+    @classmethod
+    def acquire(cls):
+        cls._lock.acquire()
+
+    @classmethod
+    def release(cls):
+        cls._lock.release()
+
+    @classmethod
+    def synchronized(cls, func):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            with cls._lock:
+                return func(*args, **kwargs)
+
+        return wrapper
+
+
+class ModuleQueue:
+    def __init__(self):
+        self.queue = OrderedDict()
+
+    def add_name(self, name):
+        self.queue[name] = True
+
+    def remove_name(self, name):
+        if name in self.queue:
+            del self.queue[name]
+
+    def find_last(self, name):
+        """
+        在队列中找到当前 Module/Cell 的父节点名称并返回，若找不到则返回None
+
+        Args:
+            name: 需要寻找父节点的 Module/Cell 的名称
+
+        Returns:
+            返回父节点名称，找不到则返回None
+
+        Examples:
+            父节点名称格式: Module.module1.module1.forward.0
+            子节点名称格式: Module.module1.module2.Module2.forward.0
+            匹配关系: Module/Cell 的名称总能被点(.)分割符分成5个部分及以上，子节点截断后4个点和父节点截断后3个点的前缀名称是匹配的
+        """
+        child_parts = name.split('.')
+        if len(child_parts) < 5:
+            return None
+        child_name_prefix = '.'.join(child_parts[:-4])
+        if child_name_prefix in Const.MODULE_PREFIX:
+            return None
+
+        for parent_name in reversed(self.queue):
+            parent_parts = parent_name.split('.')
+            if len(parent_parts) < 5:
+                return None
+            parent_name_prefix = '.'.join(parent_parts[:-3])
+            if parent_name_prefix == child_name_prefix:
+                return parent_name
+        return None
 
 
 def is_json_file(file_path):
@@ -483,7 +560,7 @@ def check_token_range(token_range):
         raise MsprobeException(MsprobeException.INVALID_PARAM_ERROR)
 
     start, end = token_range
-    if not isinstance(start, int) or not isinstance(end, int):
+    if not is_int(start) or not is_int(end):
         logger.error("Start and end in token_range must be integer.")
         raise MsprobeException(MsprobeException.INVALID_PARAM_ERROR)
     if start > end:
@@ -617,3 +694,34 @@ def analyze_api_call_stack(name):
     else:
         stack_str.append(Const.WITHOUT_CALL_STACK)
     return "".join(stack_str)
+
+
+def check_extern_input_list(input_list):
+    if not isinstance(input_list, list):
+        raise Exception("input is not a list")
+    if len(input_list) > Const.EXTERN_INPUT_LIST_MAX_LEN:
+        raise Exception(f"input list exceed max length {Const.EXTERN_INPUT_LIST_MAX_LEN}")
+
+
+def check_process_num(process_num):
+    if not is_int(process_num) or process_num <= 0:
+        raise ValueError(f"process_num({process_num}) is not a positive integer")
+    if process_num > Const.MAX_PROCESS_NUM:
+        raise ValueError(f"The maximum supported process_num is {Const.MAX_PROCESS_NUM}, current value: {process_num}.")
+
+
+def confirm(prompt, default=False):
+    if default is True:
+        prompt_suffix = " [Y/n] "
+    elif default is False:
+        prompt_suffix = " [y/N] "
+    else:
+        prompt_suffix = " [y/n] "
+
+    full_prompt = prompt + prompt_suffix
+
+    user_input = input(full_prompt).strip().lower()
+    if user_input in ['y', 'yes']:
+        return True
+    else:
+        return default
