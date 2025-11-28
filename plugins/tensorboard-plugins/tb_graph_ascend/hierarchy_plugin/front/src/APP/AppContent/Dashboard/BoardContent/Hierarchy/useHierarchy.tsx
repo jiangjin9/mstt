@@ -45,7 +45,13 @@ import type {
   PreProcessDataType,
   UseGraphType,
 } from '../../type'; // 注意路径根据你的项目调整
-import { changeGraphPosition, darkenColor, maybeTruncateString, parseTransform } from '../../..//../../common/utils';
+import {
+  changeGraphPosition,
+  darkenColor,
+  getContainerTransform,
+  maybeTruncateString,
+  parseTransform,
+} from '../../..//../../common/utils';
 import { requestChangeNodeExpandState } from '../../..//../../api/board';
 
 interface UseHierarchyGraphProps {
@@ -83,6 +89,7 @@ export const useHierarchyGraph = ({
   const needChangeNodeCenter = useRef(true);
   const cleanEventListener = useRef<() => void>(undefined);
   const hierarchyObjectRef = useRef<HierarchyObjectType>({});
+  const transformRef = useRef<{ x: number; y: number; scale: number }>({ x: 0, y: 0, scale: 1 });
   const rootNameRef = useRef<string>('');
   const [expanding, setExpanding] = useState(false);
 
@@ -302,18 +309,10 @@ export const useHierarchyGraph = ({
     texts.order();
   };
 
-  const getContainerTransform = () => {
-    if (containerRef.current) {
-      const str = containerRef.current.getAttribute('transform') || '';
-      return parseTransform(str);
-    }
-    return { x: 36, y: 72, scale: 1.8 };
-  };
-
   const renderGraph = (
     hierarchyObject: HierarchyObjectType,
     selectedNode: string,
-    transform = getContainerTransform(),
+    transform = getContainerTransform(containerRef.current),
   ) => {
     if (!containerRef.current) return;
     const prefix = PREFIX_MAP[graphType];
@@ -392,13 +391,13 @@ export const useHierarchyGraph = ({
    */
   const changeNodeCenter = (nodeName: string) => {
     if (!nodeName) {
-      return getContainerTransform();
+      return getContainerTransform(containerRef.current);
     }
     const hierarchyObject = hierarchyObjectRef.current;
     const nodeNameReal = nodeName?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), ''); // 去掉前缀
     const selectedNode = hierarchyObject[nodeNameReal]; // 获取当前节点
     if (!selectedNode) {
-      return getContainerTransform();
+      return getContainerTransform(containerRef.current);
     }
     const transformStr = containerRef.current?.getAttribute('transform') || '';
     const initialTransform = parseTransform(transformStr); // 保存初始位置
@@ -407,10 +406,25 @@ export const useHierarchyGraph = ({
     const root = hierarchyObject[rootNameRef.current];
     const newX = clientWidth / 2 - (root?.width * initialTransform.scale) / 2;
     const newY = clientHeight / 2 - (selectedNode?.y * initialTransform.scale + 7.5) - 100;
-    changeGraphPosition(containerRef.current as unknown as HTMLElement, newX, newY, initialTransform.scale, 350);
-    // const newTransform = d3.zoomIdentity.translate(newX, newY).scale(initialTransform.scale);
-    // this.minimap?.zoom(newTransform);
+    updateTransform(
+      containerRef.current as unknown as HTMLElement,
+      {
+        x: newX,
+        y: newY,
+        scale: initialTransform.scale,
+      },
+      350,
+    );
     return { x: newX, y: newY, scale: initialTransform.scale };
+  };
+
+  const updateTransform = (
+    container: HTMLElement,
+    transform: { x: number; y: number; scale: number },
+    duration = 16,
+  ) => {
+    transformRef.current = transform;
+    changeGraphPosition(container, transform.x, transform.y, transform.scale, duration);
   };
 
   // ======================
@@ -421,7 +435,9 @@ export const useHierarchyGraph = ({
     const cleanSelectedNodeEvent = bindSelectedNodeEvent(container);
     const cleanChangeNodeExpandStateEvent = bindChangeNodeExpandStateEvent(container, graph);
     const cleanWheelEvent = bindWheelEvent(container, graph);
+    const cleanDragEvent = bindDragEvent(container, graph);
     return () => {
+      cleanDragEvent();
       cleanWheelEvent();
       cleanSelectedNodeEvent();
       cleanChangeNodeExpandStateEvent();
@@ -515,14 +531,52 @@ export const useHierarchyGraph = ({
       const transform = parseTransform(transformStr);
       const delta = event.deltaY > 0 ? -MOVE_STEP : MOVE_STEP;
       transform.y = transform.y + delta;
-      changeGraphPosition(container as unknown as HTMLElement, transform.x, transform.y, transform.scale);
-      // const newTransform = d3.zoomIdentity.translate(transform.x, transform.y).scale(transform.scale);
-      // this.minimap?.zoom(newTransform);
+      updateTransform(container as unknown as HTMLElement, transform);
     };
     const throttleWheelEvent = throttle(onwheelEvent, 16);
     graph?.addEventListener('wheel', throttleWheelEvent);
     return () => {
       graph?.removeEventListener('wheel', throttleWheelEvent);
+    };
+  };
+  const bindDragEvent = (container: SVGGElement, graph: SVGSVGElement) => {
+    let isDragging = false; // 是否正在拖拽
+    let startX = 0; // 鼠标按下时的初始 X 坐标
+    let startY = 0; // 鼠标按下时的初始 Y 坐标
+    let initialTransform = { x: 0, y: 0, scale: 1.8 }; // 初始平移值
+    const handleMouseDown = (event: any) => {
+      event.preventDefault();
+      isDragging = true;
+      startX = event.clientX;
+      startY = event.clientY;
+      const transformStr = container.getAttribute('transform') || '';
+      initialTransform = parseTransform(transformStr);
+    };
+    const handleMouseMove = (event: any) => {
+      if (isDragging) {
+        const dx = event.clientX - startX;
+        const dy = event.clientY - startY;
+        let newX = initialTransform.x + dx;
+        let newY = initialTransform.y + dy;
+        const scale = initialTransform.scale;
+        console.log('newX', newX, 'newY', newY, 'scale', scale);
+        updateTransform(container as unknown as HTMLElement, { x: newX, y: newY, scale });
+      }
+    };
+    const handleMouseUp = () => {
+      if (isDragging) {
+        isDragging = false;
+      }
+    };
+    const throttledMouseMove = throttle(handleMouseMove, 16);
+    graph?.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('mousemove', throttledMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+    // 返回清理函数
+    return () => {
+      graph?.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('mousemove', throttledMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
     };
   };
 
@@ -566,5 +620,7 @@ export const useHierarchyGraph = ({
     expanding,
     graphRef,
     containerRef,
+    hierarchyObjectRef,
+    transformRef,
   };
 };

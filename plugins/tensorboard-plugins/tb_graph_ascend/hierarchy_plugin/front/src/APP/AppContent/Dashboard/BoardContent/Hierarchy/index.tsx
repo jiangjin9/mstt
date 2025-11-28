@@ -18,6 +18,7 @@ import { memo } from 'react';
 import useGraphStore from '../../../../../store/useGraphStore';
 import { GRAPH_TYPE } from '../../../../../common/constant';
 import { useHierarchyGraph } from './useHierarchy';
+import MiniMap from '../MiniMap';
 import './index.less';
 import { Spin } from 'antd';
 
@@ -39,7 +40,7 @@ const Hierarchy = (params: HierarchyProps) => {
   const setHightLightMatchedNode = useGraphStore((state) => state.setHightLightMatchedNode);
 
   // 使用自定义 Hook
-  const { containerRef, graphRef, expanding } = useHierarchyGraph({
+  const { containerRef, graphRef, hierarchyObjectRef, transformRef, expanding } = useHierarchyGraph({
     colors,
     graphType,
     messageApi,
@@ -53,13 +54,23 @@ const Hierarchy = (params: HierarchyProps) => {
   });
 
   return (
-    <Spin spinning={expanding} wrapperClassName={'hierarchy-spin'}>
-      <div className="board-content " style={{ height: '100%', width: '100%' }}>
-        <svg id="graph" ref={graphRef} style={{ height: '100%', width: '100%' }}>
-          <g id="root" ref={containerRef} transform="translate(36,72) scale(1.8)"></g>
-        </svg>
+    <div style={{ position: 'relative', height: '100%', width: '100%' }}>
+      <div className="mini-map">
+        <MiniMap
+          hierarchyObject={hierarchyObjectRef.current}
+          graph={graphRef.current}
+          container={containerRef.current}
+          transform={transformRef.current}
+        />
       </div>
-    </Spin>
+      <Spin spinning={expanding} wrapperClassName={'hierarchy-spin'}>
+        <div className="board-content " style={{ height: '100%', width: '100%' }}>
+          <svg id="graph" ref={graphRef} style={{ height: '100%', width: '100%' }}>
+            <g id="root" ref={containerRef} transform="translate(36,72) scale(1.8)"></g>
+          </svg>
+        </div>
+      </Spin>
+    </div>
   );
 };
 

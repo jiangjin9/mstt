@@ -128,6 +128,14 @@ export function measureTextWidth(text: string, fontSize: number): number {
  * @param transformStr 如 "translate(100,200) scale(1.5)" 或 "translate(50,60)"
  * @returns 包含 x, y, scale 的对象，scale 默认为 1
  */
+
+export function getContainerTransform(container: HTMLElement | SVGGElement | null) {
+    if (container) {
+        const str = container.getAttribute('transform') || '';
+        return parseTransform(str);
+    }
+    return { x: 36, y: 72, scale: 1.8 };
+};
 export function parseTransform(transformStr: string): { x: number; y: number; scale: number } {
     // 默认值
     const result = { x: 0, y: 0, scale: 1 };
