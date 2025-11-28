@@ -23,7 +23,7 @@ inline std::vector<ScalarPoint> GenerateRandomData(std::tuple<int64_t, int64_t> 
 
     std::vector<ScalarPoint> res;
     res.reserve(end - start + 1);
-    for (uint64_t i = 0; i <= end; i++) {
+    for (uint64_t i = 0; i + start <= end; i++) {
         res.emplace_back(start + i, dist(gen));
     }
     return res;

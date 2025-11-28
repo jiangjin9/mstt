@@ -80,14 +80,53 @@ def build_scalar(args):
 
 
 def build_plugins(args):
+    if args.build_test:
+        build_scalar_test(args)
     if not build_scalar(args):
         sys.exit(-1)
     sys.exit(0)
+
+def build_scalar_test(args):
+    generator = 'Ninja'
+    build_dir = os.path.join(BUILD_DIR, 'scalar', 'build')
+    if not os.path.exists(build_dir):
+        os.makedirs(build_dir)
+    output_dir = os.path.join(BUILD_DIR, 'scalar', 'output', 'cpp_coverage', platform.system(), platform.machine())
+    if not os.path.exists(output_dir):
+        os.makedirs(output_dir)
+    if args.build_release:
+        build_type = 'release'
+    else:
+        build_type = 'debug'
+    load_cmd = [
+        'cmake', '-S', HOME_DIR, '-G', generator, '-DCMAKE_BUILD_TYPE=' + build_type,
+                                                  '-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=' + output_dir,
+                                                  "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=" + output_dir, '-B', build_dir
+    ]
+    ret = execute_cmd(load_cmd, BUILD_DIR)
+    if ret is None:
+        logging.error("Loading cmake timeout")
+        return False
+    if ret != 0:
+        logging.error("Loading cmake failed")
+        return False
+    build_cmd = [
+        'cmake', '--build', '.', '--target', 'Scalar_test', '-j'
+    ]
+    ret = execute_cmd(build_cmd, build_dir)
+    if ret is None:
+        logging.error("Build timeout")
+        return False
+    if ret != 0:
+        logging.error("Build failed")
+        return False
+    return True
 
 
 if __name__ == '__main__':
     init_log()
     parser = argparse.ArgumentParser()
     parser.add_argument('--release', dest='build_release', action='store_true', help='build release')
+    parser.add_argument('--test', dest='build_test', action='store_true', help='build test')
     args = parser.parse_args()
     build_plugins(args)

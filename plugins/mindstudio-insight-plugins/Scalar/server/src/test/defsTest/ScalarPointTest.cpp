@@ -5,8 +5,6 @@
 #include "defs/ConceptDefs.h"
 
 using namespace Insight::Scalar;
-
-namespace Insight::UnitTest {
 class ScalarPointTest : public testing::Test
 {
 };
@@ -29,4 +27,4 @@ TEST_F(ScalarPointTest, CastLocalTimeToWallTime)
     constexpr uint64_t expectTimeStamp = 1742869634;
     EXPECT_EQ(static_cast<uint64_t>(p.wallTime_), expectTimeStamp);
 }
-}
+

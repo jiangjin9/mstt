@@ -126,7 +126,7 @@ std::unordered_map<std::string, std::vector<std::string>> GraphManager::GetAllGr
     return res;
 }
 
-void GraphManager::GetFileTags(std::string& path, std::set<std::string>& tags)
+void GraphManager::GetFileTags(const std::string& path, std::set<std::string>& tags)
 {
     for (auto& [tag, graph] : graphs_) {
         if (graph->InnerFile(path)) {

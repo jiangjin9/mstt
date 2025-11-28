@@ -52,6 +52,8 @@ public:
 
     void DelFile(const std::string& file);
 
+    inline std::string GetTag() { return tag_; }
+
 private:
     std::string tag_;
     std::set<std::string> dataFiles_;
@@ -79,7 +81,7 @@ public:
     std::shared_ptr<Graph> GetGraph(const std::string& tag);
     void Reset();
     std::unordered_map<std::string, std::vector<std::string>> GetAllGraphInfo();
-    void GetFileTags(std::string& path, std::set<std::string>& tags);
+    void GetFileTags(const std::string& path, std::set<std::string>& tags);
 
 private:
     bool GraphExits(const std::string& tag);
