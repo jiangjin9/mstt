@@ -427,6 +427,7 @@ class CompareConst:
     MIN_DIFF = "Min diff"
     MEAN_DIFF = "Mean diff"
     NORM_DIFF = "L2norm diff"
+    NPU_P2POP_PEER = "NPU P2POp peer"
     COSINE = "Cosine"
     EUC_DIST = "EucDist"
     MAX_ABS_ERR = "MaxAbsErr"
