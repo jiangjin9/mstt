@@ -13,7 +13,7 @@ export const getParameterValue = (model: ModelData, nodeId: string) => {
     return findDataByKey<string>(model, nodeId, 'parameters')
 }
 
-const findDataByKey = <T>(model: ModelData, nodeId: string, field: 'nodes' | 'parameters', itercount: number = 0) => {
+const findDataByKey = <T>(model: ModelData, nodeId: string, field: 'nodes' | 'parameters', itercount: number = 0): T | undefined => {
     if (++itercount > MAX_ITER_COUNT) return
 
     const { [field]: data, clusters } = model
@@ -23,6 +23,9 @@ const findDataByKey = <T>(model: ModelData, nodeId: string, field: 'nodes' | 'pa
     if (innerModelList.length < 1) return
 
     for (const innerModel of innerModelList) {
-        return findDataByKey(innerModel, nodeId, field)
+        const result = findDataByKey<T>(innerModel, nodeId, field, itercount)
+        if (result !== undefined) {
+            return result
+        }
     }
 }
