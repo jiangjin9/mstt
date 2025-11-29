@@ -17,8 +17,9 @@ import csv
 import json
 import os
 import sys
-import torch
 from collections import namedtuple
+
+import torch
 
 from msprobe.core.common.const import CompareConst, FileCheckConst
 from msprobe.core.common.file_utils import read_csv, get_json_contents, write_csv
