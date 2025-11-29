@@ -18,6 +18,7 @@ mod om_json_tests {
         assert_eq!(data.name, "reset_output.om_0");
         assert_eq!(data.nodes["input"].name, "input");
         assert_eq!(data.nodes["input"].opType, "Data");
+        assert_eq!(data.nodes["trans_Cast_0"].input.is_empty(), true);
     }
 
     #[test]
