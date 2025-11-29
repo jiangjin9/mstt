@@ -17,7 +17,7 @@
 // hooks/useHierarchyGraph.ts
 import { useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
-import { isEmpty, set, throttle } from 'lodash';
+import { isEmpty, throttle } from 'lodash';
 import {
   BASE_NODE_COLOR,
   BENCH_NODE_COLOR,
@@ -44,7 +44,8 @@ import type {
   PreProcessDataConfigType,
   PreProcessDataType,
   UseGraphType,
-} from '../../type'; // 注意路径根据你的项目调整
+} from '../../type';
+import type { GraphStorType } from '../../../../../store/useGraphStore';
 import {
   changeGraphPosition,
   darkenColor,
@@ -64,9 +65,9 @@ interface UseHierarchyGraphProps {
   hightLightMatchedNode: {
     [key: string]: string;
   };
-
+  setTransform: GraphStorType['setTransform'];
   getCurrentSelection: () => any;
-  setSelectedNode: (node: string) => void;
+  setSelectedNode: GraphStorType['setSelectedNode'];
   setHightLightMatchedNode: (hightLightMatchedNode: {
     [key in GraphType]?: string;
   }) => void;
@@ -80,6 +81,7 @@ export const useHierarchyGraph = ({
   messageApi,
   colors,
   selectedNode,
+  setTransform,
   setSelectedNode,
   getCurrentSelection,
   setHightLightMatchedNode,
@@ -89,7 +91,6 @@ export const useHierarchyGraph = ({
   const needChangeNodeCenter = useRef(true);
   const cleanEventListener = useRef<() => void>(undefined);
   const hierarchyObjectRef = useRef<HierarchyObjectType>({});
-  const transformRef = useRef<{ x: number; y: number; scale: number }>({ x: 0, y: 0, scale: 1 });
   const rootNameRef = useRef<string>('');
   const [expanding, setExpanding] = useState(false);
 
@@ -413,7 +414,7 @@ export const useHierarchyGraph = ({
         y: newY,
         scale: initialTransform.scale,
       },
-      350,
+      16,
     );
     return { x: newX, y: newY, scale: initialTransform.scale };
   };
@@ -423,7 +424,7 @@ export const useHierarchyGraph = ({
     transform: { x: number; y: number; scale: number },
     duration = 16,
   ) => {
-    transformRef.current = transform;
+    setTransform(transform);
     changeGraphPosition(container, transform.x, transform.y, transform.scale, duration);
   };
 
@@ -621,6 +622,5 @@ export const useHierarchyGraph = ({
     graphRef,
     containerRef,
     hierarchyObjectRef,
-    transformRef,
   };
 };

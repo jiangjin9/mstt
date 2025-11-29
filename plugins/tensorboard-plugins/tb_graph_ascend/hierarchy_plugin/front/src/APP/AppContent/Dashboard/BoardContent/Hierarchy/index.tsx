@@ -38,9 +38,10 @@ const Hierarchy = (params: HierarchyProps) => {
   const getCurrentSelection = useGraphStore((state) => state.getCurrentMetaData);
   const hightLightMatchedNode = useGraphStore((state) => state.hightLightMatchedNode);
   const setHightLightMatchedNode = useGraphStore((state) => state.setHightLightMatchedNode);
+  const setTransform = useGraphStore((state) => state.setTransform);
 
   // 使用自定义 Hook
-  const { containerRef, graphRef, hierarchyObjectRef, transformRef, expanding } = useHierarchyGraph({
+  const { containerRef, graphRef, hierarchyObjectRef, expanding } = useHierarchyGraph({
     colors,
     graphType,
     messageApi,
@@ -49,10 +50,11 @@ const Hierarchy = (params: HierarchyProps) => {
     currentMetaFile,
     hightLightMatchedNode,
     setSelectedNode,
+    setTransform,
     getCurrentSelection,
     setHightLightMatchedNode,
   });
-
+   
   return (
     <div style={{ position: 'relative', height: '100%', width: '100%' }}>
       <div className="mini-map">
@@ -60,7 +62,6 @@ const Hierarchy = (params: HierarchyProps) => {
           hierarchyObject={hierarchyObjectRef.current}
           graph={graphRef.current}
           container={containerRef.current}
-          transform={transformRef.current}
         />
       </div>
       <Spin spinning={expanding} wrapperClassName={'hierarchy-spin'}>

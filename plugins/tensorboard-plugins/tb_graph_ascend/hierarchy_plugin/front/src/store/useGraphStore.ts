@@ -23,7 +23,7 @@ import type { CurrentMetaDataType } from '../common/type';
 import { GRAPH_TYPE } from '../common/constant';
 import type { GraphType } from '../APP/AppContent/Dashboard/type';
 
-interface GraphStorType {
+export interface GraphStorType {
     messageApi: any;
 
     currentMetaDir: string;
@@ -54,6 +54,8 @@ interface GraphStorType {
     stepOptions: DefaultOptionType[];
     rankOptions: DefaultOptionType[];
 
+    transform: { x: number; y: number; scale: number };
+
 
     setMessageApi: (messageApi: any) => void;
 
@@ -69,6 +71,8 @@ interface GraphStorType {
     setHightLightMatchedNode: (node: {
         [key in GRAPH_TYPE]?: string;
     }) => void;
+
+    setTransform: (transform: { x: number; y: number; scale: number }) => void;
 
     updateCurrentMetaFileByDir: (dir: string) => void;
 
@@ -107,6 +111,7 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
     stepOptions: [],
     rankOptions: [],
     microStepOptions: [],
+    transform: { x: 36, y: 72, scale: 1.8 },
 
     getCurrentMetaData: () => {
         const currentMetaData = {
@@ -136,6 +141,8 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
     setHightLightMatchedNode: (hightLightMatchedNode: {
         [key in GraphType]?: string;
     }) => set({ hightLightMatchedNode }),
+
+    setTransform: (transform: { x: number; y: number; scale: number }) => set({ transform }),
 
     updateCurrentMetaFileByDir: (dir: string) => {
         const type = get().fileInfoList?.data?.[dir]?.type as GraphStorType['currentMetaFileType'];
