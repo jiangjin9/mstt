@@ -39,8 +39,12 @@ impl LayerGraph {
                         let weight = self.edges[&ek].weight;
                         (acc_sum + weight * order, acc_weight + weight)
                     });
+                if weight == 0.0 {
+                    Barycenter { key, barycenter: 0.0, weight: 0.0 }
+                } else {
+                    Barycenter { key, barycenter: sum / weight, weight }
+                }
 
-                Barycenter { key, barycenter: sum / weight, weight }
             })
             .collect()
     }
