@@ -63,7 +63,7 @@ const MiniMap = (props: MiniMapProps) => {
   // 绘制节点
   const drawMinMapGraph = (ctx: CanvasRenderingContext2D | null, data: Array<HierarchyNodeType>, startY: number) => {
     console.log('data', data);
-    if (!ctx || isEmpty(data)) return;
+    if (!ctx) return;
     // 缩放比例：世界坐标 → canvas 坐标
     const canvas = minimapCanvasRef.current;
 
@@ -158,7 +158,7 @@ const MiniMap = (props: MiniMapProps) => {
 
   useEffect(() => {
     initMinimap();
-  }, [isEmpty(data)]);
+  }, [isEmpty(data.current)]);
 
   return (
     // <div className={styles.miniMap}>
