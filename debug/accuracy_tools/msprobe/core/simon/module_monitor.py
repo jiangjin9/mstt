@@ -108,9 +108,10 @@ class ModuleMonitor(BaseMonitor):
 
     def _register_hooks(self, model: Any) -> None:
         module_config = self.config["module"]
-        targets = module_config["targets"]  # 关键字列表，用于模块名匹配
+        targets = module_config["targets"]  # 关键字列表，用于模块名匹配；空列表表示全量模块
         for name, module in _iter_named_modules(model):
-            if any(keyword in name for keyword in targets):
+            # targets 为空时表示匹配所有模块；否则做关键词匹配
+            if not targets or any(keyword in name for keyword in targets):
                 self.register_hook(module, name)
 
     def register_hook(self, module: Any, module_name: str) -> None:  # pragma: no cover - to be implemented by subclasses
@@ -148,4 +149,3 @@ class ModuleMonitor(BaseMonitor):
                     stats = self._compute_stats(tensor)
                     for op_name, value in stats.items():
                         row[f"{prefix}_{i}_{op_name}"] = value
-
