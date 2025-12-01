@@ -47,9 +47,9 @@ def assistant_script_exists(project_path):
 
 def get_default_target_dir(project_path, op, is_assistant_script=True):
     if is_assistant_script:
-        return project_path / 'build'
+        return project_path / 'build_out'
     else:
-        return project_path / op.op_class / op.op_name / 'build_output'
+        return project_path / op.op_class / op.op_name / 'build_out'
 
 def get_default_target(project_path, op, is_assistant_script=True):
     os_name, architecture = get_detailed_system_info()
