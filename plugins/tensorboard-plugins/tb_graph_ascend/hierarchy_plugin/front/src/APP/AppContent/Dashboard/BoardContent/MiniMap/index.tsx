@@ -13,78 +13,68 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
 import type { HierarchyObjectType, HierarchyNodeType } from '../../type';
 import styles from './index.module.less';
-import { isEmpty, set, throttle } from 'lodash';
+import { isEmpty, throttle } from 'lodash';
 import { getContainerTransform } from '../../../../../common/utils';
 import { MOVE_STEP, NODE_TYPE } from '../../../../../common/constant';
 import useGraphStore from '../../../../../store/useGraphStore';
+
 interface MiniMapProps {
   hierarchyObject: HierarchyObjectType;
   graph: SVGSVGElement | null;
   container: SVGGElement | null;
 }
-const MiniMap = (props: MiniMapProps) => {
-  const { hierarchyObject, graph, container } = props;
-  const ctx = useRef<CanvasRenderingContext2D>(null);
-  const startY = useRef<number>(0);
-  const scaleX = useRef<number>(1); // 以宽度比作为缩放比例
-  const minimapCanvasRef = useRef<HTMLCanvasElement>(null);
-  const cleanEventListener = useRef<() => void>(undefined);
-  const transform = useGraphStore((state) => state.transform);
-  const data = useRef<Array<HierarchyNodeType>>([]);
-  const CANVAS_WIDTH = 100;
-  const CANVAS_HEIGHT = 100;
 
-  const initMinimap = () => {
-    const canvas = minimapCanvasRef.current;
-    if (!canvas) return;
-    ctx.current = canvas.getContext('2d');
-    if (!ctx.current || isEmpty(hierarchyObject)) return;
-    // 设置 canvas 尺寸
+const CANVAS_WIDTH = 100;
+const CANVAS_HEIGHT = 400;
+
+const MiniMap = ({ hierarchyObject, graph, container }: MiniMapProps) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
+  const startYRef = useRef<number>(0);
+  const scaleXRef = useRef<number>(1);
+  const cleanWheelListenerRef = useRef<(() => void) | null>(null);
+
+  const transform = useGraphStore((state) => state.transform);
+
+  // ================== 工具函数 ==================
+
+  const drawMinimap = useCallback(() => {
+    const canvas = canvasRef.current;
+    const ctx = ctxRef.current;
+    if (!canvas || !ctx) return;
+
+    // 清空前先重置尺寸（防止 retina 屏模糊）
     canvas.width = CANVAS_WIDTH;
     canvas.height = CANVAS_HEIGHT;
 
-    // 绑定事件
-    if (cleanEventListener.current) cleanEventListener.current();
-    cleanEventListener.current = bindEventListener();
+    const nodes = Object.values(hierarchyObject);
+    if (isEmpty(nodes)) return;
+
+    // 计算缩放比例（基于第一个节点宽度）
+    const worldWidth = nodes[0]?.width || 1; // 防止除零
+    const scale = CANVAS_WIDTH / worldWidth;
+    scaleXRef.current = scale;
 
     // 清空画布
-    ctx.current?.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-    drawMinMapGraph(ctx.current, data.current, startY.current);
-  };
+    ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-  const reRenderMinimap = () => {
-    ctx.current?.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-    drawMinMapGraph(ctx.current, data.current, startY.current);
-  };
-
-  // 绘制节点
-  const drawMinMapGraph = (ctx: CanvasRenderingContext2D | null, data: Array<HierarchyNodeType>, startY: number) => {
-    console.log('data', data);
-    if (!ctx) return;
-    // 缩放比例：世界坐标 → canvas 坐标
-    const canvas = minimapCanvasRef.current;
-
-    canvas.width = CANVAS_WIDTH;
-    canvas.height = CANVAS_HEIGHT;
-    ctx?.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-    const worldWidth = data[0].width;
-    const scale = CANVAS_WIDTH / worldWidth;
-    scaleX.current = scale;
-    for (let i = 0; i < data.length; i++) {
-      const d = data[i];
-      const x = d.x * scale;
-      const y = d.y * scale - startY;
-      const w = d.width * scale;
+    // 绘制所有节点
+    for (const node of nodes) {
+      const x = node.x * scale;
+      const y = node.y * scale - startYRef.current;
+      const w = node.width * scale;
       const h = 15 * scale;
-      if (y > CANVAS_HEIGHT || y < 0) continue;
-      // 绘制内部矩形
+
+      // 裁剪：只绘制可视区域内的节点
+      if (y > CANVAS_HEIGHT || y + h < 0) continue;
+
       ctx.fillStyle = '#ccc';
-      if (d.nodeType === NODE_TYPE.UNEXPANDED_NODE) {
+      if (node.nodeType === NODE_TYPE.UNEXPANDED_NODE) {
         ctx.beginPath();
-        ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, 2 * Math.PI);
+        ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#999999ff';
         ctx.lineWidth = 1;
@@ -94,76 +84,83 @@ const MiniMap = (props: MiniMapProps) => {
         ctx.strokeStyle = '#999999ff';
         ctx.strokeRect(x, y, w, h);
       }
-      // 绘制外部矩形
-      if (d.nodeType !== NODE_TYPE.UNEXPANDED_NODE && d.expand) {
+
+      // 绘制展开区域外框
+      if (node.nodeType !== NODE_TYPE.UNEXPANDED_NODE && node.expand) {
+        const totalHeight = node.height * scale;
         ctx.strokeStyle = '#999999ff';
         ctx.lineWidth = 0.5;
-        const H = d.height * scale;
-        ctx.strokeRect(x, y, w, H);
+        ctx.strokeRect(x, y, w, totalHeight);
       }
-      // 绘制视口窗
-      const transform = getContainerTransform(container);
-      const svgRect = graph?.getBoundingClientRect();
-      const viewWidth = svgRect?.width || 600;
-      const viewHeight = svgRect?.height || 800;
-
-      // 计算视口窗的坐标
-      const vx = -(transform.x / transform.scale) * scaleX.current;
-      const vy = -(transform.y / transform.scale) * scaleX.current;
-      const width = (viewWidth / transform.scale) * scaleX.current;
-      const height = (viewHeight / transform.scale) * scaleX.current;
-
-      //绘制视口框
-      ctx.strokeStyle = '#ff0000';
-      ctx.lineWidth = 1;
-      ctx.fillStyle = '#268f3202';
-      ctx.fillRect(vx, vy - startY, width, height);
-      ctx.strokeRect(vx, vy - startY, width, height);
     }
-  };
 
-  const bindEventListener = () => {
-    const cleanWheelEvent = bindWheelEvent(minimapCanvasRef.current);
-    return () => {
-      cleanWheelEvent();
-    };
-  };
+    // 绘制视口窗口（红色框）
+    const svgRect = graph?.getBoundingClientRect();
+    const viewWidth = svgRect?.width || 600;
+    const viewHeight = svgRect?.height || 800;
+    const containerTransform = getContainerTransform(container);
 
-  const bindWheelEvent = (canvas: HTMLCanvasElement | null) => {
-    const onwheelEvent = (event: any) => {
+    const vx = -(containerTransform.x / containerTransform.scale) * scaleXRef.current;
+    const vy = -(containerTransform.y / containerTransform.scale) * scaleXRef.current;
+    const viewportWidth = (viewWidth / containerTransform.scale) * scaleXRef.current;
+    const viewportHeight = (viewHeight / containerTransform.scale) * scaleXRef.current;
+
+    ctx.fillStyle = '#31be4115';
+    ctx.fillRect(vx, vy - startYRef.current, viewportWidth, viewportHeight);
+    ctx.strokeStyle = '#ff0000';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(vx, vy - startYRef.current, viewportWidth, viewportHeight);
+  }, [hierarchyObject, graph, container]);
+
+  // ================== 事件处理 ==================
+
+  const handleWheel = useCallback(
+    throttle((event: WheelEvent) => {
       const delta = event.deltaY > 0 ? MOVE_STEP : -MOVE_STEP;
-      startY.current = startY.current + delta;
-      console.log('startY', startY.current);
-      //
-      ctx.current?.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-      drawMinMapGraph(ctx.current, data.current, startY.current);
-    };
-    const throttleWheelEvent = throttle(onwheelEvent, 16);
-    canvas?.addEventListener('wheel', throttleWheelEvent);
+      startYRef.current += delta;
+      setTimeout(drawMinimap, 16);
+    }, 16),
+    [],
+  );
+
+  // ================== 副作用管理 ==================
+
+  // 初始化 Canvas 上下文 & 绑定事件
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctxRef.current = ctx;
+    canvas.width = CANVAS_WIDTH;
+    canvas.height = CANVAS_HEIGHT;
+
+    // 绑定 wheel 事件
+    canvas.addEventListener('wheel', handleWheel, { passive: false });
+    cleanWheelListenerRef.current = () => canvas.removeEventListener('wheel', handleWheel);
+
     return () => {
-      canvas?.removeEventListener('wheel', throttleWheelEvent);
+      cleanWheelListenerRef.current?.();
     };
-  };
+  }, [handleWheel]);
 
-  //   每次主图数据或 transform 变化时重绘 Minimap
+  // 当数据或主图 transform 变化时，重绘小地图
   useEffect(() => {
-    console.log('重绘', transform);
-    data.current = Object.values(hierarchyObject);
-    const id = setTimeout(() => {
-      ctx.current?.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-      drawMinMapGraph(ctx.current, data.current, startY.current);
-    }, 16); // 防抖
+    const id = setTimeout(drawMinimap, 16); // 防抖
     return () => clearTimeout(id);
-  }, [transform, hierarchyObject]);
-
-  useEffect(() => {
-    initMinimap();
-  }, [isEmpty(data.current)]);
+  }, [transform, hierarchyObject, drawMinimap]);
 
   return (
-    // <div className={styles.miniMap}>
-    <canvas style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }} ref={minimapCanvasRef} />
-    // </div>
+    <div className={styles.miniMap}>
+      <canvas
+        ref={canvasRef}
+        width={CANVAS_WIDTH}
+        height={CANVAS_HEIGHT}
+        style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }}
+      />
+    </div>
   );
 };
 
