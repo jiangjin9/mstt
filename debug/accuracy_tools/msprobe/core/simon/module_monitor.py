@@ -1,111 +1,45 @@
-import numpy as np
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from abc import ABC, abstractmethod
+from typing import Any, Dict, List, Optional
 
-from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.simon.base_monitor import BaseMonitor
 
 
-def _iter_named_modules(model: Any) -> Iterable[Tuple[str, Any]]:
+class ModuleMonitor(BaseMonitor, ABC):
     """
-    Lightweight named_modules abstraction that works for both torch and mindspore models.
-    """
-    if hasattr(model, "named_modules"):
-        yield from model.named_modules()
-    elif hasattr(model, "cells_and_names"):
-        yield from model.cells_and_names()
-    else:
-        return
+    模块监控骨架。
 
-
-class ModuleMonitor(BaseMonitor):
-    """
-    Framework-agnostic module monitor.
-
-    Sub-classes only need to implement `register_hook`, which wires the created
-    hooks to the framework-specific module APIs.
+    仅保留最小结构与数据流接口，具体业务逻辑
+    将在后续从各框架 module_hook 实现中迁入。
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self._model: Optional[Any] = None
         self._hooks: List[Any] = []
         self._stats: List[Dict[str, Any]] = []
-        self.ops: List[str] = []
 
-    def set_config(self, config: Dict[str, Any]) -> None:
-        super().set_config(config)
-        self._validate_config()
-        self.ops = self.config["module"].get("ops", ["min", "max", "mean", "norm", "nans"])
-        self._configure_ops(self.ops)
-
-    def _validate_config(self) -> None:
-        if "module" not in self.config:
-            raise ValueError("Config must contain 'module' section")
-        module_config = self.config["module"]
-        if "targets" not in module_config:
-            raise ValueError("Module config must contain 'targets'")
-        if not isinstance(module_config["targets"], list):
-            raise ValueError("Targets must be a list")
-
+    @abstractmethod
     def start(self, model: Any = None, **context: Any) -> None:
-        self.set_context(**context)
-        if self._model is not None:
-            return
-        model = model or self._context.get("model")
-        if model is None:
-            raise ValueError("Model must be provided to start ModuleMonitor")
-        self._model = model
-        self._register_hooks(model)
+        """
+        启动模块监控，注册 hook 等。
+        """
 
+    @abstractmethod
     def stop(self) -> None:
-        if self._model is None:
-            return
-        for hook in self._hooks:
-            try:
-                hook.remove()
-            except Exception:
-                # Some MindSpore hooks may not support remove; ignore quietly.
-                pass
-        self._hooks.clear()
-        self._model = None
+        """
+        停止模块监控，清理资源。
+        """
 
+    @abstractmethod
     def collect(self) -> Optional[Dict[str, Any]]:
-        if not self._stats:
-            return None
-        data = {
-            "monitor": "module",
-            "rank": FmkAdp.get_rank_id(),
-            "rows": self._stats,
-        }
-        self._stats = []
-        return data
+        """
+        收集一次监控数据，返回统一结构：
+        {\"monitor\": str, \"rows\": List[Dict], ...}
+        """
 
-    def _register_hooks(self, model: Any) -> None:
-        module_config = self.config["module"]
-        targets = module_config["targets"]  # 保持为列表，用于关键词匹配
-        for name, module in _iter_named_modules(model):
-            # 关键词匹配：只要模块名中包含任意一个关键词即可命中
-            if any(keyword in name for keyword in targets):
-                self.register_hook(module, name)
+    @abstractmethod
+    def register_hook(self, module: Any, module_name: str) -> None:
+        """
+        在具体框架模块上注册前/后向 hook。
+        """
 
-    def register_hook(self, module: Any, module_name: str) -> None:  # pragma: no cover - to be implemented by subclasses
-        raise NotImplementedError
-
-    def _create_hook(self, module_name: str, hook_type: str):
-        def hook(module, inputs, outputs):
-            data: Dict[str, Any] = {"module_name": module_name, "hook_type": hook_type}
-            if hook_type == "forward":
-                self._process_tensors(outputs, "output", data)
-            else:
-                self._process_tensors(outputs, "grad_output", data)
-            self._stats.append(data)
-
-        return hook
-
-    def _process_tensors(self, tensors: Any, prefix: str, data: Dict[str, Any]) -> None:
-        if FmkAdp.is_tensor(tensors):
-            data[prefix] = self._compute_stats(tensors)
-        elif isinstance(tensors, (list, tuple)):
-            for i, tensor in enumerate(tensors):
-                if FmkAdp.is_tensor(tensor):
-                    data[f"{prefix}_{i}"] = self._compute_stats(tensor)

@@ -1,4 +1,3 @@
-import torch.nn as nn
 from typing import Any
 
 from msprobe.core.simon.module_monitor import ModuleMonitor as _BaseModuleMonitor
@@ -6,13 +5,20 @@ from msprobe.core.simon.module_monitor import ModuleMonitor as _BaseModuleMonito
 
 class ModuleMonitor(_BaseModuleMonitor):
     """
-    PyTorch implementation of ModuleMonitor. All shared behaviour lives in the
-    base class; only the hook wiring is framework specific.
+    PyTorch 模块监控骨架，占位实现。
+
+    具体 hook 注册与数据收集逻辑后续从
+    pytorch.monitor.module_hook 中迁移。
     """
 
+    def start(self, model: Any = None, **context: Any) -> None:
+        raise NotImplementedError
+
+    def stop(self) -> None:
+        raise NotImplementedError
+
+    def collect(self):
+        raise NotImplementedError
+
     def register_hook(self, module: Any, module_name: str) -> None:
-        if not isinstance(module, nn.Module):
-            return
-        forward_hook = module.register_forward_hook(self._create_hook(module_name, "forward"))
-        backward_hook = module.register_full_backward_hook(self._create_hook(module_name, "backward"))
-        self._hooks.extend([forward_hook, backward_hook])
+        raise NotImplementedError
