@@ -5,13 +5,11 @@
 #  ==============================================================================
 import os
 from functools import wraps
-from configs.log import app_logger
 from flask import Flask, request, jsonify, make_response
 
 from common.exception import PluginBaseException
 from configs.log import app_logger
-from routers import configuration, extension, project, ops_prototype, ops, system_api
-from routers import configuration, extension, project, command
+from routers import configuration, extension, project, command, ops_prototype, ops, system_api
 
 app = Flask(__name__)
 

@@ -8,6 +8,7 @@
 #  LICENSE file in the root directory of this source tree.
 #  ==============================================================================
 import json
+import re
 from pathlib import Path
 
 from common.exception import InValidRequestException, ServerException
@@ -21,9 +22,35 @@ def get_available_prototype():
     if not prototype_dir.exists():
         app_logger.error(f'prototype_dir={prototype_dir} does not exist')
         raise ServerException("资源文件目录不存在 ops_prototype")
-    prototype_files = list(prototype_dir.glob('*.json'))
-    prototype_names = [f.stem for f in prototype_files]
-    return prototype_names
+
+    def collect_prototype_desc(folder_name, md_files, prototype_data):
+        first_md_file = md_files[0]
+        try:
+            with open(first_md_file, 'r', encoding='utf-8') as f:
+                content = f.read()
+            # 提取算子描述部分 - 从"## 算子描述"到下一个"##"之前
+            op_desc_pattern = r'##\s*算子描述\s*\n(.*?)(?=\n##|\Z)'
+            op_desc_match = re.search(op_desc_pattern, content, re.DOTALL)
+            op_desc = op_desc_match.group(1).strip() if op_desc_match else "暂无算子描述"
+            prototype_data[folder_name] = op_desc
+        except Exception as e:
+            app_logger.error(f"读取文件 {first_md_file} 时出错: {str(e)}")
+            prototype_data[folder_name] = "暂无算子描述"
+
+    # 返回结构：{文件夹名: 算子描述内容}
+    prototype_data = {}
+    # 遍历所有子文件夹
+    for folder_path in prototype_dir.iterdir():
+        if folder_path.is_dir():
+            folder_name = folder_path.name
+
+            # 查找该文件夹下的所有.md文件
+            md_files = list(folder_path.glob("*.md"))
+            if md_files:
+                # 按文件名排序，取第一个.md文件
+                collect_prototype_desc(folder_name, md_files, prototype_data)
+
+    return prototype_data
 
 
 def generate_ops_prototype_json(project_path, op_name='default_op', prototype_name='add_custom'):
