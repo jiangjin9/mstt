@@ -8,9 +8,7 @@ from msprobe.core.simon.module_monitor import ModuleMonitor as _BaseModuleMonito
 class MindSporeModuleMonitor(_BaseModuleMonitor):
     """
     MindSpore 版 ModuleMonitor，实现具体 hook 注册。
-
-    使用 nn.Cell 的 forward/backward hook 收集张量，
-    统计逻辑由基类完成。
+    使用 nn.Cell 的 forward/backward hook 收集张量，统计逻辑由基类完成。
     """
 
     def register_hook(self, module: Any, module_name: str) -> None:

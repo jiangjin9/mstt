@@ -67,14 +67,23 @@ class PyTorchOptimizerMonitor(OptimizerMonitor):
     def collect(self):
         data = []
         for optimizer, context in self.optimizer_context.items():
-            for metric_type, metric_values in context.metric_dict.items():
-                for name, value in metric_values.items():
-                    data.append({
-                        'monitor': 'optimizer',
-                        'name': name,
-                        'op': metric_type,
-                        'value': value.item() if torch.is_tensor(value) else value
-                    })
+            # context.metric_dict 结构：
+            # {
+            #   "grad": {"min": {param_name: val, ...}, "max": {...}, ...},
+            #   "exp_avg": {...},
+            #   "param_pre": {...},
+            #   ...
+            # }
+            for metric_group, metric_values in context.metric_dict.items():
+                for op_name, name2value in metric_values.items():
+                    for name, value in name2value.items():
+                        scalar = value.item() if torch.is_tensor(value) else value
+                        data.append({
+                            'monitor': 'optimizer',
+                            'name': name,
+                            'op': f"{metric_group}.{op_name}",
+                            'value': scalar
+                        })
             context.metric_dict.clear()
         if not data:
             return None
