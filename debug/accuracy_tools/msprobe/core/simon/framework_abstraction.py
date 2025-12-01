@@ -22,6 +22,7 @@ _MONITOR_REGISTRY: Dict[str, Dict[str, MonitorTarget]] = {
     Const.MS_FRAMEWORK: {
         "module": "msprobe.core.simon.mindspore_module_monitor:MindSporeModuleMonitor",
         "optimizer": "msprobe.core.simon.mindspore_optimizer_monitor:MindSporeOptimizerMonitor",
+        "weight_grad": "msprobe.core.simon.mindspore_weight_grad_monitor:MindSporeWeightGradMonitor",
     },
 }
 
@@ -130,8 +131,16 @@ def _prepare_monitor_config(monitor_type: str, config: Any) -> Optional[Dict[str
         return None
 
     filtered = {k: v for k, v in config.items() if k != "enabled"}
+    # If the user already grouped config by monitor_type, keep it.
     if monitor_type in filtered:
         return filtered
+
+    # Optimizer-like monitors expect a flat dict instead of nested
+    # under their monitor_type name so that common options such as
+    # `params_have_main_grad` are available at top level.
+    if monitor_type in ("optimizer", "weight_grad"):
+        return filtered
+
     return {monitor_type: filtered}
 
 
