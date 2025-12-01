@@ -1,6 +1,6 @@
 
 ---
-
+# TEST
 # 🧰 MindStudio Training Tools
 
 ## [模型训练开发全流程](https://www.hiascend.com/software/mindstudio/training)
