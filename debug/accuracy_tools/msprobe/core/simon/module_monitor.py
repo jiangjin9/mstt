@@ -1,4 +1,3 @@
-import numpy as np
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from msprobe.core.common.framework_adapter import FmkAdp
@@ -126,26 +125,46 @@ class ModuleMonitor(BaseMonitor):
         """
 
         def hook(module, inputs, outputs):
-            row: Dict[str, Any] = {"module_name": module_name, "hook_type": hook_type}
-            if hook_type == "forward":
-                self._process_tensors(outputs, "output", row)
-            else:
-                self._process_tensors(outputs, "grad_output", row)
-            self._stats.append(row)
+            io_kind = "output" if hook_type == "forward" else "grad_output"
+            self._process_tensors(module_name, io_kind, outputs, hook_type)
 
         return hook
 
-    def _process_tensors(self, tensors: Any, prefix: str, row: Dict[str, Any]) -> None:
+    def _process_tensors(self, module_name: str, io_kind: str, tensors: Any, hook_type: str) -> None:
         """
-        将张量或张量列表按照 prefix 统计到 row 中。
+        将张量或张量列表展开成多行，每行：
+        {
+          "module_name": "<module>.<input|output>.<index>",
+          "hook_type": "forward"/"backward",
+          "min": ...,
+          "max": ...,
+          "mean": ...,
+          "norm": ...,
+          "nans": ...,
+          ...
+        }
         """
+        # 单个张量
         if FmkAdp.is_tensor(tensors):
             stats = self._compute_stats(tensors)
-            for op_name, value in stats.items():
-                row[f"{prefix}_{op_name}"] = value
-        elif isinstance(tensors, (list, tuple)):
+            row: Dict[str, Any] = {
+                "module_name": f"{module_name}.{io_kind}.0",
+                "hook_type": hook_type,
+            }
+            row.update(stats)
+            self._stats.append(row)
+            return
+
+        # 张量列表/元组
+        if isinstance(tensors, (list, tuple)):
             for i, tensor in enumerate(tensors):
-                if FmkAdp.is_tensor(tensor):
-                    stats = self._compute_stats(tensor)
-                    for op_name, value in stats.items():
-                        row[f"{prefix}_{i}_{op_name}"] = value
+                if not FmkAdp.is_tensor(tensor):
+                    continue
+                stats = self._compute_stats(tensor)
+                row: Dict[str, Any] = {
+                    "module_name": f"{module_name}.{io_kind}.{i}",
+                    "hook_type": hook_type,
+                }
+                row.update(stats)
+                self._stats.append(row)
+
