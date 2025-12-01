@@ -21,6 +21,7 @@ _MONITOR_REGISTRY: Dict[str, Dict[str, MonitorTarget]] = {
     },
     Const.MS_FRAMEWORK: {
         "module": "msprobe.core.simon.mindspore_module_monitor:MindSporeModuleMonitor",
+        "optimizer": "msprobe.core.simon.mindspore_optimizer_monitor:MindSporeOptimizerMonitor",
     },
 }
 
