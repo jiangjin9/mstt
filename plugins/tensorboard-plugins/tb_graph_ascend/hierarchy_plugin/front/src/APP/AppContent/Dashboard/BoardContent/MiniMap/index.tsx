@@ -17,7 +17,7 @@ import { useEffect, useRef, useCallback } from 'react';
 import type { HierarchyObjectType, HierarchyNodeType } from '../../type';
 import styles from './index.module.less';
 import { isEmpty, throttle } from 'lodash';
-import { getContainerTransform } from '../../../../../common/utils';
+import { changeGraphPosition, getContainerTransform } from '../../../../../common/utils';
 import { MOVE_STEP, NODE_TYPE } from '../../../../../common/constant';
 import useGraphStore from '../../../../../store/useGraphStore';
 
@@ -34,41 +34,50 @@ const MiniMap = ({ hierarchyObject, graph, container }: MiniMapProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const startYRef = useRef<number>(0);
-  const scaleXRef = useRef<number>(1);
-  const cleanWheelListenerRef = useRef<(() => void) | null>(null);
+  const scaleRef = useRef<number>(1);
+
+  // 拖拽相关 refs
+  const isDraggingRef = useRef(false);
+  const dragOffsetXRef = useRef(0);
+  const dragOffsetYRef = useRef(0);
+  const currentViewportRef = useRef({
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+  });
 
   const transform = useGraphStore((state) => state.transform);
+  const setTransform = useGraphStore((state) => state.setTransform); // 👈 必须存在！
 
-  // ================== 工具函数 ==================
-
+  // ================== 绘制函数 ==================
   const drawMinimap = useCallback(() => {
     const canvas = canvasRef.current;
     const ctx = ctxRef.current;
     if (!canvas || !ctx) return;
 
-    // 清空前先重置尺寸（防止 retina 屏模糊）
     canvas.width = CANVAS_WIDTH;
     canvas.height = CANVAS_HEIGHT;
-
-    const nodes = Object.values(hierarchyObject);
-    if (isEmpty(nodes)) return;
-
-    // 计算缩放比例（基于第一个节点宽度）
-    const worldWidth = nodes[0]?.width || 1; // 防止除零
-    const scale = CANVAS_WIDTH / worldWidth;
-    scaleXRef.current = scale;
-
-    // 清空画布
     ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-    // 绘制所有节点
+    const nodes = Object.values(hierarchyObject);
+    console.log(nodes);
+    if (isEmpty(nodes)) return;
+    // 计算比例关系
+    const svgRect = graph?.getBoundingClientRect();
+    const viewWidth = svgRect?.width || 600;
+    const viewHeight = svgRect?.height || 800;
+
+    const scale = CANVAS_WIDTH / nodes[0]?.width || 1;
+    scaleRef.current = scale;
+
+    // 绘制节点
     for (const node of nodes) {
       const x = node.x * scale;
       const y = node.y * scale - startYRef.current;
       const w = node.width * scale;
       const h = 15 * scale;
 
-      // 裁剪：只绘制可视区域内的节点
       if (y > CANVAS_HEIGHT || y + h < 0) continue;
 
       ctx.fillStyle = '#ccc';
@@ -85,7 +94,6 @@ const MiniMap = ({ hierarchyObject, graph, container }: MiniMapProps) => {
         ctx.strokeRect(x, y, w, h);
       }
 
-      // 绘制展开区域外框
       if (node.nodeType !== NODE_TYPE.UNEXPANDED_NODE && node.expand) {
         const totalHeight = node.height * scale;
         ctx.strokeStyle = '#999999ff';
@@ -94,73 +102,169 @@ const MiniMap = ({ hierarchyObject, graph, container }: MiniMapProps) => {
       }
     }
 
-    // 绘制视口窗口（红色框）
-    const svgRect = graph?.getBoundingClientRect();
-    const viewWidth = svgRect?.width || 600;
-    const viewHeight = svgRect?.height || 800;
+    // 计算视口（用于绘制 & 拖拽检测）
+
     const containerTransform = getContainerTransform(container);
 
-    const vx = -(containerTransform.x / containerTransform.scale) * scaleXRef.current;
-    const vy = -(containerTransform.y / containerTransform.scale) * scaleXRef.current;
-    const viewportWidth = (viewWidth / containerTransform.scale) * scaleXRef.current;
-    const viewportHeight = (viewHeight / containerTransform.scale) * scaleXRef.current;
+    const vx = -(containerTransform.x / containerTransform.scale) * scaleRef.current;
+    const vy = -(containerTransform.y / containerTransform.scale) * scaleRef.current;
+    const viewportWidth = (viewWidth / containerTransform.scale) * scaleRef.current;
+    const viewportHeight = (viewHeight / containerTransform.scale) * scaleRef.current;
 
-    ctx.fillStyle = '#31be4115';
+    // 缓存当前视口位置（用于拖拽）
+    currentViewportRef.current = { x: vx, y: vy, width: viewportWidth, height: viewportHeight };
+
+    // 绘制视口
+    ctx.fillStyle = '#268f323d';
     ctx.fillRect(vx, vy - startYRef.current, viewportWidth, viewportHeight);
     ctx.strokeStyle = '#ff0000';
     ctx.lineWidth = 1;
     ctx.strokeRect(vx, vy - startYRef.current, viewportWidth, viewportHeight);
   }, [hierarchyObject, graph, container]);
 
-  // ================== 事件处理 ==================
+  // ================== 拖拽逻辑 ==================
 
-  const handleWheel = useCallback(
-    throttle((event: WheelEvent) => {
-      const delta = event.deltaY > 0 ? MOVE_STEP : -MOVE_STEP;
-      startYRef.current += delta;
-      setTimeout(drawMinimap, 16);
-    }, 16),
-    [],
+  const handleMouseDown = useCallback((e: MouseEvent) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+    const { x, y, width, height } = currentViewportRef.current;
+    const viewportTop = y - startYRef.current;
+    // 判断是否点击在视口框内
+    if (mouseX >= x && mouseX <= x + width && mouseY >= viewportTop && mouseY <= viewportTop + height) {
+      console.log('handleMouseDown', viewportTop);
+      isDraggingRef.current = true;
+      dragOffsetXRef.current = mouseX - x;
+      dragOffsetYRef.current = mouseY - y + startYRef.current;
+      canvas.style.cursor = 'grabbing';
+    }
+  }, []);
+
+  const handleMouseMove = useCallback(
+    (e: MouseEvent) => {
+      if (!isDraggingRef.current) return;
+      console.log('handleMouseMove isDraggingRef');
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      console.log('handleMouseMove canvas');
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top + startYRef.current;
+
+      console.log('mouse', mouseX, ':', mouseY);
+
+      // 新的视口左上角（canvas 坐标）
+      const newVx = mouseX - dragOffsetXRef.current;
+      const newVy = mouseY - dragOffsetYRef.current; // 转回“未偏移 startY”的坐标
+
+      //   const vx = -(containerTransform.x / containerTransform.scale) * scaleRef.current;
+      //   const vy = -(containerTransform.y / containerTransform.scale) * scaleRef.current;
+      // 反向映射到主图的世界坐标
+      const worldX = -(newVx / scaleRef.current) * transform.scale;
+      const worldY = -(newVy / scaleRef.current) * transform.scale;
+      changeGraphPosition(container as unknown as HTMLElement, worldX, worldY, transform.scale, 16);
+      // 更新主图 transform（保持 scale 不变）
+      setTransform({
+        x: worldX,
+        y: worldY,
+        scale: transform.scale,
+      });
+    },
+    [transform.scale, setTransform],
   );
 
-  // ================== 副作用管理 ==================
+  const handleMouseUp = useCallback(() => {
+    if (isDraggingRef.current) {
+      isDraggingRef.current = false;
+      if (canvasRef.current) {
+        canvasRef.current.style.cursor = 'default';
+      }
+    }
+  }, []);
 
-  // 初始化 Canvas 上下文 & 绑定事件
+  // ================== 事件绑定 ==================
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-
     ctxRef.current = ctx;
+
     canvas.width = CANVAS_WIDTH;
     canvas.height = CANVAS_HEIGHT;
 
-    // 绑定 wheel 事件
-    canvas.addEventListener('wheel', handleWheel, { passive: false });
-    cleanWheelListenerRef.current = () => canvas.removeEventListener('wheel', handleWheel);
+    // Wheel 事件（垂直滚动）
+    const throttledWheel = throttle((e: WheelEvent) => {
+      e.preventDefault();
+      startYRef.current += e.deltaY > 0 ? MOVE_STEP : -MOVE_STEP;
+      drawMinimap();
+    }, 16);
+
+    canvas.addEventListener('wheel', throttledWheel, { passive: false });
+    canvas.addEventListener('mousedown', handleMouseDown);
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
 
     return () => {
-      cleanWheelListenerRef.current?.();
+      canvas.removeEventListener('wheel', throttledWheel);
+      canvas.removeEventListener('mousedown', handleMouseDown);
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [handleWheel]);
+  }, [drawMinimap, handleMouseDown, handleMouseMove, handleMouseUp]);
 
-  // 当数据或主图 transform 变化时，重绘小地图
+  // ================== 响应主图变化 ==================
+
   useEffect(() => {
-    const id = setTimeout(drawMinimap, 16); // 防抖
+    console.log('useEffect redrawMinimap');
+    const id = setTimeout(drawMinimap, 0);
     return () => clearTimeout(id);
   }, [transform, hierarchyObject, drawMinimap]);
 
+  // 鼠标悬停时改变光标（可选体验优化）
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const handleMouseEnter = () => {
+      canvas.style.cursor = 'default';
+    };
+
+    const handleMouseMoveCheck = (e: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      const { x, y, width, height } = currentViewportRef.current;
+      const viewportTop = y - startYRef.current;
+
+      if (mouseX >= x && mouseX <= x + width && mouseY >= viewportTop && mouseY <= viewportTop + height) {
+        canvas.style.cursor = 'grab';
+      } else {
+        canvas.style.cursor = 'default';
+      }
+    };
+
+    canvas.addEventListener('mouseenter', handleMouseEnter);
+    canvas.addEventListener('mousemove', handleMouseMoveCheck);
+
+    return () => {
+      canvas.removeEventListener('mouseenter', handleMouseEnter);
+      canvas.removeEventListener('mousemove', handleMouseMoveCheck);
+    };
+  }, [canvasRef.current]);
+
   return (
-    <div className={styles.miniMap}>
-      <canvas
-        ref={canvasRef}
-        width={CANVAS_WIDTH}
-        height={CANVAS_HEIGHT}
-        style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }}
-      />
-    </div>
+    <canvas
+      ref={canvasRef}
+      width={CANVAS_WIDTH}
+      height={CANVAS_HEIGHT}
+      style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }}
+    />
   );
 };
 
