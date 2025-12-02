@@ -142,9 +142,10 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
         self._add_hook(output_handle)
 
     def _create_input_hook(self, module_name: str):
-        def hook(inputs: Any, kwargs: Optional[Any] = None):
-            tensors = self._merge_hook_inputs(inputs, kwargs)
-            self._process_tensors(module_name, "input", tensors, "forward")
+        def hook(inputs: Any, kwargs: Optional[Dict[str, Any]] = None):
+            self._process_tensors(module_name, "input", inputs, "forward")
+            if kwargs:
+                self._process_tensors(module_name, "input", tuple(kwargs.values()), "forward")
 
         return hook
 
@@ -186,17 +187,6 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
     def _add_hook(self, handle: Any) -> None:
         if handle is not None:
             self._hooks.append(handle)
-
-    @staticmethod
-    def _merge_hook_inputs(inputs: Any, kwargs: Optional[Dict[str, Any]]) -> Tuple[Any, ...]:
-        merged: List[Any] = []
-        if isinstance(inputs, (list, tuple)):
-            merged.extend(inputs)
-        elif inputs is not None:
-            merged.append(inputs)
-        if kwargs:
-            merged.extend(kwargs.values())
-        return tuple(merged)
 
     def _process_tensors(self, module_name: str, io_kind: str, tensors: Any, hook_type: str) -> None:
         """
