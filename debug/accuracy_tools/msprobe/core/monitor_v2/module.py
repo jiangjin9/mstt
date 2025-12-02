@@ -9,15 +9,13 @@ from msprobe.core.monitor_v2.base import BaseMonitorV2
 
 def _iter_named_modules(model: Any) -> Iterable[Tuple[str, Any]]:
     """
-    Lightweight named_modules abstraction that works for both torch and
-    mindspore models.
+    Lightweight named_modules abstraction that delegates to the framework
+    adapter so that framework-specific details stay in a single place.
     """
-    if hasattr(model, "named_modules"):
-        yield from model.named_modules()
-    elif hasattr(model, "cells_and_names"):
-        yield from model.cells_and_names()
-    else:
+    if model is None:
         return
+    for name, module in FmkAdp.iter_named_modules(model):
+        yield name, module
 
 
 class ModuleMonitorV2(BaseMonitorV2, ABC):
@@ -167,12 +165,9 @@ class PyTorchModuleMonitorV2(ModuleMonitorV2):
     """
 
     def _register_module_hooks(self, module: Any, module_name: str) -> None:
-        try:
-            import torch.nn as nn  # local import to avoid hard dependency at import time
-        except Exception:
-            return
-
-        if not isinstance(module, nn.Module):
+        # Use framework adapter type checks to avoid hard dependency at
+        # import time and to stay aligned with the active framework.
+        if not FmkAdp.is_nn_module(module):
             return
 
         fwd_hook = module.register_forward_hook(self._create_hook(module_name, "forward"))
@@ -186,12 +181,7 @@ class MindSporeModuleMonitorV2(ModuleMonitorV2):
     """
 
     def _register_module_hooks(self, module: Any, module_name: str) -> None:
-        try:
-            from mindspore import nn  # type: ignore
-        except Exception:
-            return
-
-        if not isinstance(module, nn.Cell):
+        if not FmkAdp.is_nn_module(module):
             return
 
         fwd_hook_fn = self._create_hook(module_name, "forward")
@@ -205,4 +195,3 @@ class MindSporeModuleMonitorV2(ModuleMonitorV2):
 
         self._hooks.append(module.register_forward_hook(fwd_wrapper))
         self._hooks.append(module.register_backward_hook(bwd_wrapper))
-
