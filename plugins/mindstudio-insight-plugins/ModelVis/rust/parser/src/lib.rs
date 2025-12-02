@@ -37,7 +37,10 @@ pub mod str_ext;
 pub use str_ext::StrExt;
 
 pub mod string_ext;
+pub mod om_json;
+mod serde_helper;
 pub use string_ext::SmartStringExt;
+use crate::om_json::parse_om_json;
 
 pub type StdString = String;
 
@@ -52,6 +55,12 @@ pub fn parse_bin(path: &str) -> Result<Model> {
         let content = read_dot(path)?;
         let mut model = parse_dot(&content)?;
         model.populate_node_connections();
+        return Ok(model);
+    }
+
+    if path.ends_with(".json") {
+        let mut model = parse_om_json(path)?;
+        model.populate_node_outputs();
         return Ok(model);
     }
 
