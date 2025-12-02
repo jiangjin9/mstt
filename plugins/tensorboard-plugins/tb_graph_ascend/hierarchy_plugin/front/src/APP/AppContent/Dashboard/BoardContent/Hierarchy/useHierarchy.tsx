@@ -560,7 +560,6 @@ export const useHierarchyGraph = ({
         let newX = initialTransform.x + dx;
         let newY = initialTransform.y + dy;
         const scale = initialTransform.scale;
-        console.log('newX', newX, 'newY', newY, 'scale', scale);
         updateTransform(container as unknown as HTMLElement, { x: newX, y: newY, scale });
       }
     };

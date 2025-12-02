@@ -54,7 +54,7 @@ const Hierarchy = (params: HierarchyProps) => {
     getCurrentSelection,
     setHightLightMatchedNode,
   });
-   
+
   return (
     <div style={{ position: 'relative', height: '100%', width: '100%' }}>
       <div className="mini-map">
@@ -62,6 +62,8 @@ const Hierarchy = (params: HierarchyProps) => {
           hierarchyObject={hierarchyObjectRef.current}
           graph={graphRef.current}
           container={containerRef.current}
+          colors={colors}
+          graphType={graphType}
         />
       </div>
       <Spin spinning={expanding} wrapperClassName={'hierarchy-spin'}>
