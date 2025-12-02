@@ -63,6 +63,14 @@ class TrainerMonitorV2:
 
         self.framework = _resolve_framework(self.config, fr)
 
+        # Ensure framework adapter is initialised so that rank resolution and
+        # tensor ops work correctly for the selected framework.
+        try:
+            FmkAdp.set_fmk(self.framework)
+        except Exception:
+            # Best-effort; fall back to default adapter behaviour.
+            pass
+
         self.rank = FmkAdp.get_rank_id()
         self.current_step = 0
         self.output_dir = self.config.get("output_dir", "./")
@@ -142,4 +150,3 @@ class TrainerMonitorV2:
             self.writer.close()
         finally:
             self._writer_closed = True
-
