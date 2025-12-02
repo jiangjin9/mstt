@@ -4,12 +4,12 @@ from typing import Any, Dict, Optional
 
 from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.common.file_utils import load_json
-from msprobe.core.simon.writer import CSVWriter
 from msprobe.core.monitor_v2.base import BaseMonitorV2
 from msprobe.core.monitor_v2.module import (
     PyTorchModuleMonitorV2,
     MindSporeModuleMonitorV2,
 )
+from msprobe.core.monitor_v2.writer import CSVWriterV2
 
 
 _FRAMEWORK_ALIASES = {
@@ -76,7 +76,7 @@ class TrainerMonitorV2:
         self.output_dir = self.config.get("output_dir", "./")
 
         self.monitors = self._build_monitors()
-        self.writer = CSVWriter(
+        self.writer = CSVWriterV2(
             self.output_dir,
             rank=self.rank,
             async_write=bool(self.config.get("async_write", False)),
