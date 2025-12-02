@@ -3,6 +3,8 @@ import os
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
+from msprobe.core.common.const import Const
+from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.common.file_utils import make_dir
 
 
@@ -26,6 +28,9 @@ class CSVWriterV2:
 
     def write_monitor_data(self, monitor_data: Dict[str, Any]):
         rows = monitor_data.get("rows") or []
+        if not rows:
+            return None
+        rows = self._flatten_rows(rows)
         if not rows:
             return None
 
@@ -61,6 +66,54 @@ class CSVWriterV2:
                 writer.writerow(out)
 
         return csv_path
+
+    def _flatten_rows(self, rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        stat_ops: List[str] = []
+        seen = set()
+        for row in rows:
+            stats = row.get("stats") or {}
+            for op in stats:
+                if op not in seen:
+                    seen.add(op)
+                    stat_ops.append(op)
+        stacked_values = self._stack_stats(rows, stat_ops)
+        flattened = []
+        for idx, row in enumerate(rows):
+            base = {k: v for k, v in row.items() if k != "stats"}
+            for op in stat_ops:
+                values = stacked_values.get(op, [float("nan")] * len(rows))
+                base[op] = values[idx] if idx < len(values) else float("nan")
+            flattened.append(base)
+        return flattened
+
+    def _stack_stats(self, rows: List[Dict[str, Any]], stat_ops: List[str]) -> Dict[str, List[float]]:
+        stacked: Dict[str, List[float]] = {}
+        total = len(rows)
+        for op in stat_ops:
+            tensors = []
+            missing = False
+            for row in rows:
+                tensor = (row.get("stats") or {}).get(op)
+                if tensor is None:
+                    missing = True
+                    break
+                tensors.append(tensor)
+            if missing or not tensors:
+                stacked[op] = [float("nan")] * total
+                continue
+            stacked_tensor = self._stack_tensors(tensors)
+            numpy_vals = FmkAdp.asnumpy(stacked_tensor).reshape(-1)
+            stacked[op] = [float(value) for value in numpy_vals.tolist()]
+        return stacked
+
+    def _stack_tensors(self, tensors: List[Any]) -> Any:
+        if FmkAdp.fmk == Const.PT_FRAMEWORK:
+            import torch
+
+            return torch.stack(tensors, dim=0)
+        from mindspore import ops
+
+        return ops.stack(tensors, axis=0)
 
     def close(self):
         return None
