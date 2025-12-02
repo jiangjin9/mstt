@@ -122,12 +122,20 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
 
     def _create_hook(self, module_name: str, hook_type: str):
         """
-        Return a unified forward/backward hook function.
+        Unified forward/backward hook that records both inputs and outputs:
+          - forward:  input / output
+          - backward: grad_input / grad_output
         """
 
         def hook(module, inputs, outputs):
-            io_kind = "output" if hook_type == "forward" else "grad_output"
-            self._process_tensors(module_name, io_kind, outputs, hook_type)
+            if hook_type == "forward":
+                # forward inputs / outputs
+                self._process_tensors(module_name, "input", inputs, hook_type)
+                self._process_tensors(module_name, "output", outputs, hook_type)
+            else:
+                # backward: inputs = grad_input, outputs = grad_output
+                self._process_tensors(module_name, "grad_input", inputs, hook_type)
+                self._process_tensors(module_name, "grad_output", outputs, hook_type)
 
         return hook
 
