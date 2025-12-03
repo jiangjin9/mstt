@@ -34,13 +34,29 @@ uv sync不仅安装和更新包，还卸载多余的包，可以使的pyinstalle
   uv venv
 ```
 ##### 3.激活环境
-windows
+###### windows cmd
 ```shell
   .venv\Scripts\activate.bat
 ```
-linux
+指定环境变量
+```shell
+  set RUNNING=dev
+```
+###### windows powershell
+```shell
+  .\.venv\Scripts\Activate.ps1
+```
+指定环境变量
+```shell
+   $env:RUNNING_ENV = "dev"
+```
+###### linux
 ```shell
   source .venv/bin/activate
+```
+指定环境变量
+```shell
+  export RUNNING=dev
 ```
 ##### 4.同步环境
 ```shell

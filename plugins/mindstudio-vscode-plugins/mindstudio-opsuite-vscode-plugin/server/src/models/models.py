@@ -16,6 +16,7 @@ class Project(Base):
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     project_name = Column(String, nullable=False)
     project_path = Column(String, nullable=False, unique=True)
+    description = Column(Text)
     create_by = Column(String)
     create_time = Column(DateTime, default=func.now())
     update_by = Column(String)
