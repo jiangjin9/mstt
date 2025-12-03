@@ -81,7 +81,6 @@
                 <executions>
                     <execution>
                         <goals>
-                            <goal>compile-no-fork</goal>
                             <goal>build</goal>
                         </goals>
                     </execution>
