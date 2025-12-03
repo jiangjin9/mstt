@@ -15,9 +15,11 @@
 
 import { joinCls } from "libs"
 import { Tooltip } from "ui"
-import { useContext } from "react"
-import PropertiesContext from "../context"
 import Divider from "../Divider"
+import { useI18n } from "hooks"
+import { useAtomValue } from "jotai"
+import { getParameterValue, getSelectNode } from "libs/tools"
+import { modelDataAtom } from "stores"
 
 type Props = {
   i18key: string
@@ -29,22 +31,25 @@ type IoItemProps = {
 }
 
 export const getInputOutput = ({ i18key, data }: Props, renderList: JSX.Element[]) => {
-  const { t } = useContext(PropertiesContext)
+  const t = useI18n()
 
   const processed = data.filter(t => t.length)
 
   if (!processed.length) {
     return
   }
-  renderList.push(<Divider />, <h1 className="my-[5px] font-medium text-slate-600 text-sm dark:text-slate-400">{t(i18key)}</h1>)
+  renderList.push(
+    <Divider />,
+    <h1 className="my-[5px] font-medium text-slate-600 text-sm dark:text-slate-400 truncate" title={t(i18key)}>{t(i18key)}</h1>,
+  )
   data.forEach((i) => renderList.push(<IoItem key={i} id={i} />))
 }
 
 
 const IoItem = ({ id }: IoItemProps) => {
-  const { nodes, parameters } = useContext(PropertiesContext)
-
-  const content = nodes[id]?.opType ?? parameters[id]
+  const model = useAtomValue(modelDataAtom)
+  if (model === null) return
+  const content = getSelectNode(model, id)?.opType ?? getParameterValue(model, id)
 
   const containerStyle = joinCls(
     "group relative overflow-hidden rounded-xl my-[5px]",

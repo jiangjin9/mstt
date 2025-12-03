@@ -14,9 +14,9 @@
 // limitations under the License.
 
 use ahash::{HashMap, HashSet};
-use serde::{Serialize, Serializer, ser::SerializeStruct};
+use serde::{Serialize, Serializer, ser::SerializeStruct, Deserialize};
 use smartstring::alias::String;
-
+use crate::processors::geir::geir::AttrDef;
 use self::AttrValue::*;
 
 #[derive(Debug, Serialize, Clone)]
@@ -41,6 +41,29 @@ impl Model {
                 tgt_node.input.push(src.clone());
             }
         }
+    }
+
+    pub fn populate_node_outputs(&mut self) {
+        for (src, tgt) in &self.edges {
+            if let Some(src_node) = self.nodes.get_mut(src) {
+                src_node.output.push(tgt.clone());
+            }
+        }
+    }
+
+    pub fn populate_edges(&mut self) {
+        let mut edges = Vec::new();
+
+        for (node_name, node) in &self.nodes {
+            for input_name in &node.input {
+                // 如果输入节点存在于 nodes 中，则添加一条边
+                if self.nodes.contains_key(input_name) {
+                    edges.push((input_name.clone(), node_name.clone()));
+                }
+            }
+        }
+
+        self.edges = edges;
     }
 
     pub fn find_node_by_key_mut(&mut self, key: &str) -> Option<&mut Node> {
