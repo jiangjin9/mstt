@@ -144,8 +144,6 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
     def _create_input_hook(self, module_name: str):
         def hook(inputs: Any, kwargs: Optional[Dict[str, Any]] = None):
             self._process_tensors(module_name, "input", inputs, "forward")
-            if kwargs:
-                self._process_tensors(module_name, "input", tuple(kwargs.values()), "forward")
 
         return hook
 
