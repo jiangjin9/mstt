@@ -5,10 +5,7 @@ from typing import Any, Dict, Optional
 from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.common.file_utils import load_json
 from msprobe.core.monitor_v2.base import BaseMonitorV2
-from msprobe.core.monitor_v2.module import (
-    PyTorchModuleMonitorV2,
-    MindSporeModuleMonitorV2,
-)
+from msprobe.core.monitor_v2.factory import MonitorFactory
 from msprobe.core.monitor_v2.writer import CSVWriterV2
 
 
@@ -87,18 +84,17 @@ class TrainerMonitorV2:
         monitors_cfg = self.config.get("monitors", {}) or {}
         monitors = []
 
-        # module monitor (v2)
-        module_cfg = monitors_cfg.get("module")
-        if isinstance(module_cfg, dict) and module_cfg.get("enabled", True):
-            cfg = {k: v for k, v in module_cfg.items() if k != "enabled"}
-            if self.framework == "pytorch":
-                mon: BaseMonitorV2 = PyTorchModuleMonitorV2()
-            elif self.framework == "mindspore":
-                mon = MindSporeModuleMonitorV2()
-            else:
-                raise ValueError(f"[monitor_v2] Module monitor not supported for framework '{self.framework}'")
-            setattr(mon, "slug", "module")
-            mon.set_config(cfg)
+        for name, cfg in monitors_cfg.items():
+            if not isinstance(cfg, dict):
+                continue
+            if not cfg.get("enabled", name == "module"):
+                continue
+            mon = MonitorFactory.create(self.framework, name)
+            if mon is None:
+                continue
+            mon_cfg = {k: v for k, v in cfg.items() if k != "enabled"}
+            setattr(mon, "slug", name)
+            mon.set_config(mon_cfg)
             monitors.append(mon)
 
         return monitors
@@ -114,7 +110,7 @@ class TrainerMonitorV2:
         }
         static_ctx.update(context)
         for mon in self.monitors:
-            mon.start(model=model, **static_ctx)
+            mon.start(model=model, optimizer=optimizer, **static_ctx)
 
     def step(self) -> None:
         """

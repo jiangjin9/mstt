@@ -1,0 +1,39 @@
+from __future__ import annotations
+
+from typing import Any, Dict, Optional, Type
+
+from msprobe.core.monitor_v2.module import (
+    MindSporeModuleMonitorV2,
+    MindSporeWeightGradMonitorV2,
+    PyTorchModuleMonitorV2,
+    PyTorchWeightGradMonitorV2,
+)
+
+MonitorCls = Type
+
+
+class MonitorFactory:
+    """
+    Registry-based factory that organizes monitors by framework, then by monitor name.
+    """
+
+    _REGISTRY: Dict[str, Dict[str, MonitorCls]] = {
+        "pytorch": {
+            "module": PyTorchModuleMonitorV2,
+            "weight_grad": PyTorchWeightGradMonitorV2,
+        },
+        "mindspore": {
+            "module": MindSporeModuleMonitorV2,
+            "weight_grad": MindSporeWeightGradMonitorV2,
+        },
+    }
+
+    @classmethod
+    def create(cls, framework: str, name: str) -> Optional[Any]:
+        fwk = cls._REGISTRY.get(framework.lower(), {})
+        mon_cls = fwk.get(name.lower())
+        return mon_cls() if mon_cls else None
+
+    @classmethod
+    def available(cls, framework: str) -> Dict[str, MonitorCls]:
+        return cls._REGISTRY.get(framework.lower(), {}).copy()
