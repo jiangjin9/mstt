@@ -502,7 +502,7 @@ compare_index:
 
 冒号左侧和右侧分别为PyTorch框架不同版本或不同芯片环境的API的名称和module模块名称。
 
-API和模块名称请从《[PyTorch 场景的精度数据采集](./dump/pytorch_data_dump_instruct.md)》中的dump.json文件获取。
+API和模块名称请从《[PyTorch 场景的精度数据采集](../dump/pytorch_data_dump_instruct.md)》中的dump.json文件获取。
 
 文件内容示例：
 
