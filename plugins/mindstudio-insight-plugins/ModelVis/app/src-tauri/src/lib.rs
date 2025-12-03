@@ -9,6 +9,7 @@ use tauri_plugin_shell::process::CommandChild;
 use tokio::sync::oneshot;
 use tokio::sync::oneshot::Receiver;
 use crate::commands::analyze_duration::analyze_duration;
+use crate::commands::check_path::check_path;
 use crate::commands::layout_bin::layout_bin;
 use crate::commands::mine_fsg::mine_fsg;
 use crate::commands::parse_om_additional_node_info::parse_om_additional_node_info;
@@ -104,7 +105,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .manage(AppState::init())
-        .invoke_handler(tauri::generate_handler![layout_bin, mine_fsg, analyze_duration, parse_om_additional_node_info])
+        .invoke_handler(tauri::generate_handler![
+            check_path, layout_bin, mine_fsg, analyze_duration, parse_om_additional_node_info
+        ])
         .on_window_event(on_window_event)
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
