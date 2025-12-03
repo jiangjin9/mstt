@@ -4,12 +4,12 @@
 use crate::parser::ParseError;
 use crate::utils::check_csv_injection;
 use anyhow::Result;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::fs::File;
 use std::io::BufReader;
 
 // 设置来自 result_yyyymmddHHMMSS_onnx_om.csv 文件的解析
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Serialize)]
 pub struct OperatorDesc {
     #[serde(rename = "NPUDump")]
     pub name: String,
