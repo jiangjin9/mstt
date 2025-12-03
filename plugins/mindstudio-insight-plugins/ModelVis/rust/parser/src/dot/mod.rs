@@ -250,15 +250,34 @@ impl DotParsingContext {
         Ok(())
     }
 
+    /// 特殊处理，对于 dot 文件可能有部分 node 存在 subgraph 中
     fn populate_node_connections(&mut self) {
         for (src, tgt) in &self.edges {
-            if let Some(src_node) = self.nodes.get_mut(src) {
+            if let Some(src_node) =
+                Self::find_node_by_key_mut(&mut self.nodes, &mut self.subgraphs, src) {
                 src_node.output.push(tgt.clone());
             }
-            if let Some(tgt_node) = self.nodes.get_mut(tgt) {
+            if let Some(tgt_node) =
+                Self::find_node_by_key_mut(&mut self.nodes, &mut self.subgraphs, tgt) {
                 tgt_node.input.push(src.clone());
             }
         }
+    }
+    
+    fn find_node_by_key_mut<'a>(nodes: &'a mut HashMap<String, Node>, 
+                                subgraphs: &'a mut HashMap<String, Model>,
+                                key: &str) -> Option<&'a mut Node> {
+        let n = nodes.get_mut(key);
+        if n.is_some() {
+            return n;
+        }
+        for model in subgraphs.values_mut() {
+            let res = model.find_node_by_key_mut(key);
+            if res.is_some() {
+                return res;
+            }
+        }
+        None
     }
 }
 
