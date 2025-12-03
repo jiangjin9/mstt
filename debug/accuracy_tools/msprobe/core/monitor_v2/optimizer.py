@@ -7,14 +7,20 @@ from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.monitor_v2.base import BaseMonitorV2
 
 
-class PyTorchOptimizerMonitorV2(BaseMonitorV2):
+class OptimizerMonitorV2(BaseMonitorV2):
     """
-    PyTorch optimizer monitor for mv_distribution.
+    通用 Optimizer 监控基类（当前只实现 mv_distribution，后续可扩展 wg/param 等）。
 
-    行为对齐 msprobe.pytorch.monitor 中基于 OptimizerMon.fetch_mv 的实现：
-      - 通过 OptimizerMonFactory 访问底层 optimizer state（exp_avg / exp_avg_sq）
-      - 使用已有的 get_metrics 计算统计量
-      - 每个参数+metric_type 输出一行，交给 monitor_v2 的 CSVWriter 处理
+    公共职责：
+      - 解析 config（eps / mv_distribution / ops）
+      - 记录 model / optimizer / context
+      - 基于模型构建 param -> name 映射
+      - 将 (exp_avg_dict, exp_avg_sq_dict) 转成 rows（module_name / hook_type / stats）
+
+    框架差异由子类通过以下方法提供：
+      - _build_backend
+      - _get_mv
+      - _compute_metrics
     """
 
     def __init__(self) -> None:
@@ -24,7 +30,6 @@ class PyTorchOptimizerMonitorV2(BaseMonitorV2):
         self._param2name: Dict[Any, str] = {}
         self._eps: float = 1e-8
 
-        # 与 optimizer_collect.OptimizerMon 接口对齐的标志位
         self.mv_distribution: bool = True
         self.mg_direction: bool = False
         self.ur_distribution: bool = False
@@ -42,7 +47,7 @@ class PyTorchOptimizerMonitorV2(BaseMonitorV2):
         optimizer = optimizer or self._context.get("optimizer")
         model = model or self._context.get("model")
         if optimizer is None or model is None:
-            raise ValueError("Model and optimizer must be provided to start PyTorchOptimizerMonitorV2")
+            raise ValueError("Model and optimizer must be provided to start OptimizerMonitorV2")
         self._optimizer = optimizer
         self._register_params(model)
         self._backend = self._build_backend(optimizer)
@@ -54,33 +59,20 @@ class PyTorchOptimizerMonitorV2(BaseMonitorV2):
         self._rows = []
 
     def collect(self) -> Dict[str, Any] | None:
-        if not self.mv_distribution or self._backend is None or not self._param2name:
+        if not self.mv_distribution or not self._param2name:
             return None
-
-        from msprobe.core.monitor.utils import MVResult
-
-        result = self._backend.fetch_mv(self, self._param2name)
-        if isinstance(result, MVResult):
-            exp_avg_dict, exp_avg_sq_dict = result.exp_avg, result.exp_avg_sq
-        else:
-            try:
-                exp_avg_dict, exp_avg_sq_dict = result[0], result[1]
-            except Exception:
-                return None
-
+        exp_avg_dict, exp_avg_sq_dict = self._get_mv()
+        if not exp_avg_dict and not exp_avg_sq_dict:
+            return None
         self._rows = []
         self._record_mv("exp_avg", exp_avg_dict)
         self._record_mv("exp_avg_sq", exp_avg_sq_dict)
         return super().collect()
 
-    def _build_backend(self, optimizer: Any) -> Any:
-        from msprobe.pytorch.monitor.optimizer_collect import OptimizerMonFactory
-
-        return OptimizerMonFactory.create_optimizer_mon(optimizer)
-
     def _register_params(self, model: Any) -> None:
         """
-        对齐现有 monitor：基于模型的 named_parameters 建立 param->name 映射。
+        默认使用模型的 named_parameters 建立 param->name 映射。
+        子类可在特殊场景中覆写。
         """
         self._param2name.clear()
         try:
@@ -99,10 +91,7 @@ class PyTorchOptimizerMonitorV2(BaseMonitorV2):
             tag2tensor[f"{name}.{metric_type}"] = tensor
         if not tag2tensor:
             return
-
-        from msprobe.pytorch.monitor.module_metric import get_metrics
-
-        stats = get_metrics(self._ops, tag2tensor, self._eps, {})
+        stats = self._compute_metrics(tag2tensor)
         if not stats:
             return
         for tag, op_dict in stats.items():
@@ -124,87 +113,77 @@ class PyTorchOptimizerMonitorV2(BaseMonitorV2):
             pass
         return value
 
+    # 由子类实现的框架特定逻辑
+    def _build_backend(self, optimizer: Any) -> Any:  # pragma: no cover - abstract by convention
+        raise NotImplementedError
 
-class MindSporeOptimizerMonitorV2(BaseMonitorV2):
+    def _get_mv(self) -> tuple[Dict[str, Any], Dict[str, Any]]:  # pragma: no cover - abstract by convention
+        raise NotImplementedError
+
+    def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:  # pragma: no cover
+        raise NotImplementedError
+
+
+class PyTorchOptimizerMonitorV2(OptimizerMonitorV2):
     """
-    MindSpore optimizer monitor for mv_distribution.
-
-    对齐 mindspore/monitor 中 OptimizerMon.fetch_mv 的用法：
-      - 基于 OptimizerMonFactory 访问优化器中 m/v（Adam 一阶/二阶动量）
-      - 使用 mindspore.monitor.utils.get_metrics 计算指标
-      - 每个参数+metric_type 输出一行，兼容 monitor_v2 的 Writer。
+    PyTorch optimizer monitor，当前实现 mv_distribution 部分。
     """
 
-    def __init__(self) -> None:
-        super().__init__()
-        self._optimizer: Any = None
-        self._backend: Any = None
-        self._param2name: Dict[Any, str] = {}
-        self._eps: float = 1e-8
+    def _build_backend(self, optimizer: Any) -> Any:
+        from msprobe.pytorch.monitor.optimizer_collect import OptimizerMonFactory
 
-        self.mv_distribution: bool = True
-        self.mg_direction: bool = False
-        self.ur_distribution: bool = False
+        return OptimizerMonFactory.create_optimizer_mon(optimizer)
 
-    def set_config(self, config: Dict[str, Any]) -> None:
-        super().set_config(config)
-        self.config = config
-        self._eps = float(config.get("eps", 1e-8))
-        self.mv_distribution = bool(config.get("mv_distribution", True))
+    def _get_mv(self) -> tuple[Dict[str, Any], Dict[str, Any]]:
+        from msprobe.core.monitor.utils import MVResult
 
-    def start(self, model: Any = None, optimizer: Any = None, **context: Any) -> None:
-        self.set_context(**context)
-        if self._optimizer is not None:
-            return
-        optimizer = optimizer or self._context.get("optimizer")
-        model = model or self._context.get("model")
-        if optimizer is None or model is None:
-            raise ValueError("Model and optimizer must be provided to start MindSporeOptimizerMonitorV2")
-        self._optimizer = optimizer
-        self._register_params(model)
-        self._backend = self._build_backend(optimizer)
+        if self._backend is None:
+            return {}, {}
+        result = self._backend.fetch_mv(self, self._param2name)
+        if isinstance(result, MVResult):
+            return result.exp_avg, result.exp_avg_sq
+        try:
+            exp_avg_dict, exp_avg_sq_dict = result[0], result[1]
+            return exp_avg_dict, exp_avg_sq_dict
+        except Exception:
+            return {}, {}
 
-    def stop(self) -> None:
-        self._optimizer = None
-        self._backend = None
-        self._param2name.clear()
-        self._rows = []
+    def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+        from msprobe.pytorch.monitor.module_metric import get_metrics
 
-    def collect(self) -> Dict[str, Any] | None:
-        if not self.mv_distribution or self._backend is None or not self._param2name:
-            return None
+        return get_metrics(self._ops, tag2tensor, self._eps, {})
 
-        from msprobe.mindspore.common.utils import is_mindtorch
 
-        # 与 mindspore/monitor 对齐：
-        # - mindtorch 场景：使用 optimizer_collect.OptimizerMon.fetch_mv
-        # - 纯 MindSpore 场景：使用 get_mv_for_ms 从 optimizer.parameters 中直接抓取 m/v
-        if is_mindtorch():
-            result = self._backend.fetch_mv(self, self._param2name)
-            try:
-                exp_avg_dict, exp_avg_sq_dict = result[0], result[1]
-            except Exception:
-                return None
-        else:
-            exp_avg_dict, exp_avg_sq_dict = self._get_mv_for_ms(self._optimizer)
+class MindSporeOptimizerMonitorV2(OptimizerMonitorV2):
+    """
+    MindSpore optimizer monitor，当前实现 mv_distribution 部分。
 
-        self._rows = []
-        self._record_mv("exp_avg", exp_avg_dict)
-        self._record_mv("exp_avg_sq", exp_avg_sq_dict)
-        return super().collect()
+    对齐 mindspore/monitor 中的两条路径：
+      - mindtorch 场景：使用 optimizer_collect.OptimizerMon.fetch_mv
+      - 纯 MindSpore 场景：使用 get_mv_for_ms 从 optimizer.parameters 中抓取 m/v
+    """
 
     def _build_backend(self, optimizer: Any) -> Any:
         from msprobe.mindspore.monitor.optimizer_collect import OptimizerMonFactory
 
         return OptimizerMonFactory.create_optimizer_mon(optimizer)
 
-    def _register_params(self, model: Any) -> None:
-        self._param2name.clear()
-        try:
-            for name, param in FmkAdp.named_parameters(model):
-                self._param2name[param] = name
-        except Exception:
-            self._param2name.clear()
+    def _get_mv(self) -> tuple[Dict[str, Any], Dict[str, Any]]:
+        from msprobe.mindspore.common.utils import is_mindtorch
+
+        if self._optimizer is None:
+            return {}, {}
+        if is_mindtorch():
+            if self._backend is None:
+                return {}, {}
+            result = self._backend.fetch_mv(self, self._param2name)
+            try:
+                exp_avg_dict, exp_avg_sq_dict = result[0], result[1]
+            except Exception:
+                return {}, {}
+            return exp_avg_dict, exp_avg_sq_dict
+        # 纯 MindSpore 场景：使用原生 get_mv_for_ms 语义
+        return self._get_mv_for_ms(self._optimizer)
 
     def _get_mv_for_ms(self, opt: Any) -> tuple[Dict[str, Any], Dict[str, Any]]:
         """
@@ -236,37 +215,8 @@ class MindSporeOptimizerMonitorV2(BaseMonitorV2):
 
         return m_dict, v_dict
 
-    def _record_mv(self, metric_type: str, name2tensor: Dict[str, Any]) -> None:
-        if not name2tensor:
-            return
-        tag2tensor: Dict[str, Any] = {}
-        for name, tensor in name2tensor.items():
-            if tensor is None or not FmkAdp.is_tensor(tensor):
-                continue
-            tag2tensor[f"{name}.{metric_type}"] = tensor
-        if not tag2tensor:
-            return
-
+    def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         from msprobe.mindspore.monitor.utils import get_metrics
 
-        stats = get_metrics(self._ops, tag2tensor, self._eps, {})
-        if not stats:
-            return
-        for tag, op_dict in stats.items():
-            row = {
-                "module_name": tag,
-                "hook_type": metric_type,
-                "stats": {op: self._detach_stat(val) for op, val in op_dict.items()},
-            }
-            self._rows.append(row)
+        return get_metrics(self._ops, tag2tensor, self._eps, {})
 
-    def _detach_stat(self, value: Any) -> Any:
-        if value is None or not FmkAdp.is_tensor(value):
-            return value
-        if FmkAdp.fmk == Const.PT_FRAMEWORK:
-            return value.detach()
-        try:
-            value.stop_gradient = True  # type: ignore[attr-defined]
-        except AttributeError:
-            pass
-        return value
