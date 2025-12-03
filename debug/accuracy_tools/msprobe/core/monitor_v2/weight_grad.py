@@ -66,6 +66,9 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
 
     def _register_pre_grad_hooks(self) -> None:
         for param, name in self._param2name.items():
+            # Skip parameters that are not trainable.
+            if not getattr(param, "requires_grad", True):
+                continue
             hook_fn = getattr(param, "register_hook", None)
             if callable(hook_fn):
                 handle = hook_fn(self._build_param_hook(name))
