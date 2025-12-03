@@ -1,11 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, Callable, Dict, Iterable, Optional
-
-import numpy as np
-
-from msprobe.core.common.framework_adapter import FmkAdp
+from typing import Any, Dict, Iterable, List, Optional
 
 
 class BaseMonitorV2(ABC):
@@ -17,18 +13,12 @@ class BaseMonitorV2(ABC):
     (framework, trainer, backends) instead of being mixed into the base.
     """
 
-    DEFAULT_OPS: Dict[str, Callable[[Any], float]] = {
-        "min": lambda t: FmkAdp.tensor_min(t),
-        "max": lambda t: FmkAdp.tensor_max(t),
-        "mean": lambda t: FmkAdp.tensor_mean(t),
-        "norm": lambda t: FmkAdp.tensor_norm(t),
-        "nans": lambda t: float(np.isnan(FmkAdp.asnumpy(t)).sum()),
-    }
+    DEFAULT_OPS = ["min", "max", "mean", "norm", "nans"]
 
     def __init__(self) -> None:
         self.config: Dict[str, Any] = {}
         self._context: Dict[str, Any] = {}
-        self._op_funcs: Dict[str, Callable[[Any], float]] = {}
+        self._ops: List[str] = []
 
     def set_config(self, config: Dict[str, Any]) -> None:
         if not isinstance(config, dict):
@@ -40,23 +30,14 @@ class BaseMonitorV2(ABC):
         self._context.update(context)
 
     def _configure_ops(self, ops: Optional[Iterable[str]] = None) -> None:
-        ops = ops or self.DEFAULT_OPS.keys()
-        self._op_funcs = {op: self.DEFAULT_OPS[op] for op in ops if op in self.DEFAULT_OPS}
-
-    def _compute_stats(self, tensor: Any) -> Dict[str, float]:
-        stats: Dict[str, float] = {}
-        for op_name, op_func in self._op_funcs.items():
-            try:
-                stats[op_name] = float(op_func(tensor))
-            except Exception:
-                stats[op_name] = float("nan")
-        return stats
+        requested = list(ops) if isinstance(ops, Iterable) else self.DEFAULT_OPS
+        filtered = [op for op in requested if op in self.DEFAULT_OPS]
+        self._ops = filtered if filtered else list(self.DEFAULT_OPS)
 
     @abstractmethod
-    def start(self, *args, **kwargs) -> None:
-        pass
+    def start(self, *args: Any, **kwargs: Any) -> None:
+        ...
 
     @abstractmethod
     def stop(self) -> None:
-        pass
-
+        ...

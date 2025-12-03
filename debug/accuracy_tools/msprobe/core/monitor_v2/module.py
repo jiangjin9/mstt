@@ -1,88 +1,34 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from functools import partial
+from typing import Any, Dict, List, Optional, Tuple
 
 from msprobe.core.common.const import Const
 from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.monitor_v2.base import BaseMonitorV2
 
 
-def _iter_named_modules(model: Any) -> Iterable[Tuple[str, Any]]:
-    """
-    Lightweight named_modules abstraction that delegates to the framework
-    adapter so that framework-specific details stay in a single place.
-    """
+def _iter_named_modules(model: Any):
     if model is None:
-        return
-    for name, module in FmkAdp.iter_named_modules(model):
-        yield name, module
+        return ()
+    return FmkAdp.iter_named_modules(model)
 
 
 class ModuleMonitorV2(BaseMonitorV2, ABC):
-    """
-    Framework-agnostic module monitor (v2).
-
-    Responsibilities:
-      - Parse a minimal module config:
-          {
-            "targets": [...],        # empty list = all modules
-            "ops": ["min", "max", ...]
-          }
-      - Traverse modules and register forward/backward hooks.
-      - Produce rows in the unified format:
-          {
-            "module_name": "<module>.(output|grad_output).<index>",
-            "hook_type": "forward"/"backward",
-            "min": ...,
-            "max": ...,
-            "mean": ...,
-            "norm": ...,
-            "nans": ...,
-            ...
-          }
-    """
-
     def __init__(self) -> None:
         super().__init__()
         self._model: Optional[Any] = None
         self._hooks: List[Any] = []
         self._rows: List[Dict[str, Any]] = []
         self._targets: List[str] = []
-        self._op_funcs: Dict[str, Callable[[Any], Any]] = {}
-        self._op_order: List[str] = []
+        self._eps: float = 1e-8
 
     def set_config(self, config: Dict[str, Any]) -> None:
-        """
-        Expected config (per-monitor, already filtered by framework layer):
-            {
-              "targets": [...],          # list of substrings, [] = all modules
-              "ops": ["min", "max", ...]
-            }
-        """
-        if not isinstance(config, dict):
-            raise TypeError("ModuleMonitorV2 config must be a dictionary.")
+        super().set_config(config)
         self.config = config
-        self._validate_config()
         self._targets = config.get("targets", [])
-        self._configure_ops(config.get("ops"))
-
-    def _validate_config(self) -> None:
-        targets = self.config.get("targets", [])
-        if not isinstance(targets, list):
-            raise ValueError("ModuleMonitorV2 'targets' must be a list.")
-
-    def _configure_ops(self, ops: Optional[Iterable[str]] = None) -> None:
-        default_ops = self._get_default_ops()
-        requested = list(ops) if isinstance(ops, Iterable) else list(default_ops.keys())
-        filtered: Dict[str, Callable[[Any], Any]] = {}
-        for name in requested:
-            if name in default_ops:
-                filtered[name] = default_ops[name]
-        if not filtered:
-            filtered = dict(default_ops)
-        self._op_funcs = filtered
-        self._op_order = list(filtered.keys())
+        self._eps = float(config.get("eps", 1e-8))
 
     def start(self, model: Any = None, **context: Any) -> None:
         self.set_context(**context)
@@ -130,161 +76,119 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
     def _register_module_hooks(self, module: Any, module_name: str) -> None:
         if not FmkAdp.is_nn_module(module):
             return
+        self._add_hook(self._try_register_hook(
+            module.register_forward_pre_hook,
+            partial(self._forward_pre_hook, module_name),
+        ))
+        self._add_hook(self._try_register_hook(
+            module.register_forward_hook,
+            partial(self._forward_hook, module_name),
+        ))
+        backward_handle = self._register_backward_hook(module, module_name)
+        self._add_hook(backward_handle)
 
-        input_hook = self._create_input_hook(module_name)
-        input_wrapper = self._wrap_input_hook(input_hook)
-        input_handle = self._try_register_hook(module.register_forward_pre_hook, input_wrapper)
-        self._add_hook(input_handle)
+    @abstractmethod
+    def _register_backward_hook(self, module: Any, module_name: str) -> Any:
+        ...
 
-        output_hook = self._create_output_hook(module_name)
-        output_wrapper = self._wrap_output_hook(output_hook)
-        output_handle = self._try_register_hook(module.register_forward_hook, output_wrapper)
-        self._add_hook(output_handle)
+    def _forward_pre_hook(self, module_name: str, module: Any, inputs: Any, kwargs: Optional[Dict[str, Any]] = None):
+        tag2tensor, idx = self._collect_tagged_tensors(module_name, "input", inputs)
+        if kwargs:
+            extras, _ = self._collect_tagged_tensors(module_name, "input", tuple(kwargs.values()), idx)
+            tag2tensor.update(extras)
+        self._record_hook_data(module_name, "input", tag2tensor, "forward")
 
-    def _create_input_hook(self, module_name: str):
-        def hook(inputs: Any, kwargs: Optional[Dict[str, Any]] = None):
-            self._process_tensors(module_name, "input", inputs, "forward")
+    def _forward_hook(self, module_name: str, module: Any, inputs: Any, outputs: Any, kwargs: Optional[Dict[str, Any]] = None):
+        tag2tensor, _ = self._collect_tagged_tensors(module_name, "output", outputs)
+        self._record_hook_data(module_name, "output", tag2tensor, "forward")
 
-        return hook
+    def _backward_hook(self, module_name: str, module: Any, grad_inputs: Any, grad_outputs: Any):
+        input_tags, _ = self._collect_tagged_tensors(module_name, "grad_input", grad_inputs)
+        output_tags, _ = self._collect_tagged_tensors(module_name, "grad_output", grad_outputs)
+        self._record_hook_data(module_name, "grad_input", input_tags, "backward")
+        self._record_hook_data(module_name, "grad_output", output_tags, "backward")
 
-    def _create_output_hook(self, module_name: str):
-        def hook(outputs: Any):
-            self._process_tensors(module_name, "output", outputs, "forward")
+    def _record_hook_data(self, module_name: str, io_kind: str, tag2tensor: Dict[str, Any], hook_type: str) -> None:
+        if not tag2tensor:
+            return
+        stats = self._compute_metrics(tag2tensor)
+        if not stats:
+            return
+        for tag, op_dict in stats.items():
+            row = {
+                "module_name": tag,
+                "hook_type": hook_type,
+                "io_kind": io_kind,
+                "stats": {op: self._detach_stat(value) for op, value in op_dict.items()},
+            }
+            self._rows.append(row)
 
-        return hook
+    def _collect_tagged_tensors(
+        self,
+        module_name: str,
+        io_kind: str,
+        tensors: Any,
+        start_idx: int = 0,
+    ) -> Tuple[Dict[str, Any], int]:
+        tagged: Dict[str, Any] = {}
+        idx = start_idx
+        if tensors is None:
+            return tagged, idx
+        if FmkAdp.is_tensor(tensors):
+            tagged[f"{module_name}.{io_kind}.{idx}"] = tensors
+            return tagged, idx + 1
+        if isinstance(tensors, (list, tuple)):
+            for tensor in tensors:
+                if not FmkAdp.is_tensor(tensor):
+                    continue
+                tagged[f"{module_name}.{io_kind}.{idx}"] = tensor
+                idx += 1
+        return tagged, idx
 
-    def _wrap_input_hook(self, hook_fn: Callable[[Any, Optional[Any]], None]):
-        def wrapper(*hook_args: Any):
-            inputs = hook_args[1] if len(hook_args) > 1 else ()
-            kwargs = hook_args[2] if len(hook_args) > 2 else None
-            hook_fn(inputs, kwargs)
-
-        return wrapper
-
-    def _wrap_output_hook(self, hook_fn: Callable[[Any], None]):
-        def wrapper(*hook_args: Any):
-            outputs = None
-            if FmkAdp.fmk == Const.PT_FRAMEWORK:
-                outputs = hook_args[2] if len(hook_args) > 2 else None
-            else:
-                if len(hook_args) > 3:
-                    outputs = hook_args[3]
-                elif len(hook_args) > 2:
-                    outputs = hook_args[2]
-            hook_fn(outputs)
-
-        return wrapper
+    def _detach_stat(self, value: Any) -> Any:
+        if value is None or not FmkAdp.is_tensor(value):
+            return value
+        if FmkAdp.fmk == Const.PT_FRAMEWORK:
+            return value.detach()
+        try:
+            value.stop_gradient = True  # type: ignore[attr-defined]
+        except AttributeError:
+            pass
+        return value
 
     @staticmethod
-    def _try_register_hook(register_fn: Callable[..., Any], wrapper: Callable[..., Any]):
+    def _try_register_hook(register_fn: Any, hook: Any) -> Any:
+        if register_fn is None:
+            return None
         try:
-            return register_fn(wrapper, with_kwargs=True)
+            return register_fn(hook, with_kwargs=True)
         except TypeError:
-            return register_fn(wrapper)
+            return register_fn(hook)
 
     def _add_hook(self, handle: Any) -> None:
         if handle is not None:
             self._hooks.append(handle)
 
-    def _process_tensors(self, module_name: str, io_kind: str, tensors: Any, hook_type: str) -> None:
-        """
-        Expand tensors into rows with unified naming:
-          module_name.<io_kind>.<index>
-        """
-        if FmkAdp.is_tensor(tensors):
-            stats = self._compute_stats(tensors)
-            row: Dict[str, Any] = {
-                "module_name": f"{module_name}.{io_kind}.0",
-                "hook_type": hook_type,
-                "io_kind": io_kind,
-                "stats": stats,
-            }
-            self._rows.append(row)
-            return
-
-        if isinstance(tensors, (list, tuple)):
-            for i, tensor in enumerate(tensors):
-                if not FmkAdp.is_tensor(tensor):
-                    continue
-                stats = self._compute_stats(tensor)
-                row = {
-                    "module_name": f"{module_name}.{io_kind}.{i}",
-                    "hook_type": hook_type,
-                    "io_kind": io_kind,
-                    "stats": stats,
-                }
-                self._rows.append(row)
-
-    def _compute_stats(self, tensor: Any) -> Dict[str, Any]:
-        stats: Dict[str, Any] = {}
-        for op_name in self._op_order:
-            op_func = self._op_funcs[op_name]
-            try:
-                stats[op_name] = op_func(tensor)
-            except Exception:
-                stats[op_name] = self._nan_tensor_like(tensor)
-        return stats
-
-    def _nan_tensor_like(self, tensor: Any) -> Any:
-        if FmkAdp.fmk == Const.PT_FRAMEWORK:
-            import torch
-
-            dtype = getattr(tensor, "dtype", None)
-            if getattr(dtype, "is_floating_point", False):
-                target_dtype = dtype
-            else:
-                target_dtype = torch.float32
-            device = getattr(tensor, "device", torch.device("cpu"))
-            return torch.full((), float("nan"), dtype=target_dtype, device=device)
-
-        from mindspore import Tensor, dtype as mstype
-
-        return Tensor(float("nan"), dtype=mstype.float32)
-
     @abstractmethod
-    def _get_default_ops(self) -> Dict[str, Callable[[Any], Any]]:
+    def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         ...
 
 
 class PyTorchModuleMonitorV2(ModuleMonitorV2):
-    """
-    PyTorch implementation of ModuleMonitorV2.
-    """
+    def _register_backward_hook(self, module: Any, module_name: str) -> Any:
+        return module.register_full_backward_hook(partial(self._backward_hook, module_name))
 
-    def _get_default_ops(self) -> Dict[str, Callable[[Any], Any]]:
-        import torch
+    def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+        from msprobe.pytorch.monitor.module_metric import get_metrics
 
-        def ensure_float(x: Any) -> Any:
-            if getattr(x, "dtype", None) and getattr(x.dtype, "is_floating_point", False):
-                return x
-            return x.float()
-
-        return {
-            "min": lambda t: ensure_float(t).min(),
-            "max": lambda t: ensure_float(t).max(),
-            "mean": lambda t: ensure_float(t).mean(),
-            "norm": lambda t: ensure_float(t).norm(),
-            "nans": lambda t: torch.isnan(ensure_float(t)).sum(),
-        }
+        return get_metrics(self._ops, tag2tensor, self._eps, {})
 
 
 class MindSporeModuleMonitorV2(ModuleMonitorV2):
-    """
-    MindSpore implementation of ModuleMonitorV2.
-    """
+    def _register_backward_hook(self, module: Any, module_name: str) -> Any:
+        return module.register_backward_hook(partial(self._backward_hook, module_name))
 
-    def _get_default_ops(self) -> Dict[str, Callable[[Any], Any]]:
-        from mindspore import mint, ops, dtype as mstype
+    def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+        from msprobe.mindspore.monitor.utils import get_metrics
 
-        def to_float(x: Any) -> Any:
-            return x.astype(mstype.float32)
-
-        norm_fn = mint.norm if hasattr(mint, "norm") else ops.norm
-
-        return {
-            "min": lambda t: mint.min(t),
-            "max": lambda t: mint.max(t),
-            "mean": lambda t: mint.mean(to_float(t)),
-            "norm": lambda t: norm_fn(to_float(t)),
-            "nans": lambda t: ops.isnan(to_float(t)).sum(),
-        }
+        return get_metrics(self._ops, tag2tensor, self._eps, {})
