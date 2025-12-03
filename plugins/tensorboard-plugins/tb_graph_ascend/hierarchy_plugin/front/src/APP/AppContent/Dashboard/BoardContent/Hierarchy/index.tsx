@@ -38,11 +38,13 @@ const Hierarchy = (params: HierarchyProps) => {
   const getCurrentSelection = useGraphStore((state) => state.getCurrentMetaData);
   const hightLightMatchedNode = useGraphStore((state) => state.hightLightMatchedNode);
   const setHightLightMatchedNode = useGraphStore((state) => state.setHightLightMatchedNode);
+  const transform = useGraphStore((state) => state.transform);
   const setTransform = useGraphStore((state) => state.setTransform);
 
   // 使用自定义 Hook
   const { containerRef, graphRef, hierarchyObjectRef, expanding } = useHierarchyGraph({
     colors,
+    transform,
     graphType,
     messageApi,
     selectedNode,

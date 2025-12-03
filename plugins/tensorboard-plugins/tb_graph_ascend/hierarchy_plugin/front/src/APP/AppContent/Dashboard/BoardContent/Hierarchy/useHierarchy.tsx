@@ -65,6 +65,7 @@ interface UseHierarchyGraphProps {
   hightLightMatchedNode: {
     [key: string]: string;
   };
+  transform: { x: number; y: number; scale: number };
   setTransform: GraphStorType['setTransform'];
   getCurrentSelection: () => any;
   setSelectedNode: GraphStorType['setSelectedNode'];
@@ -81,6 +82,7 @@ export const useHierarchyGraph = ({
   messageApi,
   colors,
   selectedNode,
+  transform,
   setTransform,
   setSelectedNode,
   getCurrentSelection,
@@ -614,7 +616,7 @@ export const useHierarchyGraph = ({
   useEffect(() => {
     const hightLightNodeName = hightLightMatchedNode[graphType];
     renderGraph(hierarchyObjectRef.current, hightLightNodeName);
-  }, [hightLightMatchedNode]);
+  }, [hightLightMatchedNode, transform]);
 
   return {
     expanding,
