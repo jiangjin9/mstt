@@ -280,14 +280,7 @@ const MiniMap = (props: MiniMapProps) => {
     return () => clearTimeout(id);
   }, [transform, hierarchyObject, drawMinimap]);
 
-  return (
-    <canvas
-      ref={canvasRef}
-      width={CANVAS_WIDTH}
-      height={CANVAS_HEIGHT}
-      style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }}
-    />
-  );
+  return <canvas ref={canvasRef} width={CANVAS_WIDTH} height={CANVAS_HEIGHT} />;
 };
 
 export default MiniMap;
