@@ -19,6 +19,9 @@ class BaseMonitorV2(ABC):
         self.config: Dict[str, Any] = {}
         self._context: Dict[str, Any] = {}
         self._ops: List[str] = []
+        # Common per-step rows buffer; subclasses can populate this and
+        # rely on the default collect() implementation.
+        self._rows: List[Dict[str, Any]] = []
 
     def set_config(self, config: Dict[str, Any]) -> None:
         if not isinstance(config, dict):
@@ -33,6 +36,17 @@ class BaseMonitorV2(ABC):
         requested = list(ops) if isinstance(ops, Iterable) else self.DEFAULT_OPS
         filtered = [op for op in requested if op in self.DEFAULT_OPS]
         self._ops = filtered if filtered else list(self.DEFAULT_OPS)
+
+    def collect(self) -> Optional[Dict[str, Any]]:
+        """
+        Default collect implementation used by most monitors:
+        return per-step rows and reset the internal buffer.
+        """
+        if not self._rows:
+            return None
+        data = {"rows": self._rows}
+        self._rows = []
+        return data
 
     @abstractmethod
     def start(self, *args: Any, **kwargs: Any) -> None:

@@ -18,7 +18,6 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
         super().__init__()
         self._optimizer: Any = None
         self._model: Any = None
-        self._rows: List[Dict[str, Any]] = []
         self._param2name: Dict[Any, str] = {}
         self._orig_step = None
         self._patched = False
@@ -51,13 +50,6 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
         self._rows = []
         self._param2name.clear()
         self._clear_grad_hooks()
-
-    def collect(self) -> Dict[str, Any] | None:
-        if not self._rows:
-            return None
-        data = {"rows": self._rows}
-        self._rows = []
-        return data
 
     def _register_params(self, model: Any, optimizer: Any) -> None:
         if model is not None:

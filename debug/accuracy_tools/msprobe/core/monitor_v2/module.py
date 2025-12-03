@@ -19,7 +19,6 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
         super().__init__()
         self._model: Optional[Any] = None
         self._hooks: List[Any] = []
-        self._rows: List[Dict[str, Any]] = []
         self._targets: List[str] = []
         self._eps: float = 1e-8
 
@@ -49,13 +48,6 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
                 pass
         self._hooks.clear()
         self._model = None
-
-    def collect(self) -> Optional[Dict[str, Any]]:
-        if not self._rows:
-            return None
-        data = {"rows": self._rows}
-        self._rows = []
-        return data
 
     def _register_hooks(self, model: Any) -> None:
         targets = self._targets
