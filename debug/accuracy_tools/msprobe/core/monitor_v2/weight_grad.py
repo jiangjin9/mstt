@@ -55,16 +55,7 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
     def collect(self) -> Dict[str, Any] | None:
         if not self._rows:
             return None
-        step_provider = self._context.get("step_provider")
-        step = step_provider() if callable(step_provider) else None
-        rank = self._context.get("rank", FmkAdp.get_rank_id())
-        data = {
-            "monitor": "weight_grad",
-            "slug": getattr(self, "slug", "weight_grad"),
-            "rank": rank,
-            "step": step,
-            "rows": self._rows,
-        }
+        data = {"rows": self._rows}
         self._rows = []
         return data
 
@@ -109,9 +100,8 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
         self._orig_step = self._optimizer.step
 
         def patched_step(*args: Any, **kwargs: Any):
-            self._capture_grads("pre_grad")
-            out = self._orig_step(*args, **kwargs)
             self._capture_grads("post_grad")
+            out = self._orig_step(*args, **kwargs)
             return out
 
         self._optimizer.step = patched_step  # type: ignore[assignment]
@@ -145,8 +135,8 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
         for tag, op_dict in stats.items():
             row = {
                 "module_name": tag,
-                "hook_type": "optimizer",
-                "io_kind": kind,
+                # use kind to distinguish pre_grad / post_grad
+                "hook_type": kind,
                 "stats": {op: self._detach_stat(val) for op, val in op_dict.items()},
             }
             self._rows.append(row)
