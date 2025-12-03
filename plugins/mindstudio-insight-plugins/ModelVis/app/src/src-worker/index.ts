@@ -195,6 +195,8 @@ const handleDestroy = () => {
     nodesIdMap = {}
     edgesIdMap = {}
     fsgHighlightData = []
+    dynamicNodes = []
+    hitHighlightData = []
 }
 
 const Handlers: PayloadHandlers = {

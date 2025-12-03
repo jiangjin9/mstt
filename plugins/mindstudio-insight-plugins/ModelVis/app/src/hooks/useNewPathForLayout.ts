@@ -14,7 +14,7 @@
 // limitations under the License.
 
 import { invoke } from "@tauri-apps/api/core"
-import { useI18n, useMessage } from "hooks"
+import { useCleanup, useI18n, useMessage } from "hooks"
 import { useAtom, useSetAtom } from "jotai"
 import { toast } from "sonner"
 import {
@@ -56,27 +56,34 @@ export const useNewPathForLayout = (): LayoutNewPath => {
     const { recentProjCacheAdd } = useRecentProjectStorage()
     const t = useI18n()
     const { error } = useMessage()
+    const cleanup = useCleanup()
 
     return async (path: string | null) => {
         if (!path || path === modelPath) return
         setLoading(true)
-        setFsgPanelVisible(false)
-        setModelPath(path)
-
         const start = performance.now()
-        history.clear()
-        setCurrentGraph({ children: [], name: '', paths: [], model_type: ModelType.Unsupported })
-        setGraphData({})
-        setDynamicVisible(false)
-        setDynamicNodes(null)
-        setFsgsVisible(false)
-        setShowThumbnail(false)
-        setExpandGraphData({})
 
-        let res = null
         try {
-            res = await invoke<LayoutRet>("layout_bin", { path })
+            await invoke<LayoutRet>("check_path", { path })
+            setFsgPanelVisible(false)
+            history.clear()
+            setCurrentGraph({ children: [], name: '', paths: [], model_type: ModelType.Unsupported })
+            setGraphData({})
+            setDynamicVisible(false)
+            setDynamicNodes(null)
+            setFsgsVisible(false)
+            setShowThumbnail(false)
+            setExpandGraphData({})
+        } catch (err) {
+            error(err as RequestError)
+            setLoading(false)
+            return
+        }
+
+        try {
+            const res = await invoke<LayoutRet>("layout_bin", { path })
             if (res !== null) {
+                setModelPath(path)
                 setCurrentGraph(res)
                 setGraphTree(res)
                 recentProjCacheAdd(path)
@@ -86,6 +93,7 @@ export const useNewPathForLayout = (): LayoutNewPath => {
             }
         } catch (err) {
             error(err as RequestError)
+            cleanup()
             setLoading(false)
             return
         } finally {
