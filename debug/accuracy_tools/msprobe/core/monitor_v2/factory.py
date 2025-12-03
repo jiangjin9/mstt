@@ -4,8 +4,10 @@ from typing import Any, Dict, Optional, Type
 
 from msprobe.core.monitor_v2.module import (
     MindSporeModuleMonitorV2,
-    MindSporeWeightGradMonitorV2,
     PyTorchModuleMonitorV2,
+)
+from msprobe.core.monitor_v2.weight_grad import (
+    MindSporeWeightGradMonitorV2,
     PyTorchWeightGradMonitorV2,
 )
 
