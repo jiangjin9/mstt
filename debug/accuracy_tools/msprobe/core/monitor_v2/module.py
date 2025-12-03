@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from functools import partial
 from typing import Any, Dict, List, Optional, Tuple
 
 from msprobe.core.common.const import Const
@@ -78,11 +77,11 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
             return
         self._add_hook(self._try_register_hook(
             module.register_forward_pre_hook,
-            partial(self._forward_pre_hook, module_name),
+            self._build_forward_pre_hook(module_name),
         ))
         self._add_hook(self._try_register_hook(
             module.register_forward_hook,
-            partial(self._forward_hook, module_name),
+            self._build_forward_hook(module_name),
         ))
         backward_handle = self._register_backward_hook(module, module_name)
         self._add_hook(backward_handle)
@@ -91,22 +90,28 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
     def _register_backward_hook(self, module: Any, module_name: str) -> Any:
         ...
 
-    def _forward_pre_hook(self, module_name: str, module: Any, inputs: Any, kwargs: Optional[Dict[str, Any]] = None):
-        tag2tensor, idx = self._collect_tagged_tensors(module_name, "input", inputs)
-        if kwargs:
-            extras, _ = self._collect_tagged_tensors(module_name, "input", tuple(kwargs.values()), idx)
-            tag2tensor.update(extras)
-        self._record_hook_data(module_name, "input", tag2tensor, "forward")
+    def _build_forward_pre_hook(self, module_name: str):
+        def hook(module: Any, inputs: Any, kwargs: Optional[Dict[str, Any]] = None):
+            tag2tensor, idx = self._collect_tagged_tensors(module_name, "input", inputs)
+            if kwargs:
+                extras, _ = self._collect_tagged_tensors(module_name, "input", tuple(kwargs.values()), idx)
+                tag2tensor.update(extras)
+            self._record_hook_data(module_name, "input", tag2tensor, "forward")
+        return hook
 
-    def _forward_hook(self, module_name: str, module: Any, inputs: Any, outputs: Any, kwargs: Optional[Dict[str, Any]] = None):
-        tag2tensor, _ = self._collect_tagged_tensors(module_name, "output", outputs)
-        self._record_hook_data(module_name, "output", tag2tensor, "forward")
+    def _build_forward_hook(self, module_name: str):
+        def hook(module: Any, inputs: Any, outputs: Any, kwargs: Optional[Dict[str, Any]] = None):
+            tag2tensor, _ = self._collect_tagged_tensors(module_name, "output", outputs)
+            self._record_hook_data(module_name, "output", tag2tensor, "forward")
+        return hook
 
-    def _backward_hook(self, module_name: str, module: Any, grad_inputs: Any, grad_outputs: Any):
-        input_tags, _ = self._collect_tagged_tensors(module_name, "grad_input", grad_inputs)
-        output_tags, _ = self._collect_tagged_tensors(module_name, "grad_output", grad_outputs)
-        self._record_hook_data(module_name, "grad_input", input_tags, "backward")
-        self._record_hook_data(module_name, "grad_output", output_tags, "backward")
+    def _build_backward_hook(self, module_name: str):
+        def hook(module: Any, grad_inputs: Any, grad_outputs: Any):
+            input_tags, _ = self._collect_tagged_tensors(module_name, "grad_input", grad_inputs)
+            output_tags, _ = self._collect_tagged_tensors(module_name, "grad_output", grad_outputs)
+            self._record_hook_data(module_name, "grad_input", input_tags, "backward")
+            self._record_hook_data(module_name, "grad_output", output_tags, "backward")
+        return hook
 
     def _record_hook_data(self, module_name: str, io_kind: str, tag2tensor: Dict[str, Any], hook_type: str) -> None:
         if not tag2tensor:
@@ -176,7 +181,7 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
 
 class PyTorchModuleMonitorV2(ModuleMonitorV2):
     def _register_backward_hook(self, module: Any, module_name: str) -> Any:
-        return module.register_full_backward_hook(partial(self._backward_hook, module_name))
+        return module.register_full_backward_hook(self._build_backward_hook(module_name))
 
     def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         from msprobe.pytorch.monitor.module_metric import get_metrics
@@ -186,7 +191,7 @@ class PyTorchModuleMonitorV2(ModuleMonitorV2):
 
 class MindSporeModuleMonitorV2(ModuleMonitorV2):
     def _register_backward_hook(self, module: Any, module_name: str) -> Any:
-        return module.register_backward_hook(partial(self._backward_hook, module_name))
+        return module.register_backward_hook(self._build_backward_hook(module_name))
 
     def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         from msprobe.mindspore.monitor.utils import get_metrics
