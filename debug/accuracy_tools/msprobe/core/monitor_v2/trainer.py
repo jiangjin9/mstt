@@ -117,7 +117,6 @@ class TrainerMonitorV2:
         Increment step counter and collect/write data from monitors.
         """
         self.current_step += 1
-
         for mon in self.monitors:
             data = getattr(mon, "collect", None)
             if not callable(data):
@@ -125,10 +124,25 @@ class TrainerMonitorV2:
             out = mon.collect()
             if not out:
                 continue
+            # Normalise monitor payload so that individual monitors
+            # only need to care about producing "rows". Trainer is
+            # responsible for adding common metadata.
+            if not isinstance(out, dict):
+                continue
             rows = out.get("rows") or []
             if not rows:
                 continue
-            # Reuse simon CSV writer structure.
+            if "slug" not in out:
+                slug = getattr(mon, "slug", None)
+                if not isinstance(slug, str):
+                    slug = mon.__class__.__name__.lower()
+                out["slug"] = slug
+            if "monitor" not in out:
+                out["monitor"] = out.get("slug")
+            if "rank" not in out:
+                out["rank"] = self.rank
+            if "step" not in out:
+                out["step"] = self.current_step
             self.writer.write_monitor_data(out)
 
     def stop(self) -> None:

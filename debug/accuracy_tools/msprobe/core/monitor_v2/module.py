@@ -53,16 +53,7 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
     def collect(self) -> Optional[Dict[str, Any]]:
         if not self._rows:
             return None
-        step_provider = self._context.get("step_provider")
-        step = step_provider() if callable(step_provider) else None
-        rank = self._context.get("rank", FmkAdp.get_rank_id())
-        data = {
-            "monitor": "module",
-            "slug": getattr(self, "slug", "module"),
-            "rank": rank,
-            "step": step,
-            "rows": self._rows,
-        }
+        data = {"rows": self._rows}
         self._rows = []
         return data
 
