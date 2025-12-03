@@ -10,7 +10,7 @@
 		"tauri-dev": "tauri dev",
 		"tauri-release": "tauri build",
 		"tauri-icon": "tauri icon app.svg",
-		"cargo-test": "cd .. && cargo tarpaulin --out Html --output-dir reports/backend-coverage"
+		"cargo-test": "cd .. && cargo tarpaulin --avoid-cfg-tarpaulin --implicit-test-threads --out Html --output-dir reports/backend-coverage -- --test-threads=1"
 	},
 	"lint-staged": {
 		"*.{ts,mjs,d.ts,tsx,json,jsonc}": [
