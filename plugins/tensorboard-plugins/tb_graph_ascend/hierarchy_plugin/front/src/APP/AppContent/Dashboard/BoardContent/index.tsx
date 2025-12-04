@@ -21,6 +21,7 @@ import { useEffect } from 'react';
 import styles from './index.module.less';
 const BoardContent = () => {
   const setMessageApi = useGraphStore((state) => state.setMessageApi);
+  const colors = useGraphStore((state) => state.colors);
   const [messageApi, contextHolder] = message.useMessage(); // antd
   useEffect(() => {
     setMessageApi(messageApi);
@@ -30,9 +31,9 @@ const BoardContent = () => {
     <div className={styles.boardContentWrapper}>
       {contextHolder}
       <div className={styles.boardContent}>
-        <Hierarchy graphType={GRAPH_TYPE.NPU} />
+        <Hierarchy graphType={GRAPH_TYPE.NPU} colors={colors} />
         <div className={styles.splitter}></div>
-        <Hierarchy graphType={GRAPH_TYPE.BENCH} />
+        <Hierarchy graphType={GRAPH_TYPE.BENCH} colors={colors} />
       </div>
     </div>
   );

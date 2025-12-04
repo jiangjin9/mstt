@@ -45,7 +45,7 @@ import type {
   PreProcessDataType,
   UseGraphType,
 } from '../../type';
-import type { GraphStorType } from '../../../../../store/useGraphStore';
+import type { GraphStoreType } from '../../../../../store/useGraphStore';
 import {
   changeGraphPosition,
   darkenColor,
@@ -66,9 +66,9 @@ interface UseHierarchyGraphProps {
     [key: string]: string;
   };
   transform: { x: number; y: number; scale: number };
-  setTransform: GraphStorType['setTransform'];
+  setTransform: GraphStoreType['setTransform'];
   getCurrentSelection: () => any;
-  setSelectedNode: GraphStorType['setSelectedNode'];
+  setSelectedNode: GraphStoreType['setSelectedNode'];
   setHightLightMatchedNode: (hightLightMatchedNode: {
     [key in GraphType]?: string;
   }) => void;

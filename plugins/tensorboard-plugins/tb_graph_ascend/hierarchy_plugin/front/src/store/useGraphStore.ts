@@ -23,7 +23,7 @@ import type { CurrentMetaDataType } from '../common/type';
 import { GRAPH_TYPE } from '../common/constant';
 import type { GraphType } from '../APP/AppContent/Dashboard/type';
 
-export interface GraphStorType {
+export interface GraphStoreType {
     messageApi: any;
 
     currentMetaDir: string;
@@ -61,7 +61,7 @@ export interface GraphStorType {
 
     setCurrentMetaDir: (dir: string) => void;
     setCurrentMetaFile: (file: string) => void;
-    setCurrentMetaFileType: (type: GraphStorType['currentMetaFileType']) => void;
+    setCurrentMetaFileType: (type: GraphStoreType['currentMetaFileType']) => void;
     setCurrentMetaStep: (step: number) => void;
     setCurrentMetaRank: (rank: number) => void;
     setCurrentMetaMicroStep: (microStep: number) => void;
@@ -84,7 +84,7 @@ export interface GraphStorType {
 
 }
 
-const useGraphStore = create<GraphStorType>()((set, get) => ({
+const useGraphStore = create<GraphStoreType>()((set, get) => ({
     messageApi: null,
     currentMetaDir: '',
     currentMetaFile: '',
@@ -131,7 +131,7 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
 
     setCurrentMetaDir: (dir: string) => set({ currentMetaDir: dir }),
     setCurrentMetaFile: (file: string) => set({ currentMetaFile: file }),
-    setCurrentMetaFileType: (type: GraphStorType['currentMetaFileType']) => set({ currentMetaFileType: type }),
+    setCurrentMetaFileType: (type: GraphStoreType['currentMetaFileType']) => set({ currentMetaFileType: type }),
     setCurrentMetaStep: (step: number) => set({ currentMetaStep: step }),
     setCurrentMetaRank: (rank: number) => set({ currentMetaRank: rank }),
     setCurrentMetaMicroStep: (microStep: number) => set({ currentMetaMicroStep: microStep }),
@@ -145,7 +145,7 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
     setTransform: (transform: { x: number; y: number; scale: number }) => set({ transform }),
 
     updateCurrentMetaFileByDir: (dir: string) => {
-        const type = get().fileInfoList?.data?.[dir]?.type as GraphStorType['currentMetaFileType'];
+        const type = get().fileInfoList?.data?.[dir]?.type as GraphStoreType['currentMetaFileType'];
         const metaFileList = get().fileInfoList?.data?.[dir]?.tags || [];
         const metaFileOptions = metaFileList.map((item) => {
             return {

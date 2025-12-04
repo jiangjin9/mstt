@@ -276,11 +276,14 @@ const MiniMap = (props: MiniMapProps) => {
   // ================== 响应主图变化 ==================
 
   useEffect(() => {
-    const id = setTimeout(drawMinimap, 0);
-    return () => clearTimeout(id);
-  }, [transform, hierarchyObject, drawMinimap]);
+    drawMinimap();
+  }, [transform, hierarchyObject]);
 
-  return <canvas ref={canvasRef} width={CANVAS_WIDTH} height={CANVAS_HEIGHT} />;
+  return (
+    <div className={styles.miniMap}>
+      <canvas ref={canvasRef} width={CANVAS_WIDTH} height={CANVAS_HEIGHT} />
+    </div>
+  );
 };
 
 export default MiniMap;

@@ -15,7 +15,7 @@
  */
 import { memo } from 'react';
 
-import useGraphStore from '../../../../../store/useGraphStore';
+import useGraphStore, { type GraphStoreType } from '../../../../../store/useGraphStore';
 import { GRAPH_TYPE } from '../../../../../common/constant';
 import { useHierarchyGraph } from './useHierarchy';
 import MiniMap from '../MiniMap';
@@ -24,15 +24,16 @@ import { Spin } from 'antd';
 
 interface HierarchyProps {
   graphType: GRAPH_TYPE;
+  colors: GraphStoreType['colors'];
 }
 
 const Hierarchy = (params: HierarchyProps) => {
-  const { graphType } = params;
+  const { graphType, colors } = params;
   // 从全局 store 获取必要状态
   const currentMetaDir = useGraphStore((state) => state.currentMetaDir);
   const currentMetaFile = useGraphStore((state) => state.currentMetaFile);
   const messageApi = useGraphStore((state) => state.messageApi);
-  const colors = useGraphStore((state) => state.colors); // 如果 preProcessData 需要
+
   const selectedNode = useGraphStore((state) => state.selectedNode);
   const setSelectedNode = useGraphStore((state) => state.setSelectedNode);
   const getCurrentSelection = useGraphStore((state) => state.getCurrentMetaData);
