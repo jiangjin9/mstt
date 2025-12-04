@@ -8,7 +8,7 @@ class BaseMonitorV2(ABC):
     """
     Minimal base class for v2 monitors.
 
-    Compared to core.simon.BaseMonitor, this class is intentionally kept
+    Compared to core.monitor.BaseMonitor, this class is intentionally kept
     small so that higher-level policies live in dedicated components
     (framework, trainer, backends) instead of being mixed into the base.
     """
