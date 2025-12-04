@@ -273,6 +273,14 @@ class MindSporeCCMonitorV2(BaseMonitorV2):
                 metric_dict.setdefault(tag, {}).update(op2val)
             ctx.reset()
 
+        # reset communication op call index for next step
+        try:
+            from msprobe.mindspore.monitor.distributed.wrap_distributed import api_register
+
+            api_register.reset_idx()
+        except Exception:
+            pass
+
         if not metric_dict:
             return None
 
