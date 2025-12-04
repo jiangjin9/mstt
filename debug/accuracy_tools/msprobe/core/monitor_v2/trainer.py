@@ -42,6 +42,9 @@ class TrainerMonitorV2:
         {
           "framework": "pytorch",
           "output_dir": "./simon_v2_out",
+          "rank": [0, 1],                # optional, list of ranks to monitor
+          "start_step": 0,               # optional, first step to write
+          "step_interval": 1,            # optional, write every N steps
           "monitors": {
             "module": {
               "enabled": true,
@@ -68,7 +71,23 @@ class TrainerMonitorV2:
             # Best-effort; fall back to default adapter behaviour.
             pass
 
+        # Current rank is always resolved from framework adapter.
         self.rank = FmkAdp.get_rank_id()
+
+        # `rank` in config is a list (or single int) of ranks to monitor.
+        rank_cfg = self.config.get("rank", [])
+        if isinstance(rank_cfg, int):
+            self._target_ranks = {rank_cfg}
+        elif isinstance(rank_cfg, list):
+            self._target_ranks = {int(r) for r in rank_cfg}
+        else:
+            self._target_ranks = set()
+
+        # Step control: start_step / stop_step define active window,
+        # step_interval controls how often we write to disk.
+        self.start_step = int(self.config.get("start_step", 0))
+        self.stop_step = int(self.config.get("stop_step", 1_000_000_000_000))
+        self.step_interval = int(self.config.get("step_interval", 1))
         self.current_step = 0
         self.output_dir = self.config.get("output_dir", "./")
 
@@ -103,6 +122,8 @@ class TrainerMonitorV2:
         """
         Start all configured monitors.
         """
+        if not self._is_target_rank():
+            return
         static_ctx = {
             "rank": self.rank,
             "output_dir": self.output_dir,
@@ -116,12 +137,29 @@ class TrainerMonitorV2:
         """
         Increment step counter and collect/write data from monitors.
         """
+        if not self._is_target_rank():
+            return
         self.current_step += 1
+
+        # step_interval 语义：每隔多少个 step 写一次磁盘。
+        # 这里只控制“写出”，各个 monitor 仍然可以在 collect 中按 step 聚合状态。
+        if not self._should_collect_step():
+            for mon in self.monitors:
+                collect_fn = getattr(mon, "collect", None)
+                if not callable(collect_fn):
+                    continue
+                try:
+                    collect_fn()
+                except Exception:
+                    # 收集失败不影响训练流程，直接跳过该 monitor
+                    pass
+            return
+
         for mon in self.monitors:
-            data = getattr(mon, "collect", None)
-            if not callable(data):
+            collect_fn = getattr(mon, "collect", None)
+            if not callable(collect_fn):
                 continue
-            out = mon.collect()
+            out = collect_fn()
             if not out:
                 continue
             # Normalise monitor payload so that individual monitors
@@ -149,9 +187,31 @@ class TrainerMonitorV2:
         """
         Stop all monitors and close writer.
         """
+        if not self._is_target_rank():
+            return
         for mon in self.monitors:
             mon.stop()
         self._close_writer()
+
+    def _should_collect_step(self) -> bool:
+        """
+        Global step filter for monitor_v2:
+        - Only write when start_step <= step < stop_step
+        - And (step - start_step) % step_interval == 0 when interval > 1
+        """
+        step = self.current_step
+        if not (self.start_step <= step < self.stop_step):
+            return False
+        if self.step_interval <= 1:
+            return True
+        return (step - self.start_step) % self.step_interval == 0
+
+    def _is_target_rank(self) -> bool:
+        """
+        Whether current rank should participate in monitor_v2 collection.
+        Empty `rank` list in config means all ranks.
+        """
+        return not self._target_ranks or self.rank in self._target_ranks
 
     def _close_writer(self) -> None:
         if self._writer_closed:
@@ -160,3 +220,4 @@ class TrainerMonitorV2:
             self.writer.close()
         finally:
             self._writer_closed = True
+
