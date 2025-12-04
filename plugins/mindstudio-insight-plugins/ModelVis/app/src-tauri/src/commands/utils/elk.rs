@@ -15,6 +15,7 @@ use tauri_plugin_log::log;
 use tauri_plugin_shell::process::CommandEvent;
 use tauri_plugin_shell::ShellExt;
 use parser::Model;
+use sysinfo::System;
 use crate::AppState;
 use crate::commands::Point;
 use crate::commands::utils::convex_hull::{compute_subgraph_polygons, Polygon};
@@ -444,12 +445,38 @@ where T: Runtime {
     let dst = tmp_folder.join("elk_input.json");
     write_to_json(&elk_json, &dst);
 
-    // 创建 sidecar 命令，并传入文件路径作为参数
+    let mut system = System::new_all();
+    system.refresh_memory(); // 更新内存信息
+    let available_memory = system.available_memory();
+
+    // 转换为 MB
+    let available_memory_mb = available_memory / 1024 / 1024;
+
+    // 设定 JVM 堆最大使用可用内存的 80%F
+    let max_heap_mb = (available_memory_mb as f64 * 0.8) as u64;
+
+    // 确保最小堆不低于 128MB，也不超过 max_heap_mb
+    let min_heap_mb = (max_heap_mb / 2).max(128).min(max_heap_mb);
+
+    // 年轻代设为堆的 1/3 左右
+    let young_gen_mb = (max_heap_mb / 3).max(64);
+
+    // 构造 JVM 参数
+    let xmx = format!("-Xmx{}m", max_heap_mb);
+    let xms = format!("-Xms{}m", min_heap_mb);
+    let xmn = format!("-Xmn{}m", young_gen_mb);
+
+    // 创建 sidecar 命令
     let sidecar_command = handle
         .shell()
         .sidecar("elk")
         .map_err(|e| format!("Failed to create sidecar: {}", e))?
-        .args(&[dst.to_str().unwrap()]);
+        .args(&[
+            xmx.as_str(),
+            xms.as_str(),
+            xmn.as_str(),
+            dst.to_str().unwrap(),
+        ]);
 
     let (mut rx, _child) = sidecar_command
         .spawn()
