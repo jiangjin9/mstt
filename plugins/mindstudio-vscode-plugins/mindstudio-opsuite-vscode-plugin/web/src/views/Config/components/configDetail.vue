@@ -8,7 +8,6 @@
 import buildConfig from "./buildConfig.vue";
 import sanitizerConfig from "./sanitizerConfig.vue";
 import opprofConfig from "./opprofConfig.vue";
-import NetWork from "../../../server/NetWork";
 import { ref } from "vue";
 const props = defineProps({
   activeOption: {

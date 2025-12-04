@@ -238,7 +238,7 @@ const webviewMessageList: messageItem[] = [
             }
 
             async function testLoaclPort(port: number) {
-                const result = await server.executeCommand(`curl http://127.0.0.1:${port}/api/v1/health`)
+                const result = await server.executeCommand(`export no_proxy="localhost,127.0.0.1,.huawei.com,10.0.0.0/24" && curl http://127.0.0.1:${port}/api/v1/health`)
                 let isServerStart = result.stdout.indexOf(os.userInfo().username) !== -1;
                 if (isServerStart) {
                     return true;
