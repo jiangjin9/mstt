@@ -17,6 +17,9 @@ crate-type = ["lib", "cdylib", "staticlib"]
 tauri-build = { version = "2.0.5", features = [] }
 build_errors = { path = "../../rust/build_errors" }
 
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "test-util"] }
+
 [dependencies]
 tauri = { version = "2.5.1", features = ["unstable", "devtools"] }
 tauri-plugin-dialog = "2.2.1"
