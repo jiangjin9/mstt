@@ -41,7 +41,7 @@ class TrainerMonitorV2:
     Config (minimal example):
         {
           "framework": "pytorch",
-          "output_dir": "./simon_v2_out",
+          "output_dir": "./monitor_v2_out",
           "rank": [0, 1],                # optional, list of ranks to monitor
           "start_step": 0,               # optional, first step to write
           "step_interval": 1,            # optional, write every N steps

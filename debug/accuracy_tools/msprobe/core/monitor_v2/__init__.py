@@ -2,7 +2,6 @@
 monitor_v2: next-generation monitoring core built for unifying
 PyTorch / MindSpore monitor logic behind a single, clean abstraction.
 
-This package is intentionally decoupled from the existing `core.simon`
 so that we can:
   - keep production behaviour stable while iterating;
   - migrate mature logic from `pytorch/monitor` and `mindspore/monitor`
@@ -18,7 +17,7 @@ High-level structure (to be implemented step by step):
     - config loading / framework resolution / monitor registry.
 
   writer.py
-    - CSV / TB writers reused or refined from simon.
+    - CSV / TB writers reused or refined from monitor.
 
   grad_weight.py
     - GradHookMonitorV2 + {PyTorch, MindSpore}WeightGradMonitorV2
