@@ -16,6 +16,7 @@
 
 import { Layout } from 'antd';
 import BoardSider from './BoardSider';
+import BoardHeader from './BoardHeader';
 import BoardContent from './BoardContent';
 import useGraphStore from '../../../store/useGraphStore';
 import { useEffect } from 'react';
@@ -39,7 +40,9 @@ const Dashboard = () => {
         <BoardSider />
       </Sider>
       <Layout>
-        <Header className={styles.header}>Header</Header>
+        <Header className={styles.header}>
+          <BoardHeader />
+        </Header>
         <Content className={styles.content}>
           <BoardContent />
         </Content>
