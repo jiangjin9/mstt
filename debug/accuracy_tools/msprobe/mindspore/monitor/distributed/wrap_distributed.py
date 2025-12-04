@@ -131,6 +131,11 @@ class ApiRegistry:
         self.set_api_attr(comm_func, self.distributed_attr_origin)
         setattr(CommHandle_, 'wait', ORIGIN_WAIT)
 
+    def reset_idx(self):
+        for op_template in self.distributed_attr_hooked.values():
+            if hasattr(op_template, "idx"):
+                op_template.idx = 0
+
     def initialize_hook(self, pre_hooks, post_hooks):
         self.store_ori_attr(comm_func, get_distributed_ops(), self.distributed_attr_origin)
         cc_hooks = []
