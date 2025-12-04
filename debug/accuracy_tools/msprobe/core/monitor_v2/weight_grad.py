@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from msprobe.core.common.const import Const, MonitorConst
 from msprobe.core.common.framework_adapter import FmkAdp
@@ -56,12 +56,15 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
         self._param2name.clear()
         self._clear_grad_hooks()
 
+    # ---------------------------------------------------------------------
+    #  Hook registration helpers
+    # ---------------------------------------------------------------------
+
     def _register_params(self, model: Any, optimizer: Any) -> None:
         if model is not None:
             for name, param in FmkAdp.named_parameters(model):
                 self._param2name[param] = name
         if not self._param2name:
-            # Fallback: enumerate optimizer params
             idx = 0
             for group in getattr(optimizer, "param_groups", []):
                 for param in group.get("params", []):
@@ -72,14 +75,14 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
     def _register_pre_grad_hooks(self) -> None:
         self._param_micro_steps.clear()
         for param, name in self._param2name.items():
-            # Skip parameters that are not trainable.
             if not getattr(param, "requires_grad", True):
                 continue
             hook_fn = getattr(param, "register_hook", None)
-            if callable(hook_fn):
-                self._param_micro_steps[param] = 0
-                handle = hook_fn(self._build_param_hook(name, param))
-                self._grad_hooks.append(handle)
+            if not callable(hook_fn):
+                continue
+            self._param_micro_steps[param] = 0
+            handle = hook_fn(self._build_param_hook(name, param))
+            self._grad_hooks.append(handle)
 
     def _build_param_hook(self, name: str, param: Any):
         def hook(grad):
@@ -87,39 +90,44 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
                 return
             current_idx = self._param_micro_steps.get(param, 0) + 1
             self._param_micro_steps[param] = current_idx
-            should_record = True
+
             tag_name = name
+            should_record = True
             if self.monitor_mbs_grad:
                 tag_name = f"{name}{MonitorConst.NAME_SEP}{current_idx}"
-            else:
-                if self._micro_batch_number > 0 and current_idx < self._micro_batch_number:
-                    should_record = False
+            elif self._micro_batch_number > 0 and current_idx < self._micro_batch_number:
+                should_record = False
+
             if should_record:
-                self._record_grad("pre_grad", tag_name, grad)
+                micro_step_val = current_idx if self.monitor_mbs_grad else self._micro_batch_number
+                self._record_grad("pre_grad", tag_name, grad, micro_step=micro_step_val)
+
             if self._micro_batch_number > 0 and current_idx >= self._micro_batch_number:
                 self._param_micro_steps[param] = 0
+
         return hook
 
     def _clear_grad_hooks(self) -> None:
-        for h in self._grad_hooks:
+        for handle in self._grad_hooks:
             try:
-                h.remove()
+                handle.remove()
             except Exception:
                 pass
         self._grad_hooks.clear()
         self._param_micro_steps.clear()
 
+    # ---------------------------------------------------------------------
+    #  Optimizer patching
+    # ---------------------------------------------------------------------
+
     def _patch_optimizer(self) -> None:
-        if self._patched:
-            return
-        if not hasattr(self._optimizer, "step"):
+        if self._patched or not hasattr(self._optimizer, "step"):
             return
         self._orig_step = self._optimizer.step
 
         def patched_step(*args: Any, **kwargs: Any):
             self._capture_grads("post_grad")
-            out = self._orig_step(*args, **kwargs)
-            return out
+            return self._orig_step(*args, **kwargs)
 
         self._optimizer.step = patched_step  # type: ignore[assignment]
         self._patched = True
@@ -131,14 +139,22 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
         self._orig_step = None
         self._clear_grad_hooks()
 
+    # ---------------------------------------------------------------------
+    #  Recording helpers
+    # ---------------------------------------------------------------------
+
     def _capture_grads(self, kind: str) -> None:
         tag2tensor: Dict[str, Any] = {}
+        tag2micro: Dict[str, int] = {}
+        micro_step_val = self._micro_batch_number
         for param, name in self._param2name.items():
             grad = getattr(param, "grad", None)
             if grad is None or not FmkAdp.is_tensor(grad):
                 continue
-            tag2tensor[f"{name}.{kind}.0"] = grad
-        self._record_grad_dict(kind, tag2tensor)
+            tag = f"{name}.{kind}.0"
+            tag2tensor[tag] = grad
+            tag2micro[tag] = micro_step_val
+        self._record_grad_dict(kind, tag2tensor, tag2micro)
 
     def _resolve_micro_batch_number(self) -> int:
         candidates = [
@@ -158,22 +174,30 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
                 return value
         return 1
 
-    def _record_grad(self, kind: str, name: str, grad: Any) -> None:
+    def _record_grad(self, kind: str, name: str, grad: Any, micro_step: Optional[int] = None) -> None:
         if grad is None or not FmkAdp.is_tensor(grad):
             return
-        self._record_grad_dict(kind, {f"{name}.{kind}.0": grad})
+        tag = f"{name}.{kind}.0"
+        micro_map = {tag: micro_step} if micro_step is not None else None
+        self._record_grad_dict(kind, {tag: grad}, micro_map)
 
-    def _record_grad_dict(self, kind: str, tag2tensor: Dict[str, Any]) -> None:
+    def _record_grad_dict(
+        self,
+        kind: str,
+        tag2tensor: Dict[str, Any],
+        tag2micro: Optional[Dict[str, int]] = None,
+    ) -> None:
         if not tag2tensor:
             return
         stats = self._compute_metrics(tag2tensor)
         for tag, op_dict in stats.items():
             row = {
                 "module_name": tag,
-                # use kind to distinguish pre_grad / post_grad
                 "hook_type": kind,
                 "stats": {op: self._detach_stat(val) for op, val in op_dict.items()},
             }
+            if tag2micro and tag in tag2micro:
+                row["micro_step"] = tag2micro[tag]
             self._rows.append(row)
 
     def _detach_stat(self, value: Any) -> Any:
