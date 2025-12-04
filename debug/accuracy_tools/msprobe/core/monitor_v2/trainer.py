@@ -86,12 +86,26 @@ class TrainerMonitorV2:
         # Step control: start_step / stop_step define active window,
         # step_interval controls how often we write to disk.
         self.start_step = int(self.config.get("start_step", 0))
-        self.stop_step = int(self.config.get("stop_step", 1_000_000_000_000))
         self.step_interval = int(self.config.get("step_interval", 1))
+        # collect_times: 最大采集次数，达到后停止写出；默认大值表示“几乎一直采集”
+        self.collect_times = int(self.config.get("collect_times", 100_000_000))
+        if self.collect_times <= 0:
+            self.collect_times = 100_000_000
+        # stop_step：优先使用显式配置，其次由 collect_times 推导，最后使用一个极大默认值
+        explicit_stop = self.config.get("stop_step", None)
+        if explicit_stop is not None:
+            self.stop_step = int(explicit_stop)
+        else:
+            # start_step + collect_times * interval 对齐“采集次数”语义
+            self.stop_step = self.start_step + self.collect_times * max(self.step_interval, 1)
         self.current_step = 0
+        self._collected_steps = 0
         self.output_dir = self.config.get("output_dir", "./")
 
         self.monitors = self._build_monitors()
+        fmt = str(self.config.get("format", "csv")).strip().lower()
+        if fmt != "csv":
+            raise ValueError(f"[monitor_v2] Unsupported format '{fmt}', only 'csv' is currently supported.")
         self.writer = CSVWriterV2(
             self.output_dir,
             rank=self.rank,
@@ -182,6 +196,8 @@ class TrainerMonitorV2:
             if "step" not in out:
                 out["step"] = self.current_step
             self.writer.write_monitor_data(out)
+        # 仅在实际写出数据时增加采集次数
+        self._collected_steps += 1
 
     def stop(self) -> None:
         """
@@ -198,7 +214,10 @@ class TrainerMonitorV2:
         Global step filter for monitor_v2:
         - Only write when start_step <= step < stop_step
         - And (step - start_step) % step_interval == 0 when interval > 1
+        - Respect collect_times: stop after N successful writes
         """
+        if self.collect_times > 0 and self._collected_steps >= self.collect_times:
+            return False
         step = self.current_step
         if not (self.start_step <= step < self.stop_step):
             return False
@@ -220,4 +239,3 @@ class TrainerMonitorV2:
             self.writer.close()
         finally:
             self._writer_closed = True
-
