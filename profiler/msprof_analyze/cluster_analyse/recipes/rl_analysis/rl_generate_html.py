@@ -234,7 +234,7 @@ def generate_rl_timeline(
                 showactive=True,
                 x=0.7,
                 xanchor="left",
-                y=1.12,
+                y=1.07,
                 yanchor="top",
             ),
             # Sorting buttons
