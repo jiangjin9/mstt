@@ -1,10 +1,9 @@
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections import defaultdict
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
-from msprobe.core.common.const import Const
-from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.monitor_v2.base import BaseMonitorV2
 
 
@@ -38,132 +37,6 @@ class _PTCCContextV2:
         self.data = self._agg(self.data)
 
 
-class PyTorchCCMonitorV2(BaseMonitorV2):
-    """
-    PyTorch 通信算子监控（cc_distribution）的 v2 实现。
-
-    行为骨架对齐 pytorch/monitor 中 cc_distribution 部分：
-      - 使用 wrap_distributed.create_hooks / ApiRegistry 重载 torch.distributed 通信 API
-      - 针对指定调用栈（cc_codeline）捕获通信输入/输出 tensor
-      - 使用 get_metrics 计算统计量，并在每个 step 的 collect() 中输出 rows
-
-    与 v1 的差异：
-      - 不再使用 summary_writer，直接通过 monitor_v2 的 CSVWriter 写出。
-      - 不在这里处理 stack 日志写盘，仅保留 cc_log_only 下的栈记录能力。
-    """
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._patched: bool = False
-        self._cc_handles: List[Any] = []
-        self.cc_context: Dict[str, _PTCCContextV2] = defaultdict(_PTCCContextV2)
-
-        # cc 配置
-        self.cc_codeline: List[str] = []
-        self.cc_log_only: bool = False
-        self.cc_pre_hook: bool = False
-        self.cc_logged_stack: Dict[str, set] = defaultdict(set)
-        # 与 TrainerMon 保持同名，供 create_hooks 使用
-        self.module_rank_list: List[int] = []
-
-    @property
-    def ops(self) -> List[str]:
-        # 供 wrap_distributed.create_hooks 使用
-        return self._ops
-
-    def set_config(self, config: Dict[str, Any]) -> None:
-        """
-        配置示例（monitors.cc）：
-          {
-            "enabled": true,
-            "ops": ["min", "max", "mean", "norm", "nans"],
-            "eps": 1e-8,
-            "cc_codeline": [],
-            "cc_log_only": false,
-            "cc_pre_hook": false,
-            "module_ranks": []
-          }
-        """
-        super().set_config(config)
-        self.config = config
-        # 兼容旧 cc_distribution 结构：如果嵌套提供，则取内部 dict
-        cc_cfg = config.get("cc_distribution", config)
-        self.cc_codeline = cc_cfg.get("cc_codeline", [])
-        self.cc_log_only = bool(cc_cfg.get("cc_log_only", False))
-        self.cc_pre_hook = bool(cc_cfg.get("cc_pre_hook", False))
-        self.module_rank_list = list(cc_cfg.get("module_ranks", []))
-
-    def start(self, model: Any = None, optimizer: Any = None, **context: Any) -> None:
-        self.set_context(**context)
-        if FmkAdp.fmk != Const.PT_FRAMEWORK:
-            return
-        if self._patched:
-            return
-
-        # 仅在分布式环境下挂通信 hook
-        try:
-            import torch.distributed as dist  # type: ignore[import]
-        except Exception:
-            return
-        if not dist.is_initialized():
-            return
-
-        from msprobe.pytorch.monitor.distributed.wrap_distributed import (
-            api_register,
-            create_hooks,
-        )
-
-        pre_hooks, post_hooks = create_hooks(context=self.cc_context, monitor=self)
-        # 如果当前 rank 不在 module_rank_list，create_hooks 会返回空列表。
-        self._cc_handles = api_register.initialize_hook(pre_hooks, post_hooks)
-        api_register.redirect_api()
-        self._patched = True
-
-    def stop(self) -> None:
-        if FmkAdp.fmk == Const.PT_FRAMEWORK and self._patched:
-            try:
-                from msprobe.pytorch.monitor.distributed.wrap_distributed import api_register
-
-                api_register.restore_api()
-            except Exception:
-                pass
-        self._patched = False
-        self._cc_handles = []
-        for _, ctx in self.cc_context.items():
-            ctx.reset()
-        self.cc_context.clear()
-        self._rows = []
-
-    def collect(self) -> Dict[str, Any] | None:
-        """
-        聚合各通信算子的监控数据，并转为 rows。
-        """
-        if not self._patched or not self.cc_context:
-            return None
-
-        metric_dict: Dict[str, Dict[str, Any]] = {}
-        for ctx in self.cc_context.values():
-            ctx.aggregate()
-            # 与 TrainerMon 中的行为一致：后写入的 op/tag 覆盖前面的同名项
-            for tag, op2val in ctx.data.items():
-                metric_dict.setdefault(tag, {}).update(op2val)
-            ctx.reset()
-
-        if not metric_dict:
-            return None
-
-        self._rows = []
-        for tag, op2val in metric_dict.items():
-            row = {
-                "module_name": tag,
-                "hook_type": "comm",
-                "stats": op2val,
-            }
-            self._rows.append(row)
-
-        return super().collect()
-
-
 class _MSCCContextV2:
     """
     MindSpore 版本的通信 context，结构与 _PTCCContextV2 相同，
@@ -191,23 +64,26 @@ class _MSCCContextV2:
         self.data = self._agg(self.data)
 
 
-class MindSporeCCMonitorV2(BaseMonitorV2):
+class _BaseCCMonitorV2(BaseMonitorV2, ABC):
     """
-    MindSpore 通信算子监控（cc_distribution）的 v2 实现。
+    通信算子监控（cc_distribution）的通用 v2 基类。
 
-    骨架对齐 mindspore/monitor.module_hook 中 cc_distribution 的逻辑。
+    框架相关的细节（环境检查 / hook 注册 / API 恢复等）
+    由子类实现，避免在子类中再做 FmkAdp.fmk 等框架判断。
     """
 
     def __init__(self) -> None:
         super().__init__()
         self._patched: bool = False
         self._cc_handles: List[Any] = []
-        self.cc_context: Dict[str, _MSCCContextV2] = defaultdict(_MSCCContextV2)
+        self.cc_context: Dict[str, Any] = defaultdict(self._create_context)
 
+        # cc 配置
         self.cc_codeline: List[str] = []
         self.cc_log_only: bool = False
         self.cc_pre_hook: bool = False
         self.cc_logged_stack: Dict[str, set] = defaultdict(set)
+        # 保持与 TrainerMon 同名，供 create_hooks 使用
         self.module_rank_list: List[int] = []
 
     @property
@@ -215,8 +91,21 @@ class MindSporeCCMonitorV2(BaseMonitorV2):
         return self._ops
 
     def set_config(self, config: Dict[str, Any]) -> None:
+        """
+        配置示例（monitors.cc）：
+          {
+            "enabled": true,
+            "ops": ["min", "max", "mean", "norm", "nans"],
+            "eps": 1e-8,
+            "cc_codeline": [],
+            "cc_log_only": false,
+            "cc_pre_hook": false,
+            "module_ranks": []
+          }
+        """
         super().set_config(config)
         self.config = config
+        # 兼容 cc_distribution 结构：如果嵌套提供，则取内部 dict
         cc_cfg = config.get("cc_distribution", config)
         self.cc_codeline = cc_cfg.get("cc_codeline", [])
         self.cc_log_only = bool(cc_cfg.get("cc_log_only", False))
@@ -225,36 +114,25 @@ class MindSporeCCMonitorV2(BaseMonitorV2):
 
     def start(self, model: Any = None, optimizer: Any = None, **context: Any) -> None:
         self.set_context(**context)
-        if FmkAdp.fmk != Const.MS_FRAMEWORK:
-            return
         if self._patched:
             return
 
-        try:
-            from mindspore import communication  # type: ignore[import]
-        except Exception:
-            return
-        if not getattr(communication, "GlobalComm", None) or not communication.GlobalComm.INITED:
+        if not self._is_env_ready():
             return
 
-        from msprobe.mindspore.monitor.distributed.wrap_distributed import (
-            api_register,
-            create_hooks,
-        )
-
+        api_register, create_hooks = self._get_wrap_module()
         pre_hooks, post_hooks = create_hooks(context=self.cc_context, monitor=self)
         self._cc_handles = api_register.initialize_hook(pre_hooks, post_hooks)
         api_register.redirect_api()
         self._patched = True
 
     def stop(self) -> None:
-        if FmkAdp.fmk == Const.MS_FRAMEWORK and self._patched:
-            try:
-                from msprobe.mindspore.monitor.distributed.wrap_distributed import api_register
-
-                api_register.restore_api()
-            except Exception:
-                pass
+        if not self._patched:
+            return
+        try:
+            self._restore_api()
+        except Exception:
+            pass
         self._patched = False
         self._cc_handles = []
         for _, ctx in self.cc_context.items():
@@ -263,23 +141,21 @@ class MindSporeCCMonitorV2(BaseMonitorV2):
         self._rows = []
 
     def collect(self) -> Dict[str, Any] | None:
+        """
+        聚合各通信算子的监控数据，并转为 rows。
+        """
         if not self._patched or not self.cc_context:
             return None
 
         metric_dict: Dict[str, Dict[str, Any]] = {}
         for ctx in self.cc_context.values():
             ctx.aggregate()
+            # TrainerMon 中的行为一致：后写入的 op/tag 覆盖前面的同名项
             for tag, op2val in ctx.data.items():
                 metric_dict.setdefault(tag, {}).update(op2val)
             ctx.reset()
 
-        # reset communication op call index for next step
-        try:
-            from msprobe.mindspore.monitor.distributed.wrap_distributed import api_register
-
-            api_register.reset_idx()
-        except Exception:
-            pass
+        self._after_collect(metric_dict)
 
         if not metric_dict:
             return None
@@ -294,4 +170,102 @@ class MindSporeCCMonitorV2(BaseMonitorV2):
             self._rows.append(row)
 
         return super().collect()
+
+    # ---- 子类需要实现的抽象方法 ----
+
+    @abstractmethod
+    def _create_context(self) -> Any:
+        ...
+
+    @abstractmethod
+    def _is_env_ready(self) -> bool:
+        ...
+
+    @abstractmethod
+    def _get_wrap_module(self) -> Tuple[Any, Any]:
+        """
+        返回 (api_register, create_hooks) 两个对象，供 start() 使用。
+        """
+
+    @abstractmethod
+    def _restore_api(self) -> None:
+        ...
+
+    def _after_collect(self, metric_dict: Dict[str, Dict[str, Any]]) -> None:
+        """
+        子类可在 collect 之后做一些额外操作（如 MindSpore 重置 idx）。
+        """
+        return
+
+
+class PyTorchCCMonitorV2(_BaseCCMonitorV2):
+    """
+    PyTorch 通信算子监控（cc_distribution）的 v2 实现。
+    """
+
+    def _create_context(self) -> Any:
+        return _PTCCContextV2()
+
+    def _is_env_ready(self) -> bool:
+        # 仅在分布式环境下挂通信 hook
+        try:
+            import torch.distributed as dist  # type: ignore[import]
+        except Exception:
+            return False
+        return dist.is_initialized()
+
+    def _get_wrap_module(self) -> Tuple[Any, Any]:
+        from msprobe.pytorch.monitor.distributed.wrap_distributed import (
+            api_register,
+            create_hooks,
+        )
+
+        return api_register, create_hooks
+
+    def _restore_api(self) -> None:
+        from msprobe.pytorch.monitor.distributed.wrap_distributed import api_register
+
+        api_register.restore_api()
+
+
+class MindSporeCCMonitorV2(_BaseCCMonitorV2):
+    """
+    MindSpore 通信算子监控（cc_distribution）的 v2 实现。
+
+    骨架对齐 mindspore/monitor.module_hook 中 cc_distribution 的逻辑。
+    """
+
+    def _create_context(self) -> Any:
+        return _MSCCContextV2()
+
+    def _is_env_ready(self) -> bool:
+        try:
+            from mindspore import communication  # type: ignore[import]
+        except Exception:
+            return False
+        if not getattr(communication, "GlobalComm", None) or not communication.GlobalComm.INITED:
+            return False
+        return True
+
+    def _get_wrap_module(self) -> Tuple[Any, Any]:
+        from msprobe.mindspore.monitor.distributed.wrap_distributed import (
+            api_register,
+            create_hooks,
+        )
+
+        return api_register, create_hooks
+
+    def _restore_api(self) -> None:
+        from msprobe.mindspore.monitor.distributed.wrap_distributed import api_register
+
+        api_register.restore_api()
+
+    def _after_collect(self, metric_dict: Dict[str, Dict[str, Any]]) -> None:
+        # reset communication op call index for next step
+        try:
+            from msprobe.mindspore.monitor.distributed.wrap_distributed import api_register
+
+            api_register.reset_idx()
+        except Exception:
+            pass
 
