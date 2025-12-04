@@ -112,8 +112,8 @@ export default class OpsOption {
         if (!configId) {
             configId = await this.getBuildExampleConfig()
         }
-        const result = await this.server.get(`api/v1/command/get_build_example_op_command?config_id=${configId}`)
-        console.log(`api/v1/command/get_build_example_op_command?config_id=${config_id}`, result)
+        const result = await this.server.get(`api/v1/command/get_build_example_command?config_id=${configId}`)
+        console.log(`api/v1/command/get_build_example_command?config_id=${config_id}`, result)
         if (result.code !== 0) {
             vscode.window.showErrorMessage(`获取编译example命令失败 ${result}`);
             return;
