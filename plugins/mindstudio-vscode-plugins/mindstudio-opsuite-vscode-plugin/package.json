@@ -3,7 +3,7 @@
   "displayName": "MindStudio Opsuite",
   "description": "A comprehensive operations suite for MindStudio",
   "publisher": "huawei",
-  "version": "1.0.39",
+  "version": "1.0.41",
   "engines": {
     "vscode": "^1.60.0"
   },
@@ -39,7 +39,7 @@
         "title": "生成算子工程",
         "category": "JSON Tools"
       }
-    ],
+    ], 
     "menus": {
       "explorer/context": [
         {

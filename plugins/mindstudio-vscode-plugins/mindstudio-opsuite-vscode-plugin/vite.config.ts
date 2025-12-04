@@ -17,8 +17,7 @@ export default defineConfig({
     sourcemap: true,
     plugins: [copy({
       targets: [
-        { src: 'server/dist/*', dest: 'out/dist/server' }， // 调整目标路径到 out
-        { src: 'web/dist/*', dest: 'out/dist/web' } // 调整目标路径到 out
+        { src: 'server/dist/*', dest: 'out/dist/server' }// 调整目标路径到 out
       ],
       verbose: true
     })]
