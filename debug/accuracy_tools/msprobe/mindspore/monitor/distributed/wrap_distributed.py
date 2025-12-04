@@ -61,6 +61,7 @@ class DistributedOPTemplate(nn.Cell):
         super(DistributedOPTemplate, self).__init__()
         self.op_name_ = str(op_name)
         self.__name__ = self.op_name_
+        self.idx = 0
         self.cc_hooks = []
         for pre_hook in pre_hooks:
             handle = self.register_forward_pre_hook(pre_hook)
@@ -208,27 +209,27 @@ def is_target_line(codeline):
 
 
 @_no_grad()
-def catch_data(cc_context, cc_name, ops_list, args, prefix):
+def catch_data(cc_context, cc_name, ops_list, args, prefix, call_idx=0):
     tensor_args = {}
     for arg in args:
         if isinstance(arg, Tensor):
-            key = get_summary_writer_tag_name(cc_name, f'{prefix}_{len(tensor_args)}', RANK)
+            key = get_summary_writer_tag_name(cc_name, f'{prefix}_{call_idx}_{len(tensor_args)}', RANK)
             tensor_args[key] = arg
         elif isinstance(arg, list):
             if isinstance(arg[0], Tensor):
                 stacked_arg = ops.stack(arg)
             elif isinstance(arg[0], comm_func.P2POp):
                 stacked_arg = ops.stack([op.tensor for op in arg])
-            key = get_summary_writer_tag_name(cc_name, f'{prefix}_{len(tensor_args)}', RANK)
+            key = get_summary_writer_tag_name(cc_name, f'{prefix}_{call_idx}_{len(tensor_args)}', RANK)
             tensor_args[key] = stacked_arg
 
     new_data = get_metrics(ops_list, tensor_args, 1e-8)
     cc_context.data = update_data(cc_context.data, new_data)
 
 
-def create_async_callback_func(context, cc_name, ops_list, args, prefix):
+def create_async_callback_func(context, cc_name, ops_list, args, prefix, call_idx):
     def store_data():
-        catch_data(context, cc_name, ops_list, args, prefix)
+        catch_data(context, cc_name, ops_list, args, prefix, call_idx)
 
     return store_data
 
@@ -242,20 +243,31 @@ def create_hooks(context, monitor):
     def cc_pre_hook(module, inputs):
         if not is_target_line(monitor.cc_codeline):
             return
-        catch_data(context[module.op_name_], module.op_name_, monitor.ops, inputs, MonitorConst.PREFIX_PRE)
+        call_idx = getattr(module, "idx", 0)
+        catch_data(
+            context[module.op_name_],
+            module.op_name_,
+            monitor.ops,
+            inputs,
+            MonitorConst.PREFIX_PRE,
+            call_idx,
+        )
         return
 
     def cc_hook(module, inputs, out=None):
         if not is_target_line(monitor.cc_codeline):
             return out
+        call_idx = getattr(module, "idx", 0)
         is_async_op = False
         if enable_communication:
             if isinstance(out, CommHandle_):
                 PENDING_ASYNC_CC_BY_HANDLE[out] = create_async_callback_func(
                     context[module.op_name_],
                     module.op_name_,
-                    monitor.ops, inputs,
-                    MonitorConst.PREFIX_POST
+                    monitor.ops,
+                    inputs,
+                    MonitorConst.PREFIX_POST,
+                    call_idx,
                 )
                 is_async_op = True
             elif isinstance(out, list):  # batch_isend_irecv
@@ -264,8 +276,10 @@ def create_hooks(context, monitor):
                         PENDING_ASYNC_CC_BY_HANDLE[out_element] = create_async_callback_func(
                             context[module.op_name_],
                             module.op_name_,
-                            monitor.ops, inputs,
-                            MonitorConst.PREFIX_POST
+                            monitor.ops,
+                            inputs,
+                            MonitorConst.PREFIX_POST,
+                            call_idx,
                         )
                         is_async_op = True
             elif isinstance(out, tuple):
@@ -273,12 +287,22 @@ def create_hooks(context, monitor):
                     PENDING_ASYNC_CC_BY_HANDLE[out[1]] = create_async_callback_func(
                         context[module.op_name_],
                         module.op_name_,
-                        monitor.ops, inputs,
-                        MonitorConst.PREFIX_POST
+                        monitor.ops,
+                        inputs,
+                        MonitorConst.PREFIX_POST,
+                        call_idx,
                     )
                     is_async_op = True
         if not is_async_op:
-            catch_data(context[module.op_name_], module.op_name_, monitor.ops, inputs, MonitorConst.PREFIX_POST)
+            catch_data(
+                context[module.op_name_],
+                module.op_name_,
+                monitor.ops,
+                inputs,
+                MonitorConst.PREFIX_POST,
+                call_idx,
+            )
+        module.idx = call_idx + 1
         return out
 
     global RANK
