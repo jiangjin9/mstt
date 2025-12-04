@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => {
 
     targets = [{
       src: 'dist/src/views/Link/Link.html',
-      dest: '../../out/web'
+      dest: '../out'
     }]
 
   }
@@ -45,7 +45,7 @@ export default defineConfig(({ mode }) => {
 
     targets = [{
       src: 'dist/src/views/Config/Config.html',
-      dest: '../../out/web'
+       dest: '../out'
     }]
   }
   return {
