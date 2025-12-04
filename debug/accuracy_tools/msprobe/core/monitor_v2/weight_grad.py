@@ -3,7 +3,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List
 
-from msprobe.core.common.const import Const
+from msprobe.core.common.const import Const, MonitorConst
 from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.monitor_v2.base import BaseMonitorV2
 
@@ -23,11 +23,15 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
         self._patched = False
         self._eps: float = 1e-8
         self._grad_hooks: List[Any] = []
+        self.monitor_mbs_grad: bool = False
+        self._micro_batch_number: int = 1
+        self._param_micro_steps: Dict[Any, int] = {}
 
     def set_config(self, config: Dict[str, Any]) -> None:
         super().set_config(config)
         self.config = config
         self._eps = float(config.get("eps", 1e-8))
+        self.monitor_mbs_grad = bool(config.get("monitor_mbs_grad", False))
 
     def start(self, model: Any = None, optimizer: Any = None, **context: Any) -> None:
         self.set_context(**context)
@@ -38,6 +42,7 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
             raise ValueError("Optimizer must be provided to start WeightGradMonitorV2")
         self._optimizer = optimizer
         self._model = model or self._context.get("model")
+        self._micro_batch_number = self._resolve_micro_batch_number()
         self._register_params(self._model, optimizer)
         self._patch_optimizer()
 
@@ -65,18 +70,34 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
         self._register_pre_grad_hooks()
 
     def _register_pre_grad_hooks(self) -> None:
+        self._param_micro_steps.clear()
         for param, name in self._param2name.items():
             # Skip parameters that are not trainable.
             if not getattr(param, "requires_grad", True):
                 continue
             hook_fn = getattr(param, "register_hook", None)
             if callable(hook_fn):
-                handle = hook_fn(self._build_param_hook(name))
+                self._param_micro_steps[param] = 0
+                handle = hook_fn(self._build_param_hook(name, param))
                 self._grad_hooks.append(handle)
 
-    def _build_param_hook(self, name: str):
+    def _build_param_hook(self, name: str, param: Any):
         def hook(grad):
-            self._record_grad("pre_grad", name, grad)
+            if grad is None:
+                return
+            current_idx = self._param_micro_steps.get(param, 0) + 1
+            self._param_micro_steps[param] = current_idx
+            should_record = True
+            tag_name = name
+            if self.monitor_mbs_grad:
+                tag_name = f"{name}{MonitorConst.NAME_SEP}{current_idx}"
+            else:
+                if self._micro_batch_number > 0 and current_idx < self._micro_batch_number:
+                    should_record = False
+            if should_record:
+                self._record_grad("pre_grad", tag_name, grad)
+            if self._micro_batch_number > 0 and current_idx >= self._micro_batch_number:
+                self._param_micro_steps[param] = 0
         return hook
 
     def _clear_grad_hooks(self) -> None:
@@ -86,6 +107,7 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
             except Exception:
                 pass
         self._grad_hooks.clear()
+        self._param_micro_steps.clear()
 
     def _patch_optimizer(self) -> None:
         if self._patched:
@@ -117,6 +139,24 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
                 continue
             tag2tensor[f"{name}.{kind}.0"] = grad
         self._record_grad_dict(kind, tag2tensor)
+
+    def _resolve_micro_batch_number(self) -> int:
+        candidates = [
+            self.config.get("micro_batch_number"),
+            self.config.get("grad_acc_steps"),
+            self._context.get("micro_batch_number"),
+            self._context.get("grad_acc_steps"),
+        ]
+        for candidate in candidates:
+            if candidate is None:
+                continue
+            try:
+                value = int(candidate)
+            except (TypeError, ValueError):
+                continue
+            if value > 0:
+                return value
+        return 1
 
     def _record_grad(self, kind: str, name: str, grad: Any) -> None:
         if grad is None or not FmkAdp.is_tensor(grad):
