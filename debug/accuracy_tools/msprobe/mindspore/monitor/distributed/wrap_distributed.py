@@ -299,10 +299,7 @@ def create_hooks(context, monitor):
                     )
                     is_async_op = True
         if not is_async_op:
-            out_list = []
-            for ii in out:
-                if isinstance(ii, Tensor):
-                    out_list.append(ii)
+            out_list = [ii for ii in out if isinstance(ii, Tensor)]
             catch_data(
                 context[module.op_name_],
                 module.op_name_,
