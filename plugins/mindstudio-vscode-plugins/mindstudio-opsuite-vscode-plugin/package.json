@@ -3,7 +3,7 @@
   "displayName": "MindStudio Opsuite",
   "description": "A comprehensive operations suite for MindStudio",
   "publisher": "huawei",
-  "version": "1.0.34",
+  "version": "1.0.39",
   "engines": {
     "vscode": "^1.60.0"
   },
@@ -11,6 +11,9 @@
     "Other"
   ],
   "main": "./out/plugin/src/extension.js",
+  "extensionDependencies": [
+    "ms-vscode-remote.remote-ssh"
+  ],
   "activationEvents": [],
   "contributes": {
     "commands": [
@@ -103,15 +106,7 @@
         "label": "opsDebug",
         "icon": "plugin/icon/debug.svg"
       }
-    ],
-    "menus": {
-      "explorer/context": [
-        {
-          "command": "mindstudio-opsuite.open",
-          "group": "navigation"
-        }
-      ]
-    }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",

@@ -8,7 +8,7 @@ import { viteStaticCopy } from 'vite-plugin-static-copy';
 export default defineConfig(({ mode }) => {
   let createHtmlPluginOptions = {}
   let rollupOptions = {}
-  let targets = []
+  let targets: any = []
   if (mode === 'link') {
     rollupOptions = {
       input: {
