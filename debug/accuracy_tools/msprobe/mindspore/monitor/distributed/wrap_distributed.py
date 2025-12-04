@@ -29,7 +29,7 @@ from msprobe.mindspore.monitor.utils import get_metrics, get_summary_writer_tag_
 
 enable_communication = True
 try:
-    from mindspore._c_expression import CommHandle as CommHandle_
+    from mindspore.communication.comm_func import CommHandle as CommHandle_
 except ImportError:
     enable_communication = False
 
@@ -248,7 +248,8 @@ def create_hooks(context, monitor):
     def cc_hook(module, inputs, out=None):
         if not is_target_line(monitor.cc_codeline):
             return out
-        if out and enable_communication:  # async
+        is_async_op = False
+        if enable_communication:
             if isinstance(out, CommHandle_):
                 PENDING_ASYNC_CC_BY_HANDLE[out] = create_async_callback_func(
                     context[module.op_name_],
@@ -256,6 +257,7 @@ def create_hooks(context, monitor):
                     monitor.ops, inputs,
                     MonitorConst.PREFIX_POST
                 )
+                is_async_op = True
             elif isinstance(out, list):  # batch_isend_irecv
                 for out_element in out:
                     if isinstance(out_element, comm_func.P2POp):
@@ -265,17 +267,18 @@ def create_hooks(context, monitor):
                             monitor.ops, inputs,
                             MonitorConst.PREFIX_POST
                         )
+                        is_async_op = True
             elif isinstance(out, tuple):
                 if len(out) == 2 and isinstance(out[1], CommHandle_):
                     PENDING_ASYNC_CC_BY_HANDLE[out[1]] = create_async_callback_func(
-                            context[module.op_name_],
-                            module.op_name_,
-                            monitor.ops, inputs,
-                            MonitorConst.PREFIX_POST
+                        context[module.op_name_],
+                        module.op_name_,
+                        monitor.ops, inputs,
+                        MonitorConst.PREFIX_POST
                     )
-
-            return out
-        catch_data(context[module.op_name_], module.op_name_, monitor.ops, inputs, MonitorConst.PREFIX_POST)
+                    is_async_op = True
+        if not is_async_op:
+            catch_data(context[module.op_name_], module.op_name_, monitor.ops, inputs, MonitorConst.PREFIX_POST)
         return out
 
     global RANK
