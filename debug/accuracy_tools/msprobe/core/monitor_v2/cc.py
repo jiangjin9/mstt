@@ -16,9 +16,6 @@ class _PTCCContextV2:
       - aggregate(): 对同一 tag/op 下的多次调用做聚合（min/max/mean/...）
     """
 
-    def __init__(self) -> None:
-        self.data: Dict[str, Dict[str, Any]] = {}
-
     @staticmethod
     def _agg(data: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
         from msprobe.pytorch.monitor.distributed.wrap_distributed import op_aggregate
@@ -29,6 +26,9 @@ class _PTCCContextV2:
             for op, tensorlist in op2tensorlist.items():
                 aggregated_data[tag][op] = op_aggregate(op, tensorlist)
         return aggregated_data
+
+    def __init__(self) -> None:
+        self.data: Dict[str, Dict[str, Any]] = {}
 
     def reset(self) -> None:
         self.data = {}
@@ -43,9 +43,6 @@ class _MSCCContextV2:
     但使用 mindspore.wrap_distributed.op_aggregate。
     """
 
-    def __init__(self) -> None:
-        self.data: Dict[str, Dict[str, Any]] = {}
-
     @staticmethod
     def _agg(data: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
         from msprobe.mindspore.monitor.distributed.wrap_distributed import op_aggregate
@@ -56,6 +53,9 @@ class _MSCCContextV2:
             for op, tensorlist in op2tensorlist.items():
                 aggregated_data[tag][op] = op_aggregate(op, tensorlist)
         return aggregated_data
+
+    def __init__(self) -> None:
+        self.data: Dict[str, Dict[str, Any]] = {}
 
     def reset(self) -> None:
         self.data = {}
