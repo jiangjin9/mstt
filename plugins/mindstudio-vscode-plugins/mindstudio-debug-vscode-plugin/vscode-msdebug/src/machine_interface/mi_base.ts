@@ -65,15 +65,15 @@ export class MIBase extends EventEmitter {
 			allCores.push(tmp);
 		}
 
-		for (let i = 0; i < tableSplit.length / 7; i++) {
+		for (let i = 0; i < tableSplit.length / 8; i++) {
 			const tmp = [];
 
-			for (let j = 0; j < 7; j++) {
-				if (j !== 0 && tableSplit[i * 7 + j] === (i + 1 + '')) {
-					tableSplit.splice(i * 7 + j, 0, '');
+			for (let j = 0; j < 8; j++) {
+				if (j !== 0 && tableSplit[i * 8 + j] === (i + 1 + '')) {
+					tableSplit.splice(i * 8 + j, 0, '');
 				}
 
-				tmp.push(tableSplit[i * 7 + j] || '');
+				tmp.push(tableSplit[i * 8 + j] || '');
 			}
 
 			allTables.push(tmp);
