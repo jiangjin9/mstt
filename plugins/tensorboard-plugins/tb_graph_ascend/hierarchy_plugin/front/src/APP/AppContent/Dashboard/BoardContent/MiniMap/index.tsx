@@ -26,7 +26,6 @@ import {
   NODE_TYPE,
   OVERFLOW_COLOR,
 } from '../../../../../common/constant';
-import useGraphStore from '../../../../../store/useGraphStore';
 
 interface MiniMapProps {
   colors: PreProcessDataConfigType['colors'];

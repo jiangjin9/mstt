@@ -609,13 +609,13 @@ export const useHierarchyGraph = ({
     const hierarchyObject = hierarchyObjectRef.current;
     if (!isEmpty(hierarchyObject)) {
       changeSelectNode(selectedNode);
-      renderGraph(hierarchyObject, selectedNode);
+      renderGraph(hierarchyObject, selectedNode, transform);
     }
   }, [hierarchyObjectRef.current, colors, selectedNode]);
 
   useEffect(() => {
     const hightLightNodeName = hightLightMatchedNode[graphType];
-    renderGraph(hierarchyObjectRef.current, hightLightNodeName);
+    renderGraph(hierarchyObjectRef.current, hightLightNodeName, transform);
   }, [hightLightMatchedNode, transform]);
 
   return {
