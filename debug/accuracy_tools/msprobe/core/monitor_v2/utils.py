@@ -21,6 +21,7 @@ from msprobe.core.common.const import MonitorConst
 from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.common.logger import logger
 
+
 def iter_model_chunks(model: Any) -> Iterable[Tuple[Any, str]]:
     """
     Iterate over model or model_list, yielding (model_chunk, prefix).

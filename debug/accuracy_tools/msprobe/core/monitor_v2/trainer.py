@@ -163,7 +163,7 @@ class TrainerMonitorV2:
                     collect_fn()
                 except Exception as exc:
                     # 收集失败不影响训练流程，直接跳过该 monitor
-                    logger.warning(f"[monitor_v2] Failed to collect data from monitor '{mon.__class__.__name__}': {exc}")
+                    logger.warning(f"[monitor_v2] Failed to collect data '{mon.__class__.__name__}': {exc}")
             return
 
         for mon in self.monitors:
