@@ -19,7 +19,7 @@ from typing import Any, Dict, Iterable, Optional, Tuple
 
 from msprobe.core.common.const import MonitorConst
 from msprobe.core.common.framework_adapter import FmkAdp
-
+from msprobe.core.common.logger import logger
 
 def iter_model_chunks(model: Any) -> Iterable[Tuple[Any, str]]:
     """
@@ -71,6 +71,7 @@ def iter_model_modules(model: Any) -> Iterable[Tuple[str, Any]]:
             for name, module in FmkAdp.iter_named_modules(chunk):
                 yield prefix + name, module
         except Exception:
+            logger.warning("Failed to iterate modules for model chunk, skipping.")
             continue
 
 
