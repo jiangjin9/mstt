@@ -5,7 +5,8 @@ import mindspore
 from mindspore import Tensor, ops
 
 from msprobe.mindspore.monitor.distributed.wrap_distributed import (
-    catch_data, 
+    catch_data,
+    CatchDataParams,
     DistributedOPTemplate,
     ApiRegistry,
     get_distributed_ops,
@@ -37,11 +38,11 @@ class TestWrapDistributed(unittest.TestCase):
         args = [Tensor(np.array([1.0, 2.0, 3.0]))]
         
         # 测试输入数据捕获
-        catch_data(cc_context, cc_name, self.mock_ops, args, MonitorConst.PREFIX_PRE)
+        catch_data(CatchDataParams(cc_context, cc_name, self.mock_ops, args, MonitorConst.PREFIX_PRE))
         self.assertTrue('all_reduce/pre_0' in cc_context.data)
         
         # 测试输出数据捕获
-        catch_data(cc_context, cc_name, self.mock_ops, args, MonitorConst.PREFIX_POST)
+        catch_data(CatchDataParams(cc_context, cc_name, self.mock_ops, args, MonitorConst.PREFIX_POST))
         self.assertTrue('all_reduce/post_0' in cc_context.data)
 
     def test_distributed_op_template(self):
