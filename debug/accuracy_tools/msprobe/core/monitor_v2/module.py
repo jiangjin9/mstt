@@ -173,10 +173,6 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
             return value
         if FmkAdp.fmk == Const.PT_FRAMEWORK:
             return value.detach()
-        try:
-            value.stop_gradient = True  # type: ignore[attr-defined]
-        except AttributeError as exc:
-            logger.warning(f"[monitor_v2] Failed to set stop_gradient on tensor: {exc}")
         return value
 
     def _add_hook(self, handle: Any) -> None:

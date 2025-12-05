@@ -30,7 +30,9 @@ def iter_model_chunks(model: Any) -> Iterable[Tuple[Any, str]]:
     - List/tuple: yields (sub_model, "<idx><NAME_SEP>")
     """
     if model is None:
-        return ()
+        # 保持与后续分支一致的生成器行为
+        return
+        # 不再显式 return ()
 
     if isinstance(model, (list, tuple)):
         for idx, sub in enumerate(model):
@@ -38,7 +40,8 @@ def iter_model_chunks(model: Any) -> Iterable[Tuple[Any, str]]:
                 continue
             prefix = f"{idx}{MonitorConst.NAME_SEP}"
             yield sub, prefix
-        return ()
+        return
+        # 同样去掉显式的 return ()
 
     yield model, ""
 
