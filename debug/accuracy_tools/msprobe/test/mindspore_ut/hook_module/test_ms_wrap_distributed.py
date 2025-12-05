@@ -43,7 +43,7 @@ class TestWrapDistributed(unittest.TestCase):
         
         # 测试输出数据捕获
         catch_data(CatchDataParams(cc_context, cc_name, self.mock_ops, args, MonitorConst.PREFIX_POST))
-        self.assertTrue('all_reduce/post_0' in cc_context.data)
+        self.assertTrue('all_reduce/post_0_0' in cc_context.data)
 
     def test_distributed_op_template(self):
         # 测试分布式算子模板
