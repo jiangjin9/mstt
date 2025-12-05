@@ -50,7 +50,7 @@ export class MIBase extends EventEmitter {
 		const tableStr = 'Id ' + idSplit[1];
 
 		const coreSplit = coreStr.split(/\s{2,}/).slice(5);
-		const tableSplit = tableStr.split(/\s{2,}/).slice(7);
+		const tableSplit = tableStr.split(/\s{2,}/).slice(8);
 
 		const allCores = [];
 		const allTables = [];
