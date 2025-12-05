@@ -85,7 +85,7 @@ export class ServiceManager implements vscode.Disposable {
 
         return new Promise(async (resolve, reject) => {
             try {
-                const serverDir = path.join(this.context.extensionPath, 'server');
+                const serverDir = path.join(this.context.extensionPath, 'out/server');
                 const executablePath = path.join(serverDir, 'vscode_local_service');
 
                 console.log('后端服务目录:', serverDir);

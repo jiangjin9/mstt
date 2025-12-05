@@ -156,7 +156,7 @@ const webviewMessageList: messageItem[] = [
             const extensionsPath = '.vscode-server/extensions/'
             const serviceFile = 'vscode_local_service'
             const plugiExtensionsPath = `${extensionsPath}${publisher}.${extensionName}-${version}`;
-            const commandPath = `${plugiExtensionsPath}/server`
+            const commandPath = `${plugiExtensionsPath}/out/server`
             let port = 3000
 
             let cmdOut: any = {};
@@ -268,7 +268,7 @@ const webviewMessageList: messageItem[] = [
             const extensionsPath = '.vscode-server/extensions/'
             const serviceFile = 'vscode_local_service'
             const plugiExtensionsPath = `${extensionsPath}${publisher}.${extensionName}-${version}`;
-            const commandPath = `${plugiExtensionsPath}/server`
+            const commandPath = `${plugiExtensionsPath}/out/server`
 
             if (that.isRemote) {
                 console.log('服务器上执行');
