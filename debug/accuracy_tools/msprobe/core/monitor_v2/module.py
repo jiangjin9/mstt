@@ -82,7 +82,14 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
         return hook
 
     def _build_forward_hook(self, module_name: str):
-        def hook(module: Any, inputs: Any, outputs: Any, kwargs: Optional[Dict[str, Any]] = None):
+        def hook(module: Any, *hook_args: Any, **hook_kwargs: Any):
+            # PyTorch with_kwargs signature:
+            #   hook(module, args, kwargs, output)
+            # Fallback (no with_kwargs):
+            #   hook(module, inputs, output)
+            if len(hook_args) < 2:
+                return
+            outputs = hook_args[-1]
             tag2tensor, _ = self._collect_tagged_tensors(module_name, "output", outputs)
             self._record_hook_data(module_name, "output", tag2tensor, "forward")
         return hook
