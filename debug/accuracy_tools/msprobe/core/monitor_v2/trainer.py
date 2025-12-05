@@ -4,6 +4,7 @@ from typing import Any, Dict, Optional
 
 from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.common.file_utils import load_json
+from msprobe.core.common.log import logger
 from msprobe.core.monitor_v2.base import BaseMonitorV2
 from msprobe.core.monitor_v2.factory import MonitorFactory
 from msprobe.core.monitor_v2.writer import CSVWriterV2
@@ -67,9 +68,9 @@ class TrainerMonitorV2:
         # tensor ops work correctly for the selected framework.
         try:
             FmkAdp.set_fmk(self.framework)
-        except Exception:
+        except Exception as exc:
             # Best-effort; fall back to default adapter behaviour.
-            pass
+            logger.warning(f"[monitor_v2] Failed to set framework adapter to '{self.framework}': {exc}")
 
         # Current rank is always resolved from framework adapter.
         self.rank = FmkAdp.get_rank_id()
@@ -145,9 +146,9 @@ class TrainerMonitorV2:
                     continue
                 try:
                     collect_fn()
-                except Exception:
+                except Exception as exc:
                     # 收集失败不影响训练流程，直接跳过该 monitor
-                    pass
+                    logger.warning(f"[monitor_v2] Failed to collect data from monitor '{mon.__class__.__name__}': {exc}")
             return
 
         for mon in self.monitors:

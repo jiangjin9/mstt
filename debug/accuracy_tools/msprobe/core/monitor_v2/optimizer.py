@@ -4,6 +4,7 @@ from typing import Any, Dict
 
 from msprobe.core.common.const import Const, MonitorConst
 from msprobe.core.common.framework_adapter import FmkAdp
+from msprobe.core.common.log import logger
 from msprobe.core.monitor_v2.base import BaseMonitorV2
 from msprobe.core.monitor_v2.utils import build_param2name, get_vpp_stage_from_tag
 
@@ -122,8 +123,8 @@ class OptimizerMonitorV2(BaseMonitorV2):
             return value.detach()
         try:
             value.stop_gradient = True  # type: ignore[attr-defined]
-        except AttributeError:
-            pass
+        except AttributeError as exc:
+            logger.warning(f"[monitor_v2] Failed to set stop_gradient on optimizer tensor: {exc}")
         return value
 
     # 由子类实现的框架特定逻辑

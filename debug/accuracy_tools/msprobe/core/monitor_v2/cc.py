@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from collections import defaultdict
 from typing import Any, Dict, List, Tuple
 
+from msprobe.core.common.log import logger
 from msprobe.core.monitor_v2.base import BaseMonitorV2
 
 
@@ -131,8 +132,8 @@ class _BaseCCMonitorV2(BaseMonitorV2, ABC):
             return
         try:
             self._restore_api()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning(f"[monitor_v2] Failed to restore communication APIs: {exc}")
         self._patched = False
         self._cc_handles = []
         for _, ctx in self.cc_context.items():
@@ -266,5 +267,5 @@ class MindSporeCCMonitorV2(_BaseCCMonitorV2):
             from msprobe.mindspore.monitor.distributed.wrap_distributed import api_register
 
             api_register.reset_idx()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning(f"[monitor_v2] Failed to reset MindSpore communication index: {exc}")
