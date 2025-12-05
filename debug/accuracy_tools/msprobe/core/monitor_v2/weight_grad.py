@@ -44,6 +44,10 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
         self._micro_batch_number: int = 1
         self._param_micro_steps: Dict[Any, int] = {}
 
+    @abstractmethod
+    def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+        ...
+
     def set_config(self, config: Dict[str, Any]) -> None:
         super().set_config(config)
         self.config = config
@@ -229,9 +233,7 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
             logger.warning(f"[monitor_v2] Failed to set stop_gradient on grad tensor: {exc}")
         return value
 
-    @abstractmethod
-    def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
-        ...
+
 
 
 class PyTorchWeightGradMonitorV2(WeightGradMonitorV2):
