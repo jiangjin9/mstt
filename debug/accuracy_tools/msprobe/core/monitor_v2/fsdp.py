@@ -72,6 +72,7 @@ class PyTorchFSDPGradMonitorV2(BaseMonitorV2):
             import torch
             from torch.distributed.fsdp import FullyShardedDataParallel as FSDP  # type: ignore[import]
         except Exception:
+            logger.warning("Failed to import torch or torch.distributed.fsdp, skipping.")
             return
 
         # 重置 FSDP 状态
@@ -162,6 +163,7 @@ class PyTorchFSDPGradMonitorV2(BaseMonitorV2):
         try:
             import torch.distributed.fsdp._runtime_utils as _runtime_utils  # type: ignore[import]
         except Exception:
+            logger.warning("Failed to import torch.distributed.fsdp._runtime_utils, skipping.")
             return
 
         orig = getattr(_runtime_utils, "_post_backward_hook", None)
@@ -230,6 +232,7 @@ class PyTorchFSDPGradMonitorV2(BaseMonitorV2):
         try:
             import torch.distributed.fsdp._fully_shard._fsdp_collectives as _fsdp_collectives  # type: ignore[import]
         except Exception:
+            logger.warning("Failed to import torch.distributed.fsdp._fully_shard._fsdp_collectives, skipping.")
             return
 
         orig = getattr(_fsdp_collectives, "foreach_reduce", None)
