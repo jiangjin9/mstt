@@ -188,7 +188,7 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
             vpp_stage = get_vpp_stage_from_tag(tag)
             row = {
                 "module_name": tag,
-                "hook_type": kind,
+                "scope": kind,
                 "stats": {op: self._detach_stat(val) for op, val in op_dict.items()},
             }
             if tag2micro and tag in tag2micro:

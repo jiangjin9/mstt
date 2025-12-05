@@ -105,8 +105,7 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
             vpp_stage = get_vpp_stage_from_tag(tag)
             row = {
                 "module_name": tag,
-                "hook_type": hook_type,
-                "io_kind": io_kind,
+                "scope": hook_type,
                 "stats": {op: self._detach_stat(value) for op, value in op_dict.items()},
             }
             if vpp_stage is not None:

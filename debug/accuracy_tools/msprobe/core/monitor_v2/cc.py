@@ -164,7 +164,7 @@ class _BaseCCMonitorV2(BaseMonitorV2, ABC):
         for tag, op2val in metric_dict.items():
             row = {
                 "module_name": tag,
-                "hook_type": "comm",
+                "scope": "comm",
                 "stats": op2val,
             }
             self._rows.append(row)
@@ -268,4 +268,3 @@ class MindSporeCCMonitorV2(_BaseCCMonitorV2):
             api_register.reset_idx()
         except Exception:
             pass
-

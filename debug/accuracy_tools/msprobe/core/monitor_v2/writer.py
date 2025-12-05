@@ -39,7 +39,7 @@ class CSVWriterV2:
         step = monitor_data.get("step", "unknown")
         csv_path = os.path.join(self.rank_dir, f"{slug}.csv")
 
-        base_fields = ["step"]
+        base_fields = ["vpp_stage", "step"]
         row_keys: List[str] = []
         for r in rows:
             for k in r.keys():

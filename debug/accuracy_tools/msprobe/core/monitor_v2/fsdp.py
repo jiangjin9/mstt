@@ -185,7 +185,7 @@ class PyTorchFSDPGradMonitorV2(BaseMonitorV2):
                         vpp_stage = get_vpp_stage_from_tag(tag)
                         row = {
                             "module_name": tag,
-                            "hook_type": "pre_grad",
+                            "scope": "pre_grad",
                             "stats": {op: self._detach_stat(val) for op, val in op_dict.items()},
                         }
                         if vpp_stage is not None:
@@ -240,7 +240,7 @@ class PyTorchFSDPGradMonitorV2(BaseMonitorV2):
                         vpp_stage = get_vpp_stage_from_tag(tag)
                         row = {
                             "module_name": tag,
-                            "hook_type": "pre_grad",
+                            "scope": "pre_grad",
                             "stats": {op: self._detach_stat(val) for op, val in op_dict.items()},
                         }
                         if vpp_stage is not None:
