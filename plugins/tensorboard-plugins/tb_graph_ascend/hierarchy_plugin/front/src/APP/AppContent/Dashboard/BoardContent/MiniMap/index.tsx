@@ -117,7 +117,22 @@ const MiniMap = (props: MiniMapProps) => {
 
     const scale = CANVAS_WIDTH / nodes[0]?.width || 1;
     scaleRef.current = scale;
-
+    const { height } = currentViewportRef.current;
+    // 计算视口（用于绘制 & 拖拽检测）
+    const containerTransform = transform; // 获取当前的transform，不要通过container获取，因为container的transform可能不是最新的
+    const vx = -(containerTransform.x / containerTransform.scale) * scaleRef.current;
+    const vy = -(containerTransform.y / containerTransform.scale) * scaleRef.current;
+    const viewportWidth = (viewWidth / containerTransform.scale) * scaleRef.current;
+    const viewportHeight = (viewHeight / containerTransform.scale) * scaleRef.current;
+    // 缓存当前视口位置（用于拖拽）
+    currentViewportRef.current = { x: vx, y: vy, width: viewportWidth, height: viewportHeight };
+    if (vy + height > CANVAS_HEIGHT) {
+      startYRef.current = vy + height - CANVAS_HEIGHT;
+    } else if (vy < 0) {
+      startYRef.current = vy;
+    } else {
+      startYRef.current = 0;
+    }
     // 绘制节点
     for (const node of nodes) {
       const x = node.x * scale;
@@ -148,15 +163,6 @@ const MiniMap = (props: MiniMapProps) => {
         ctx.strokeRect(x, y, w, totalHeight);
       }
     }
-
-    // 计算视口（用于绘制 & 拖拽检测）
-    const containerTransform = transform; // 获取当前的transform，不要通过container获取，因为container的transform可能不是最新的
-    const vx = -(containerTransform.x / containerTransform.scale) * scaleRef.current;
-    const vy = -(containerTransform.y / containerTransform.scale) * scaleRef.current;
-    const viewportWidth = (viewWidth / containerTransform.scale) * scaleRef.current;
-    const viewportHeight = (viewHeight / containerTransform.scale) * scaleRef.current;
-    // 缓存当前视口位置（用于拖拽）
-    currentViewportRef.current = { x: vx, y: vy, width: viewportWidth, height: viewportHeight };
 
     // 绘制视口
     ctx.fillStyle = '#268f323d';
@@ -253,8 +259,15 @@ const MiniMap = (props: MiniMapProps) => {
     // Wheel 事件（垂直滚动）
     const throttledWheel = throttle((e: WheelEvent) => {
       e.preventDefault();
-      startYRef.current += e.deltaY > 0 ? MOVE_STEP : -MOVE_STEP;
-      drawMinimap();
+      const y = (transform.y += e.deltaY > 0 ? MOVE_STEP : -MOVE_STEP);
+      // 此处需要抽离为公方法
+      changeGraphPosition(container as unknown as HTMLElement, transform.x, transform.y, transform.scale, 16);
+      // 更新主图 transform（保持 scale 不变）
+      setTransform({
+        x: transform.x,
+        y: y,
+        scale: transform.scale,
+      });
     }, 16);
     canvas.addEventListener('wheel', throttledWheel, { passive: false });
     canvas.addEventListener('mousedown', handleMouseDown);
