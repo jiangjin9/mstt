@@ -1,0 +1,257 @@
+# Copyright (c) 2025-2025, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+from __future__ import annotations
+
+from typing import Any, Dict, Optional
+
+from msprobe.core.common.framework_adapter import FmkAdp
+from msprobe.core.common.file_utils import load_json
+from msprobe.core.common.log import logger
+from msprobe.core.monitor_v2.base import BaseMonitorV2
+from msprobe.core.monitor_v2.factory import MonitorFactory
+from msprobe.core.monitor_v2.writer import CSVWriterV2
+
+
+_FRAMEWORK_ALIASES = {
+    "pytorch": "pytorch",
+    "pt": "pytorch",
+    "torch": "pytorch",
+    "mindspore": "mindspore",
+    "ms": "mindspore",
+}
+
+
+def _resolve_framework(config: Dict[str, Any], fr: Optional[str]) -> str:
+    candidate = fr or config.get("framework", "pytorch")
+    key = str(candidate).strip().lower()
+    if key not in _FRAMEWORK_ALIASES:
+        raise ValueError(f"[monitor_v2] Unsupported framework '{candidate}'")
+    return _FRAMEWORK_ALIASES[key]
+
+
+class TrainerMonitorV2:
+    """
+    Thin orchestrator for monitor_v2.
+
+    Usage (PyTorch):
+        mon = TrainerMonitorV2("config.json", fr="pytorch")
+        mon.start(model=model)
+        for step in range(num_steps):
+            ...
+            mon.step()
+        mon.stop()
+
+    Config (minimal example):
+        {
+          "framework": "pytorch",
+          "output_dir": "./monitor_v2_out",
+          "rank": [0, 1],                # optional, list of ranks to monitor
+          "start_step": 0,               # optional, first step to write
+          "step_interval": 1,            # optional, write every N steps
+          "monitors": {
+            "module": {
+              "enabled": true,
+              "targets": [],
+              "ops": ["min", "max", "mean", "norm", "nans"]
+            }
+          }
+        }
+    """
+
+    def __init__(self, config_path: str, fr: Optional[str] = None) -> None:
+        self.config_path = config_path
+        self.config: Dict[str, Any] = load_json(config_path)
+        if not isinstance(self.config, dict):
+            raise TypeError("[monitor_v2] Configuration must be a dictionary.")
+
+        self.framework = _resolve_framework(self.config, fr)
+
+        # Ensure framework adapter is initialised so that rank resolution and
+        # tensor ops work correctly for the selected framework.
+        try:
+            FmkAdp.set_fmk(self.framework)
+        except Exception as exc:
+            # Best-effort; fall back to default adapter behaviour.
+            logger.warning(f"[monitor_v2] Failed to set framework adapter to '{self.framework}': {exc}")
+
+        # Current rank is always resolved from framework adapter.
+        self.rank = FmkAdp.get_rank_id()
+
+        # `rank` in config is a list (or single int) of ranks to monitor.
+        rank_cfg = self.config.get("rank", [])
+        if isinstance(rank_cfg, int):
+            self._target_ranks = {rank_cfg}
+        elif isinstance(rank_cfg, list):
+            self._target_ranks = {int(r) for r in rank_cfg}
+        else:
+            self._target_ranks = set()
+
+        # Step control: start_step / stop_step define active window,
+        # step_interval controls how often we write to disk.
+        self.start_step = int(self.config.get("start_step", 0))
+        self.step_interval = int(self.config.get("step_interval", 1))
+        # collect_times: 最大采集次数，达到后停止写出；默认大值表示“几乎一直采集”
+        self.collect_times = int(self.config.get("collect_times", 100_000_000))
+        if self.collect_times <= 0:
+            self.collect_times = 100_000_000
+        # stop_step：优先使用显式配置，其次由 collect_times 推导，最后使用一个极大默认值
+        explicit_stop = self.config.get("stop_step", None)
+        if explicit_stop is not None:
+            self.stop_step = int(explicit_stop)
+        else:
+            # start_step + collect_times * interval 对齐“采集次数”语义
+            self.stop_step = self.start_step + self.collect_times * max(self.step_interval, 1)
+        self.current_step = 0
+        self._collected_steps = 0
+        self.output_dir = self.config.get("output_dir", "./")
+
+        self.monitors = self._build_monitors()
+        fmt = str(self.config.get("format", "csv")).strip().lower()
+        if fmt != "csv":
+            raise ValueError(f"[monitor_v2] Unsupported format '{fmt}', only 'csv' is currently supported.")
+        self.writer = CSVWriterV2(
+            self.output_dir,
+            rank=self.rank,
+            async_write=bool(self.config.get("async_write", False)),
+        )
+        self._writer_closed = False
+
+    def start(self, model: Any = None, optimizer: Any = None, **context: Any) -> None:
+        """
+        Start all configured monitors.
+        """
+        if not self._is_target_rank():
+            return
+        static_ctx = {
+            "rank": self.rank,
+            "output_dir": self.output_dir,
+            "step_provider": lambda: self.current_step,
+        }
+        static_ctx.update(context)
+        for mon in self.monitors:
+            mon.start(model=model, optimizer=optimizer, **static_ctx)
+
+    def step(self) -> None:
+        """
+        Increment step counter and collect/write data from monitors.
+        """
+        if not self._is_target_rank():
+            return
+        self.current_step += 1
+
+        # step_interval 语义：每隔多少个 step 写一次磁盘。
+        # 这里只控制“写出”，各个 monitor 仍然可以在 collect 中按 step 聚合状态。
+        if not self._should_collect_step():
+            for mon in self.monitors:
+                collect_fn = getattr(mon, "collect", None)
+                if not callable(collect_fn):
+                    continue
+                try:
+                    collect_fn()
+                except Exception as exc:
+                    # 收集失败不影响训练流程，直接跳过该 monitor
+                    logger.warning(f"[monitor_v2] Failed to collect data '{mon.__class__.__name__}': {exc}")
+            return
+
+        for mon in self.monitors:
+            collect_fn = getattr(mon, "collect", None)
+            if not callable(collect_fn):
+                continue
+            out = collect_fn()
+            if not out:
+                continue
+            # Normalise monitor payload so that individual monitors
+            # only need to care about producing "rows". Trainer is
+            # responsible for adding common metadata.
+            if not isinstance(out, dict):
+                continue
+            rows = out.get("rows") or []
+            if not rows:
+                continue
+            if "slug" not in out:
+                slug = getattr(mon, "slug", None)
+                if not isinstance(slug, str):
+                    slug = mon.__class__.__name__.lower()
+                out["slug"] = slug
+            if "monitor" not in out:
+                out["monitor"] = out.get("slug")
+            if "rank" not in out:
+                out["rank"] = self.rank
+            if "step" not in out:
+                out["step"] = self.current_step
+            self.writer.write_monitor_data(out)
+        # 仅在实际写出数据时增加采集次数
+        self._collected_steps += 1
+
+    def stop(self) -> None:
+        """
+        Stop all monitors and close writer.
+        """
+        if not self._is_target_rank():
+            return
+        for mon in self.monitors:
+            mon.stop()
+        self._close_writer()
+
+    def _build_monitors(self):
+        monitors_cfg = self.config.get("monitors", {}) or {}
+        monitors = []
+
+        for name, cfg in monitors_cfg.items():
+            if not isinstance(cfg, dict):
+                continue
+            if not cfg.get("enabled", name == "module"):
+                continue
+            mon = MonitorFactory.create(self.framework, name)
+            if mon is None:
+                continue
+            mon_cfg = {k: v for k, v in cfg.items() if k != "enabled"}
+            setattr(mon, "slug", name)
+            mon.set_config(mon_cfg)
+            monitors.append(mon)
+
+        return monitors
+
+    def _should_collect_step(self) -> bool:
+        """
+        Global step filter for monitor_v2:
+        - Only write when start_step <= step < stop_step
+        - And (step - start_step) % step_interval == 0 when interval > 1
+        - Respect collect_times: stop after N successful writes
+        """
+        if self.collect_times > 0 and self._collected_steps >= self.collect_times:
+            return False
+        step = self.current_step
+        if not (self.start_step <= step < self.stop_step):
+            return False
+        if self.step_interval <= 1:
+            return True
+        return (step - self.start_step) % self.step_interval == 0
+
+    def _is_target_rank(self) -> bool:
+        """
+        Whether current rank should participate in monitor_v2 collection.
+        Empty `rank` list in config means all ranks.
+        """
+        return not self._target_ranks or self.rank in self._target_ranks
+
+    def _close_writer(self) -> None:
+        if self._writer_closed:
+            return
+        try:
+            self.writer.close()
+        finally:
+            self._writer_closed = True
