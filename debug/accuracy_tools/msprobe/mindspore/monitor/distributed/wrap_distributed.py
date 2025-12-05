@@ -16,6 +16,7 @@
 import inspect
 import os
 import re
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -41,6 +42,16 @@ WrapDistributedOps = load_yaml(OpsPath).get("communication.comm_func", [])
 
 StackBlackListPath = os.path.join(os.path.dirname(__file__), "stack_blacklist.yaml")
 StackBlackList = load_yaml(StackBlackListPath).get("stack", [])
+
+
+@dataclass(frozen=True)
+class CatchDataParams:
+    cc_context: object
+    cc_name: str
+    ops_list: list
+    args: tuple
+    prefix: str
+    call_idx: int = 0
 
 distributed_func = {}
 for f in dir(comm_func):
@@ -214,27 +225,35 @@ def is_target_line(codeline):
 
 
 @_no_grad()
-def catch_data(cc_context, cc_name, ops_list, args, prefix, call_idx=0):
+def catch_data(params: CatchDataParams):
     tensor_args = {}
-    for arg in args:
+    for arg in params.args:
         if isinstance(arg, Tensor):
-            key = get_summary_writer_tag_name(cc_name, f'{prefix}_{call_idx}_{len(tensor_args)}', RANK)
+            key = get_summary_writer_tag_name(
+                params.cc_name,
+                f'{params.prefix}_{params.call_idx}_{len(tensor_args)}',
+                RANK,
+            )
             tensor_args[key] = arg
         elif isinstance(arg, list):
             if isinstance(arg[0], Tensor):
                 stacked_arg = ops.stack(arg)
             elif isinstance(arg[0], comm_func.P2POp):
                 stacked_arg = ops.stack([op.tensor for op in arg])
-            key = get_summary_writer_tag_name(cc_name, f'{prefix}_{call_idx}_{len(tensor_args)}', RANK)
+            key = get_summary_writer_tag_name(
+                params.cc_name,
+                f'{params.prefix}_{params.call_idx}_{len(tensor_args)}',
+                RANK,
+            )
             tensor_args[key] = stacked_arg
 
-    new_data = get_metrics(ops_list, tensor_args, 1e-8)
-    cc_context.data = update_data(cc_context.data, new_data)
+    new_data = get_metrics(params.ops_list, tensor_args, 1e-8)
+    params.cc_context.data = update_data(params.cc_context.data, new_data)
 
 
-def create_async_callback_func(context, cc_name, ops_list, args, prefix, call_idx):
+def create_async_callback_func(params: CatchDataParams):
     def store_data():
-        catch_data(context, cc_name, ops_list, args, prefix, call_idx)
+        catch_data(params)
 
     return store_data
 
@@ -249,14 +268,14 @@ def create_hooks(context, monitor):
         if not is_target_line(monitor.cc_codeline):
             return
         call_idx = getattr(module, "idx", 0)
-        catch_data(
+        catch_data(CatchDataParams(
             context[module.op_name_],
             module.op_name_,
             monitor.ops,
             inputs,
             MonitorConst.PREFIX_PRE,
             call_idx,
-        )
+        ))
         return
 
     def cc_hook(module, inputs, out=None):
@@ -266,48 +285,48 @@ def create_hooks(context, monitor):
         is_async_op = False
         if enable_communication:
             if isinstance(out, CommHandle_):
-                PENDING_ASYNC_CC_BY_HANDLE[out] = create_async_callback_func(
+                PENDING_ASYNC_CC_BY_HANDLE[out] = create_async_callback_func(CatchDataParams(
                     context[module.op_name_],
                     module.op_name_,
                     monitor.ops,
                     inputs,
                     MonitorConst.PREFIX_POST,
                     call_idx,
-                )
+                ))
                 is_async_op = True
             elif isinstance(out, list):  # batch_isend_irecv
                 for out_element in out:
                     if isinstance(out_element, comm_func.P2POp):
-                        PENDING_ASYNC_CC_BY_HANDLE[out_element] = create_async_callback_func(
+                        PENDING_ASYNC_CC_BY_HANDLE[out_element] = create_async_callback_func(CatchDataParams(
                             context[module.op_name_],
                             module.op_name_,
                             monitor.ops,
                             inputs,
                             MonitorConst.PREFIX_POST,
                             call_idx,
-                        )
+                        ))
                         is_async_op = True
             elif isinstance(out, tuple):
                 if len(out) == 2 and isinstance(out[1], CommHandle_):
-                    PENDING_ASYNC_CC_BY_HANDLE[out[1]] = create_async_callback_func(
+                    PENDING_ASYNC_CC_BY_HANDLE[out[1]] = create_async_callback_func(CatchDataParams(
                         context[module.op_name_],
                         module.op_name_,
                         monitor.ops,
                         inputs,
                         MonitorConst.PREFIX_POST,
                         call_idx,
-                    )
+                    ))
                     is_async_op = True
         if not is_async_op:
             out_list = [ii for ii in out if isinstance(ii, Tensor)]
-            catch_data(
+            catch_data(CatchDataParams(
                 context[module.op_name_],
                 module.op_name_,
                 monitor.ops,
                 out_list,
                 MonitorConst.PREFIX_POST,
                 call_idx,
-            )
+            ))
         module.idx = call_idx + 1
         return out
 
