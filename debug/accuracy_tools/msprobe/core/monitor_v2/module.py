@@ -3,15 +3,14 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional, Tuple
 
-from msprobe.core.common.const import Const
+from msprobe.core.common.const import Const, MonitorConst
 from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.monitor_v2.base import BaseMonitorV2
+from msprobe.core.monitor_v2.utils import get_vpp_stage_from_tag, iter_model_modules
 
 
 def _iter_named_modules(model: Any):
-    if model is None:
-        return ()
-    return FmkAdp.iter_named_modules(model)
+    return iter_model_modules(model)
 
 
 class ModuleMonitorV2(BaseMonitorV2, ABC):
@@ -103,12 +102,17 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
         if not stats:
             return
         for tag, op_dict in stats.items():
+            vpp_stage = get_vpp_stage_from_tag(tag)
             row = {
                 "module_name": tag,
                 "hook_type": hook_type,
                 "io_kind": io_kind,
                 "stats": {op: self._detach_stat(value) for op, value in op_dict.items()},
             }
+            if vpp_stage is not None:
+                row["vpp_stage"] = vpp_stage
+            else:
+                row["vpp_stage"] = MonitorConst.DEFAULT_STAGE
             self._rows.append(row)
 
     def _collect_tagged_tensors(

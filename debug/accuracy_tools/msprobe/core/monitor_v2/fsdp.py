@@ -6,6 +6,7 @@ from typing import Any, Dict, List
 from msprobe.core.common.const import Const, MonitorConst
 from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.monitor_v2.base import BaseMonitorV2
+from msprobe.core.monitor_v2.utils import get_vpp_stage_from_tag, iter_model_chunks
 
 
 class PyTorchFSDPGradMonitorV2(BaseMonitorV2):
@@ -92,20 +93,12 @@ class PyTorchFSDPGradMonitorV2(BaseMonitorV2):
                 # post_backward_hook 调用顺序是反向的，因此使用 reversed
                 self.flat_prefix_reverse_iter = cycle(reversed(self.flat_prefix_names))
 
-        def _iter_models(m: Any):
-            if isinstance(m, (list, tuple)):
-                for idx, sub in enumerate(m):
-                    prefix = f"{idx}{MonitorConst.NAME_SEP}"
-                    yield sub, prefix
-            else:
-                yield m, ""
-
         has_fsdp = False
         model = model or self._context.get("model")
         if model is None:
             return
 
-        for chunk, prefix in _iter_models(model):
+        for chunk, prefix in iter_model_chunks(model):
             _register_chunk(chunk, prefix)
             if isinstance(chunk, FSDP):
                 has_fsdp = True
@@ -189,11 +182,16 @@ class PyTorchFSDPGradMonitorV2(BaseMonitorV2):
 
                     stats = get_metrics(self._ops, grad_dict, self._eps, {})
                     for tag, op_dict in stats.items():
+                        vpp_stage = get_vpp_stage_from_tag(tag)
                         row = {
                             "module_name": tag,
                             "hook_type": "pre_grad",
                             "stats": {op: self._detach_stat(val) for op, val in op_dict.items()},
                         }
+                        if vpp_stage is not None:
+                            row["vpp_stage"] = vpp_stage
+                        else:
+                            row["vpp_stage"] = MonitorConst.DEFAULT_STAGE
                         self._rows.append(row)
 
                 return _post_backward_hook(state, handle, *unused)
@@ -239,11 +237,16 @@ class PyTorchFSDPGradMonitorV2(BaseMonitorV2):
 
                     stats = get_metrics(self._ops, grad_dict, self._eps, {})
                     for tag, op_dict in stats.items():
+                        vpp_stage = get_vpp_stage_from_tag(tag)
                         row = {
                             "module_name": tag,
                             "hook_type": "pre_grad",
                             "stats": {op: self._detach_stat(val) for op, val in op_dict.items()},
                         }
+                        if vpp_stage is not None:
+                            row["vpp_stage"] = vpp_stage
+                        else:
+                            row["vpp_stage"] = MonitorConst.DEFAULT_STAGE
                         self._rows.append(row)
 
                 return foreach_reduce(fsdp_params, unsharded_grads, *unused)
@@ -264,4 +267,3 @@ class PyTorchFSDPGradMonitorV2(BaseMonitorV2):
         except AttributeError:
             pass
         return value
-

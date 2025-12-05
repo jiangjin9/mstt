@@ -101,7 +101,7 @@ class CSVWriterV2:
             if missing or not tensors:
                 stacked[op] = [float("nan")] * total
                 continue
-            stacked_tensor = self._stack_tensors(tensors)
+            stacked_tensor = self._stack_tensors(tensors).cpu()
             numpy_vals = FmkAdp.asnumpy(stacked_tensor).reshape(-1)
             stacked[op] = [float(value) for value in numpy_vals.tolist()]
         return stacked

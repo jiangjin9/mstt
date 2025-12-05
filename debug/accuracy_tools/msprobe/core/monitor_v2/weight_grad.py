@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 from msprobe.core.common.const import Const, MonitorConst
 from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.monitor_v2.base import BaseMonitorV2
+from msprobe.core.monitor_v2.utils import build_param2name, get_vpp_stage_from_tag
 
 
 class WeightGradMonitorV2(BaseMonitorV2, ABC):
@@ -61,15 +62,7 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
     # ---------------------------------------------------------------------
 
     def _register_params(self, model: Any, optimizer: Any) -> None:
-        if model is not None:
-            for name, param in FmkAdp.named_parameters(model):
-                self._param2name[param] = name
-        if not self._param2name:
-            idx = 0
-            for group in getattr(optimizer, "param_groups", []):
-                for param in group.get("params", []):
-                    self._param2name[param] = f"param_{idx}"
-                    idx += 1
+        self._param2name = build_param2name(model=model, optimizer=optimizer)
         self._register_pre_grad_hooks()
 
     def _register_pre_grad_hooks(self) -> None:
@@ -77,35 +70,36 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
         for param, name in self._param2name.items():
             if not getattr(param, "requires_grad", True):
                 continue
-            hook_fn = getattr(param, "register_hook", None)
-            if not callable(hook_fn):
-                continue
+            handle = self._create_param_hook(param, name)
+            if handle is not None:
+                self._grad_hooks.append(handle)
+
+    def _create_param_hook(self, param: Any, name: str):
+        hook_fn = getattr(param, "register_hook", None)
+        if not callable(hook_fn):
+            return None
+        self._param_micro_steps[param] = 0
+        return hook_fn(lambda grad, *, _p=param, _n=name: self._on_param_grad(_p, _n, grad))
+
+    def _on_param_grad(self, param: Any, name: str, grad: Any) -> None:
+        if grad is None or not FmkAdp.is_tensor(grad):
+            return
+        current_idx = self._param_micro_steps.get(param, 0) + 1
+        self._param_micro_steps[param] = current_idx
+
+        tag_name = name
+        should_record = True
+        if self.monitor_mbs_grad:
+            tag_name = f"{name}{MonitorConst.NAME_SEP}{current_idx}"
+        elif self._micro_batch_number > 0 and current_idx < self._micro_batch_number:
+            should_record = False
+
+        if should_record:
+            micro_step_val = current_idx if self.monitor_mbs_grad else self._micro_batch_number
+            self._record_grad("pre_grad", tag_name, grad, micro_step=micro_step_val)
+
+        if self._micro_batch_number > 0 and current_idx >= self._micro_batch_number:
             self._param_micro_steps[param] = 0
-            handle = hook_fn(self._build_param_hook(name, param))
-            self._grad_hooks.append(handle)
-
-    def _build_param_hook(self, name: str, param: Any):
-        def hook(grad):
-            if grad is None:
-                return
-            current_idx = self._param_micro_steps.get(param, 0) + 1
-            self._param_micro_steps[param] = current_idx
-
-            tag_name = name
-            should_record = True
-            if self.monitor_mbs_grad:
-                tag_name = f"{name}{MonitorConst.NAME_SEP}{current_idx}"
-            elif self._micro_batch_number > 0 and current_idx < self._micro_batch_number:
-                should_record = False
-
-            if should_record:
-                micro_step_val = current_idx if self.monitor_mbs_grad else self._micro_batch_number
-                self._record_grad("pre_grad", tag_name, grad, micro_step=micro_step_val)
-
-            if self._micro_batch_number > 0 and current_idx >= self._micro_batch_number:
-                self._param_micro_steps[param] = 0
-
-        return hook
 
     def _clear_grad_hooks(self) -> None:
         for handle in self._grad_hooks:
@@ -148,7 +142,7 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
         tag2micro: Dict[str, int] = {}
         micro_step_val = self._micro_batch_number
         for param, name in self._param2name.items():
-            grad = getattr(param, "grad", None)
+            grad = self._fetch_param_grad(param)
             if grad is None or not FmkAdp.is_tensor(grad):
                 continue
             tag = f"{name}.{kind}.0"
@@ -191,6 +185,7 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
             return
         stats = self._compute_metrics(tag2tensor)
         for tag, op_dict in stats.items():
+            vpp_stage = get_vpp_stage_from_tag(tag)
             row = {
                 "module_name": tag,
                 "hook_type": kind,
@@ -198,7 +193,14 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
             }
             if tag2micro and tag in tag2micro:
                 row["micro_step"] = tag2micro[tag]
+            if vpp_stage is not None:
+                row["vpp_stage"] = vpp_stage
+            else:
+                row["vpp_stage"] = MonitorConst.DEFAULT_STAGE
             self._rows.append(row)
+
+    def _fetch_param_grad(self, param: Any) -> Any:
+        return getattr(param, "grad", None)
 
     def _detach_stat(self, value: Any) -> Any:
         if value is None or not FmkAdp.is_tensor(value):
@@ -217,6 +219,43 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
 
 
 class PyTorchWeightGradMonitorV2(WeightGradMonitorV2):
+    def _create_param_hook(self, param: Any, name: str):
+        try:
+            import torch
+
+            param_tmp = param.expand_as(param)
+            grad_acc = param_tmp.grad_fn.next_functions[0][0]
+            if grad_acc is None:
+                raise RuntimeError
+        except Exception:
+            return super()._create_param_hook(param, name)
+
+        @torch.no_grad()
+        def acc_hook(*_unused):
+            grad = self._fetch_param_grad(param)
+            self._on_param_grad(param, name, grad)
+
+        self._param_micro_steps[param] = 0
+        return grad_acc.register_hook(acc_hook)
+
+    def _fetch_param_grad(self, param: Any) -> Any:
+        grad = getattr(param, "main_grad", None)
+        if grad is None:
+            grad = getattr(param, "grad", None)
+        if grad is None:
+            return None
+        try:
+            from msprobe.pytorch.common.utils import is_float8_tensor
+
+            if is_float8_tensor(grad):
+                grad = grad.float()
+        except Exception:
+            pass
+        try:
+            return grad.clone()
+        except Exception:
+            return grad
+
     def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         from msprobe.pytorch.monitor.module_metric import get_metrics
 
