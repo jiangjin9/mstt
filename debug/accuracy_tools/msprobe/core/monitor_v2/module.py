@@ -154,6 +154,14 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
             pass
         return value
 
+    def _add_hook(self, handle: Any) -> None:
+        if handle is not None:
+            self._hooks.append(handle)
+
+    @abstractmethod
+    def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+        ...
+
     @staticmethod
     def _try_register_hook(register_fn: Any, hook: Any) -> Any:
         if register_fn is None:
@@ -162,14 +170,6 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
             return register_fn(hook, with_kwargs=True)
         except TypeError:
             return register_fn(hook)
-
-    def _add_hook(self, handle: Any) -> None:
-        if handle is not None:
-            self._hooks.append(handle)
-
-    @abstractmethod
-    def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
-        ...
 
 
 class PyTorchModuleMonitorV2(ModuleMonitorV2):

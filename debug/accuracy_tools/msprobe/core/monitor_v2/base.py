@@ -32,11 +32,6 @@ class BaseMonitorV2(ABC):
     def set_context(self, **context: Any) -> None:
         self._context.update(context)
 
-    def _configure_ops(self, ops: Optional[Iterable[str]] = None) -> None:
-        requested = list(ops) if isinstance(ops, Iterable) else self.DEFAULT_OPS
-        filtered = [op for op in requested if op in self.DEFAULT_OPS]
-        self._ops = filtered if filtered else list(self.DEFAULT_OPS)
-
     def collect(self) -> Optional[Dict[str, Any]]:
         """
         Default collect implementation used by most monitors:
@@ -55,3 +50,8 @@ class BaseMonitorV2(ABC):
     @abstractmethod
     def stop(self) -> None:
         ...
+
+    def _configure_ops(self, ops: Optional[Iterable[str]] = None) -> None:
+        requested = list(ops) if isinstance(ops, Iterable) else self.DEFAULT_OPS
+        filtered = [op for op in requested if op in self.DEFAULT_OPS]
+        self._ops = filtered if filtered else list(self.DEFAULT_OPS)

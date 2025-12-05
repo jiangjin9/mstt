@@ -113,25 +113,6 @@ class TrainerMonitorV2:
         )
         self._writer_closed = False
 
-    def _build_monitors(self):
-        monitors_cfg = self.config.get("monitors", {}) or {}
-        monitors = []
-
-        for name, cfg in monitors_cfg.items():
-            if not isinstance(cfg, dict):
-                continue
-            if not cfg.get("enabled", name == "module"):
-                continue
-            mon = MonitorFactory.create(self.framework, name)
-            if mon is None:
-                continue
-            mon_cfg = {k: v for k, v in cfg.items() if k != "enabled"}
-            setattr(mon, "slug", name)
-            mon.set_config(mon_cfg)
-            monitors.append(mon)
-
-        return monitors
-
     def start(self, model: Any = None, optimizer: Any = None, **context: Any) -> None:
         """
         Start all configured monitors.
@@ -208,6 +189,25 @@ class TrainerMonitorV2:
         for mon in self.monitors:
             mon.stop()
         self._close_writer()
+
+    def _build_monitors(self):
+        monitors_cfg = self.config.get("monitors", {}) or {}
+        monitors = []
+
+        for name, cfg in monitors_cfg.items():
+            if not isinstance(cfg, dict):
+                continue
+            if not cfg.get("enabled", name == "module"):
+                continue
+            mon = MonitorFactory.create(self.framework, name)
+            if mon is None:
+                continue
+            mon_cfg = {k: v for k, v in cfg.items() if k != "enabled"}
+            setattr(mon, "slug", name)
+            mon.set_config(mon_cfg)
+            monitors.append(mon)
+
+        return monitors
 
     def _should_collect_step(self) -> bool:
         """

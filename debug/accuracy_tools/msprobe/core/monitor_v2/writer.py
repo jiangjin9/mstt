@@ -67,6 +67,9 @@ class CSVWriterV2:
 
         return csv_path
 
+    def close(self):
+        return None
+
     def _flatten_rows(self, rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         stat_ops: List[str] = []
         seen = set()
@@ -114,6 +117,3 @@ class CSVWriterV2:
         from mindspore import ops
 
         return ops.stack(tensors, axis=0)
-
-    def close(self):
-        return None
