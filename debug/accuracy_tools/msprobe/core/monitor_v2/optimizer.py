@@ -136,10 +136,6 @@ class OptimizerMonitorV2(BaseMonitorV2):
             return value
         if FmkAdp.fmk == Const.PT_FRAMEWORK:
             return value.detach()
-        try:
-            value.stop_gradient = True  # type: ignore[attr-defined]
-        except AttributeError as exc:
-            logger.warning(f"[monitor_v2] Failed to set stop_gradient on optimizer tensor: {exc}")
         return value
 
     # 由子类实现的框架特定逻辑
@@ -221,7 +217,6 @@ class MindSporeOptimizerMonitorV2(OptimizerMonitorV2):
           - 从 get_parameters(common_opt) 中抓取名字带 EXP_AVG / EXP_AVG_SQ 的参数
         """
         from msprobe.mindspore.monitor.common_func import is_valid_instance, get_parameters
-        from msprobe.mindspore.common.log import logger
 
         if not self.mv_distribution:
             return {}, {}

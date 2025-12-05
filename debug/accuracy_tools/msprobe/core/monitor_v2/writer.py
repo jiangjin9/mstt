@@ -42,6 +42,10 @@ class CSVWriterV2:
         self._known_fields: Dict[str, List[str]] = {}
 
     @staticmethod
+    def close():
+        return None
+
+    @staticmethod
     def _stack_tensors(tensors: List[Any]) -> Any:
         if FmkAdp.fmk == Const.PT_FRAMEWORK:
             import torch
@@ -50,10 +54,6 @@ class CSVWriterV2:
         from mindspore import ops
 
         return ops.stack(tensors, axis=0)
-
-    @staticmethod
-    def close():
-        return None
 
     def write_monitor_data(self, monitor_data: Dict[str, Any]):
         rows = monitor_data.get("rows") or []

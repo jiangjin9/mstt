@@ -282,8 +282,4 @@ class PyTorchFSDPGradMonitorV2(BaseMonitorV2):
             return value
         if FmkAdp.fmk == Const.PT_FRAMEWORK:
             return value.detach()
-        try:
-            value.stop_gradient = True  # type: ignore[attr-defined]
-        except AttributeError as exc:
-            logger.warning(f"[monitor_v2] Failed to set stop_gradient on FSDP tensor: {exc}")
         return value
