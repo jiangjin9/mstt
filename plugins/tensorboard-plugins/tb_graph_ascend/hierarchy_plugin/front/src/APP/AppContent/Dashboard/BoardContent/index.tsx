@@ -17,25 +17,73 @@ import Hierarchy from './Hierarchy';
 import { GRAPH_TYPE } from '../../../../common/constant';
 import { message } from 'antd';
 import useGraphStore from '../../../../store/useGraphStore';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from './index.module.less';
+
 const BoardContent = () => {
   const setMessageApi = useGraphStore((state) => state.setMessageApi);
   const colors = useGraphStore((state) => state.colors);
-  const [messageApi, contextHolder] = message.useMessage(); // antd
+  const [messageApi, contextHolder] = message.useMessage();
+
+  // 控制左侧 Hierarchy 的宽度百分比，默认 50%
+  const [leftWidth, setLeftWidth] = useState<number>(50);
+  const isResizing = useRef<boolean>(false);
+  const boardRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     setMessageApi(messageApi);
+  }, []);
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    console.log('handleMouseDown');
+    isResizing.current = true;
+    e.preventDefault();
+  };
+
+  const handleMouseMove = (e: MouseEvent) => {
+    console.log('handleMouseMove');
+    if (!isResizing.current || !boardRef.current) return;
+    console.log('handleMouseMove');
+
+    const boardRect = boardRef.current.getBoundingClientRect();
+    const offsetX = e.clientX - boardRect.left;
+    const newLeftPercent = (offsetX / boardRect.width) * 100;
+
+    // 限制范围在 20% ~ 80% 之间，防止拖出边界
+    const clampedPercent = Math.min(Math.max(newLeftPercent, 20), 80);
+    setLeftWidth(clampedPercent);
+  };
+
+  const handleMouseUp = () => {
+    isResizing.current = false;
+  };
+
+  useEffect(() => {
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
   }, []);
 
   return (
     <div className={styles.boardContentWrapper}>
       {contextHolder}
-      <div className={styles.boardContent}>
-        <Hierarchy graphType={GRAPH_TYPE.NPU} colors={colors} />
-        <div className={styles.splitter}></div>
-        <Hierarchy graphType={GRAPH_TYPE.BENCH} colors={colors} />
+      <div className={styles.boardContent} ref={boardRef}>
+        <div style={{ width: `${leftWidth}%`, height: '100%' }}>
+          <Hierarchy graphType={GRAPH_TYPE.NPU} colors={colors} />
+        </div>
+        <div className={styles.splitter}>
+          <div className={styles.dragger} onMouseDown={handleMouseDown} />
+        </div>
+        <div style={{ width: `${100 - leftWidth}%`, height: '100%' }}>
+          <Hierarchy graphType={GRAPH_TYPE.BENCH} colors={colors} />
+        </div>
       </div>
     </div>
   );
 };
+
 export default BoardContent;
