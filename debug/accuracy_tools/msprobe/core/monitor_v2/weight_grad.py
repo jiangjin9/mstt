@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional
 
 from msprobe.core.common.const import Const, MonitorConst
 from msprobe.core.common.framework_adapter import FmkAdp
+from msprobe.core.common.log import logger
 from msprobe.core.monitor_v2.base import BaseMonitorV2
 from msprobe.core.monitor_v2.utils import build_param2name, get_vpp_stage_from_tag
 
@@ -105,8 +106,8 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
         for handle in self._grad_hooks:
             try:
                 handle.remove()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning(f"[monitor_v2] Failed to remove grad hook: {exc}")
         self._grad_hooks.clear()
         self._param_micro_steps.clear()
 
@@ -209,8 +210,8 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
             return value.detach()
         try:
             value.stop_gradient = True  # type: ignore[attr-defined]
-        except AttributeError:
-            pass
+        except AttributeError as exc:
+            logger.warning(f"[monitor_v2] Failed to set stop_gradient on grad tensor: {exc}")
         return value
 
     @abstractmethod
@@ -249,8 +250,8 @@ class PyTorchWeightGradMonitorV2(WeightGradMonitorV2):
 
             if is_float8_tensor(grad):
                 grad = grad.float()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning(f"[monitor_v2] Failed to convert grad tensor from float8: {exc}")
         try:
             return grad.clone()
         except Exception:

@@ -5,6 +5,7 @@ from typing import Any, Dict, List
 
 from msprobe.core.common.const import Const, MonitorConst
 from msprobe.core.common.framework_adapter import FmkAdp
+from msprobe.core.common.log import logger
 from msprobe.core.monitor_v2.base import BaseMonitorV2
 from msprobe.core.monitor_v2.utils import get_vpp_stage_from_tag, iter_model_chunks
 
@@ -118,15 +119,15 @@ class PyTorchFSDPGradMonitorV2(BaseMonitorV2):
                     import torch.distributed.fsdp._runtime_utils as _runtime_utils  # type: ignore[import]
 
                     _runtime_utils._post_backward_hook = self._orig_post_backward_hook
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning(f"[monitor_v2] Failed to restore FSDP1 post_backward_hook: {exc}")
             if self._patched_fsdp2 and self._orig_foreach_reduce is not None:
                 try:
                     import torch.distributed.fsdp._fully_shard._fsdp_collectives as _fsdp_collectives  # type: ignore[import]
 
                     _fsdp_collectives.foreach_reduce = self._orig_foreach_reduce
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning(f"[monitor_v2] Failed to restore FSDP2 foreach_reduce: {exc}")
 
         self._patched_fsdp1 = False
         self._patched_fsdp2 = False
@@ -264,6 +265,6 @@ class PyTorchFSDPGradMonitorV2(BaseMonitorV2):
             return value.detach()
         try:
             value.stop_gradient = True  # type: ignore[attr-defined]
-        except AttributeError:
-            pass
+        except AttributeError as exc:
+            logger.warning(f"[monitor_v2] Failed to set stop_gradient on FSDP tensor: {exc}")
         return value
