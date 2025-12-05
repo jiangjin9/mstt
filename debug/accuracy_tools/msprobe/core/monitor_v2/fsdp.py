@@ -1,3 +1,18 @@
+# Copyright (c) 2025-2025, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 from __future__ import annotations
 
 from itertools import cycle
@@ -123,7 +138,7 @@ class PyTorchFSDPGradMonitorV2(BaseMonitorV2):
                     logger.warning(f"[monitor_v2] Failed to restore FSDP1 post_backward_hook: {exc}")
             if self._patched_fsdp2 and self._orig_foreach_reduce is not None:
                 try:
-                    import torch.distributed.fsdp._fully_shard._fsdp_collectives as _fsdp_collectives  # type: ignore[import]
+                    import torch.distributed.fsdp._fully_shard._fsdp_collectives as _fsdp_collectives
 
                     _fsdp_collectives.foreach_reduce = self._orig_foreach_reduce
                 except Exception as exc:
@@ -166,9 +181,10 @@ class PyTorchFSDPGradMonitorV2(BaseMonitorV2):
                     if grad_tensor is not None:
                         for local_name, (start, end), local_shape in zip(local_names, offsets, shapes):
                             try:
-                                grad_clip = grad_tensor[start : end + 1]
+                                grad_clip = grad_tensor[start: end + 1]
                                 grad = grad_clip.reshape(local_shape)
-                            except Exception:
+                            except Exception as exc:
+                                logger.warning(f"[monitor_v2] Failed to reshape grad tensor: {exc}")
                                 continue
                             total_name = f"{flat_prefix}{MonitorConst.FSDP_FLAT_SEP}{local_name}"
                             mapped = self.origin2squash.get(total_name)

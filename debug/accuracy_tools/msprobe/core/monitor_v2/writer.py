@@ -1,3 +1,18 @@
+# Copyright (c) 2025-2025, Huawei Technologies Co., Ltd.
+# All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0  (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 import csv
 import os
 from datetime import datetime, timezone
@@ -25,6 +40,20 @@ class CSVWriterV2:
         self.rank_dir = os.path.join(self.out_dir, f"rank_{self.rank}")
         make_dir(self.rank_dir)
         self._known_fields: Dict[str, List[str]] = {}
+
+    @staticmethod
+    def _stack_tensors(tensors: List[Any]) -> Any:
+        if FmkAdp.fmk == Const.PT_FRAMEWORK:
+            import torch
+
+            return torch.stack(tensors, dim=0)
+        from mindspore import ops
+
+        return ops.stack(tensors, axis=0)
+
+    @staticmethod
+    def close():
+        return None
 
     def write_monitor_data(self, monitor_data: Dict[str, Any]):
         rows = monitor_data.get("rows") or []
@@ -67,9 +96,6 @@ class CSVWriterV2:
 
         return csv_path
 
-    def close(self):
-        return None
-
     def _flatten_rows(self, rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         stat_ops: List[str] = []
         seen = set()
@@ -108,12 +134,3 @@ class CSVWriterV2:
             numpy_vals = FmkAdp.asnumpy(stacked_tensor).reshape(-1)
             stacked[op] = [float(value) for value in numpy_vals.tolist()]
         return stacked
-
-    def _stack_tensors(self, tensors: List[Any]) -> Any:
-        if FmkAdp.fmk == Const.PT_FRAMEWORK:
-            import torch
-
-            return torch.stack(tensors, dim=0)
-        from mindspore import ops
-
-        return ops.stack(tensors, axis=0)
