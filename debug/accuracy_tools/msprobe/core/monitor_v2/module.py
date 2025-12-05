@@ -84,10 +84,6 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
         backward_handle = self._register_backward_hook(module, module_name)
         self._add_hook(backward_handle)
 
-    @abstractmethod
-    def _register_backward_hook(self, module: Any, module_name: str) -> Any:
-        ...
-
     def _build_forward_pre_hook(self, module_name: str):
         def hook(module: Any, inputs: Any, kwargs: Optional[Dict[str, Any]] = None):
             tag2tensor, idx = self._collect_tagged_tensors(module_name, "input", inputs)
@@ -170,10 +166,6 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
         if handle is not None:
             self._hooks.append(handle)
 
-    @abstractmethod
-    def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
-        ...
-
     @staticmethod
     def _try_register_hook(register_fn: Any, hook: Any) -> Any:
         if register_fn is None:
@@ -182,6 +174,14 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
             return register_fn(hook, with_kwargs=True)
         except TypeError:
             return register_fn(hook)
+
+    @abstractmethod
+    def _register_backward_hook(self, module: Any, module_name: str) -> Any:
+        ...
+
+    @abstractmethod
+    def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+        ...
 
 
 class PyTorchModuleMonitorV2(ModuleMonitorV2):
