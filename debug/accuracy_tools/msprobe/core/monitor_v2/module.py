@@ -37,6 +37,15 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
         self._targets: List[str] = []
         self._eps: float = 1e-8
 
+    @staticmethod
+    def _try_register_hook(register_fn: Any, hook: Any) -> Any:
+        if register_fn is None:
+            return None
+        try:
+            return register_fn(hook, with_kwargs=True)
+        except TypeError:
+            return register_fn(hook)
+
     def set_config(self, config: Dict[str, Any]) -> None:
         super().set_config(config)
         self.config = config
@@ -165,15 +174,6 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
     def _add_hook(self, handle: Any) -> None:
         if handle is not None:
             self._hooks.append(handle)
-
-    @staticmethod
-    def _try_register_hook(register_fn: Any, hook: Any) -> Any:
-        if register_fn is None:
-            return None
-        try:
-            return register_fn(hook, with_kwargs=True)
-        except TypeError:
-            return register_fn(hook)
 
     @abstractmethod
     def _register_backward_hook(self, module: Any, module_name: str) -> Any:
