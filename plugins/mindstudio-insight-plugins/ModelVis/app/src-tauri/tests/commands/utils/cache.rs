@@ -14,7 +14,7 @@ pub mod cache_tests {
         let current_dir = env::current_dir().expect("Failed to get current directory");
         let dot_path = current_dir.join(r#"tests\data\test.dot"#);
         let path = dot_path.to_str().expect("Failed to get current directory");
-        let cache_path = current_dir.join(r#"tests\data\cache"#);
+        let cache_path = current_dir.join(r#"tests\data\modelvis_cache"#);
         
         let model = parse_bin(path).unwrap();
         println!("> encode v:{}, e:{}", model.nodes.len(), model.edges.len());

@@ -1,5 +1,6 @@
 [workspace]
 members = ["rust/*", "app/src-tauri"]
+exclude = ["rust/layout"]
 resolver = "3"
 
 [profile.dev]
