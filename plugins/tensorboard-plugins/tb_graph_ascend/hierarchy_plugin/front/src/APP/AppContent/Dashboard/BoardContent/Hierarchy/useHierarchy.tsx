@@ -25,6 +25,8 @@ import {
   BENCH_STROKE_COLOR,
   DURATION_TIME,
   GRAPH_TYPE,
+  MAX_SCALE,
+  MIN_SCALE,
   MOVE_STEP,
   NO_MATCHED_NODE_COLOR,
   NODE_TYPE,
@@ -32,6 +34,7 @@ import {
   NPU_PREFIX,
   OVERFLOW_COLOR,
   PREFIX_MAP,
+  SCALE_STEP,
   SELECTED_STROKE_COLOR,
   SELECTED_STROKE_WIDTH,
   STROKE_WIDTH,
@@ -435,17 +438,20 @@ export const useHierarchyGraph = ({
   // ======================
   // 总绑定事件方法，管理所有事件的绑定和解绑
   const bindEventListener = (container: SVGGElement, graph: SVGSVGElement) => {
-    const cleanSelectedNodeEvent = bindSelectedNodeEvent(container);
-    const cleanChangeNodeExpandStateEvent = bindChangeNodeExpandStateEvent(container, graph);
-    const cleanWheelEvent = bindWheelEvent(container, graph);
     const cleanDragEvent = bindDragEvent(container, graph);
+    const cleanWheelEvent = bindWheelEvent(container, graph);
+    const cleanSelectedNodeEvent = bindSelectedNodeEvent(container);
+    const cleanBindKeyboardEvent = bindKeyboardEvent(container, graph);
+    const cleanChangeNodeExpandStateEvent = bindChangeNodeExpandStateEvent(container, graph);
     return () => {
       cleanDragEvent();
       cleanWheelEvent();
       cleanSelectedNodeEvent();
+      cleanBindKeyboardEvent();
       cleanChangeNodeExpandStateEvent();
     };
   };
+
   const bindSelectedNodeEvent = (container: SVGGElement) => {
     const onSelectNodeEvent = (event: any) => {
       event.preventDefault();
@@ -579,6 +585,70 @@ export const useHierarchyGraph = ({
       graph?.removeEventListener('mousedown', handleMouseDown);
       document.removeEventListener('mousemove', throttledMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
+    };
+  };
+
+  const bindKeyboardEvent = (container: SVGGElement, graph: SVGSVGElement) => {
+    let isMouseInside = false;
+    const handleMouseEnter = () => {
+      isMouseInside = true;
+    };
+
+    const handleMouseLeave = () => {
+      isMouseInside = false;
+    };
+    const handleKeyDown = (event: any) => {
+      if (!isMouseInside) {
+        return;
+      }
+
+      const transformStr = container.getAttribute('transform') || '';
+      const transform = parseTransform(transformStr);
+
+      switch (event.key) {
+        case 'w':
+        case 'W': // 放大
+          transform.scale += SCALE_STEP;
+          if (transform.scale > MAX_SCALE) {
+            return;
+          }
+          break;
+        case 's':
+        case 'S': // 缩小
+          transform.scale -= SCALE_STEP;
+          if (transform.scale < MIN_SCALE) {
+            return;
+          }
+          break;
+        case 'a':
+        case 'A': // 左移
+          transform.x -= MOVE_STEP;
+          break;
+        case 'd':
+        case 'D': // 右移
+          transform.x += MOVE_STEP;
+          break;
+        default: {
+          return;
+        } // 如果不是指定键，则退出
+      }
+
+      // 更新图形位置
+      updateTransform(container as unknown as HTMLElement, transform);
+    };
+
+    // 使用 throttle 包装键盘事件处理函数
+    const throttledHandleKeyDown = throttle(handleKeyDown, 16);
+
+    graph?.addEventListener('mouseenter', handleMouseEnter);
+    graph?.addEventListener('mouseleave', handleMouseLeave);
+    document.addEventListener('keydown', throttledHandleKeyDown);
+
+    // 返回清理函数
+    return () => {
+      graph?.removeEventListener('mouseenter', handleMouseEnter);
+      graph?.removeEventListener('mouseleave', handleMouseLeave);
+      document.removeEventListener('keydown', throttledHandleKeyDown);
     };
   };
 

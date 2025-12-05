@@ -35,16 +35,23 @@ const BoardContent = () => {
   }, []);
 
   const handleMouseDown = (e: React.MouseEvent) => {
+    // 防御性清理
+    window.removeEventListener('mousemove', handleMouseMove);
+    window.removeEventListener('mouseup', handleMouseUp);
     console.log('handleMouseDown');
     isResizing.current = true;
     e.preventDefault();
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
   };
 
   const handleMouseMove = (e: MouseEvent) => {
-    console.log('handleMouseMove');
     if (!isResizing.current || !boardRef.current) return;
-    console.log('handleMouseMove');
-
+    // 安全兜底：如果鼠标按键已经释放（例如拖出浏览器后松开）
+    if (e.buttons === 0) {
+      handleMouseUp();
+      return;
+    }
     const boardRect = boardRef.current.getBoundingClientRect();
     const offsetX = e.clientX - boardRect.left;
     const newLeftPercent = (offsetX / boardRect.width) * 100;
@@ -56,17 +63,19 @@ const BoardContent = () => {
 
   const handleMouseUp = () => {
     isResizing.current = false;
+    window.removeEventListener('mousemove', handleMouseMove);
+    window.removeEventListener('mouseup', handleMouseUp);
   };
 
-  useEffect(() => {
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+  // useEffect(() => {
+  //   window.addEventListener('mousemove', handleMouseMove);
+  //   window.addEventListener('mouseup', handleMouseUp);
 
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, []);
+  //   return () => {
+  //     window.removeEventListener('mousemove', handleMouseMove);
+  //     window.removeEventListener('mouseup', handleMouseUp);
+  //   };
+  // }, []);
 
   return (
     <div className={styles.boardContentWrapper}>
