@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from msprobe.core.common.const import Const
+from msprobe.core.common.const import Const, MonitorConst
 from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.monitor_v2.base import BaseMonitorV2
+from msprobe.core.monitor_v2.utils import build_param2name, get_vpp_stage_from_tag
 
 
 class OptimizerMonitorV2(BaseMonitorV2):
@@ -49,7 +50,7 @@ class OptimizerMonitorV2(BaseMonitorV2):
         if optimizer is None or model is None:
             raise ValueError("Model and optimizer must be provided to start OptimizerMonitorV2")
         self._optimizer = optimizer
-        self._register_params(model)
+        self._register_params_v2(model)
         self._backend = self._build_backend(optimizer)
 
     def stop(self) -> None:
@@ -68,6 +69,13 @@ class OptimizerMonitorV2(BaseMonitorV2):
         self._record_mv("exp_avg", exp_avg_dict)
         self._record_mv("exp_avg_sq", exp_avg_sq_dict)
         return super().collect()
+
+    def _register_params_v2(self, model: Any) -> None:
+        """
+        使用统一工具函数建立 param->name 映射，支持
+        单个 model 或 model 列表。
+        """
+        self._param2name = build_param2name(model=model, optimizer=self._optimizer)
 
     def _register_params(self, model: Any) -> None:
         """
@@ -95,11 +103,16 @@ class OptimizerMonitorV2(BaseMonitorV2):
         if not stats:
             return
         for tag, op_dict in stats.items():
+            vpp_stage = get_vpp_stage_from_tag(tag)
             row = {
                 "module_name": tag,
                 "hook_type": metric_type,
                 "stats": {op: self._detach_stat(val) for op, val in op_dict.items()},
             }
+            if vpp_stage is not None:
+                row["vpp_stage"] = vpp_stage
+            else:
+                row["vpp_stage"] = MonitorConst.DEFAULT_STAGE
             self._rows.append(row)
 
     def _detach_stat(self, value: Any) -> Any:
@@ -219,4 +232,3 @@ class MindSporeOptimizerMonitorV2(OptimizerMonitorV2):
         from msprobe.mindspore.monitor.utils import get_metrics
 
         return get_metrics(self._ops, tag2tensor, self._eps, {})
-
