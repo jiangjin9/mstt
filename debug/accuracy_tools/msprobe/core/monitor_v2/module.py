@@ -52,6 +52,14 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
         self._targets = config.get("targets", [])
         self._eps = float(config.get("eps", 1e-8))
 
+    @abstractmethod
+    def _register_backward_hook(self, module: Any, module_name: str) -> Any:
+        ...
+
+    @abstractmethod
+    def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+        ...
+
     def start(self, model: Any = None, optimizer: Any = None, **context: Any) -> None:
         self.set_context(**context)
         if self._model is not None:
@@ -174,14 +182,6 @@ class ModuleMonitorV2(BaseMonitorV2, ABC):
     def _add_hook(self, handle: Any) -> None:
         if handle is not None:
             self._hooks.append(handle)
-
-    @abstractmethod
-    def _register_backward_hook(self, module: Any, module_name: str) -> Any:
-        ...
-
-    @abstractmethod
-    def _compute_metrics(self, tag2tensor: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
-        ...
 
 
 class PyTorchModuleMonitorV2(ModuleMonitorV2):
