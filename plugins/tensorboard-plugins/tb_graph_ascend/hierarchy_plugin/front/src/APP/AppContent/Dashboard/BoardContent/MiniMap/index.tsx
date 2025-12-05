@@ -17,7 +17,7 @@ import { useEffect, useRef, useCallback } from 'react';
 import type { HierarchyObjectType, HierarchyNodeType, PreProcessDataConfigType, GraphType } from '../../type';
 import styles from './index.module.less';
 import { isEmpty, throttle } from 'lodash';
-import { changeGraphPosition, getContainerTransform } from '../../../../../common/utils';
+import { changeGraphPosition } from '../../../../../common/utils';
 import {
   BASE_NODE_COLOR,
   BENCH_NODE_COLOR,
@@ -29,26 +29,24 @@ import {
 import useGraphStore from '../../../../../store/useGraphStore';
 
 interface MiniMapProps {
-  hierarchyObject: HierarchyObjectType;
+  colors: PreProcessDataConfigType['colors'];
+  transform: { x: number; y: number; scale: number };
+  setTransform: (transform: { x: number; y: number; scale: number }) => void;
+  graphType: GraphType;
   graph: SVGSVGElement | null;
   container: SVGGElement | null;
-  colors: PreProcessDataConfigType['colors'];
-  graphType: GraphType;
+  hierarchyObject: HierarchyObjectType;
 }
 
 const CANVAS_WIDTH = 100;
 const CANVAS_HEIGHT = 400;
 
 const MiniMap = (props: MiniMapProps) => {
-  const { hierarchyObject, graph, container, colors, graphType } = props;
+  const { hierarchyObject, graph, container, colors, graphType, transform, setTransform } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const startYRef = useRef<number>(0);
   const scaleRef = useRef<number>(1);
-
-  const transform = useGraphStore((state) => state.transform);
-  const setTransform = useGraphStore((state) => state.setTransform);
-
   // 拖拽相关 refs
   const isDraggingRef = useRef(false);
   const dragOffsetXRef = useRef(0);
@@ -153,9 +151,7 @@ const MiniMap = (props: MiniMapProps) => {
     }
 
     // 计算视口（用于绘制 & 拖拽检测）
-
-    const containerTransform = getContainerTransform(container);
-
+    const containerTransform = transform; // 获取当前的transform，不要通过container获取，因为container的transform可能不是最新的
     const vx = -(containerTransform.x / containerTransform.scale) * scaleRef.current;
     const vy = -(containerTransform.y / containerTransform.scale) * scaleRef.current;
     const viewportWidth = (viewWidth / containerTransform.scale) * scaleRef.current;
@@ -169,7 +165,7 @@ const MiniMap = (props: MiniMapProps) => {
     ctx.strokeStyle = '#ff0000';
     ctx.lineWidth = 1;
     ctx.strokeRect(vx, vy - startYRef.current, viewportWidth, viewportHeight);
-  }, [hierarchyObject, graph, container]);
+  }, [hierarchyObject, graph, container, transform]);
 
   // ================== 拖拽逻辑 ==================
 
@@ -196,6 +192,7 @@ const MiniMap = (props: MiniMapProps) => {
         const worldX = -(newVx / scaleRef.current) * transform.scale;
         const worldY = -(newVy / scaleRef.current) * transform.scale;
         changeGraphPosition(container as unknown as HTMLElement, worldX, worldY, transform.scale, 16);
+        console.log('worldX', worldX, worldY, transform.scale);
         // 更新主图 transform（保持 scale 不变）
         setTransform({
           x: worldX,
@@ -204,7 +201,7 @@ const MiniMap = (props: MiniMapProps) => {
         });
       }
     },
-    [transform.scale, setTransform, container],
+    [transform.scale, setTransform, container, transform],
   );
 
   const handleMouseMove = useCallback(

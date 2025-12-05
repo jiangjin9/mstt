@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { memo } from 'react';
+import { memo, useState } from 'react';
 
 import useGraphStore, { type GraphStoreType } from '../../../../../store/useGraphStore';
 import { GRAPH_TYPE } from '../../../../../common/constant';
@@ -39,8 +39,7 @@ const Hierarchy = (params: HierarchyProps) => {
   const getCurrentSelection = useGraphStore((state) => state.getCurrentMetaData);
   const hightLightMatchedNode = useGraphStore((state) => state.hightLightMatchedNode);
   const setHightLightMatchedNode = useGraphStore((state) => state.setHightLightMatchedNode);
-  const transform = useGraphStore((state) => state.transform);
-  const setTransform = useGraphStore((state) => state.setTransform);
+  const [transform, setTransform] = useState({ x: 36, y: 72, scale: 1.8 });
 
   // 使用自定义 Hook
   const { containerRef, graphRef, hierarchyObjectRef, expanding } = useHierarchyGraph({
@@ -62,11 +61,13 @@ const Hierarchy = (params: HierarchyProps) => {
     <div style={{ position: 'relative', height: '100%', width: '100%' }}>
       <div className="mini-map">
         <MiniMap
-          hierarchyObject={hierarchyObjectRef.current}
+          colors={colors}
+          transform={transform}
+          setTransform={setTransform}
+          graphType={graphType}
           graph={graphRef.current}
           container={containerRef.current}
-          colors={colors}
-          graphType={graphType}
+          hierarchyObject={hierarchyObjectRef.current}
         />
       </div>
       <Spin spinning={expanding} wrapperClassName={'hierarchy-spin'}>
