@@ -39,7 +39,7 @@ class TestWrapDistributed(unittest.TestCase):
         
         # 测试输入数据捕获
         catch_data(CatchDataParams(cc_context, cc_name, self.mock_ops, args, MonitorConst.PREFIX_PRE))
-        self.assertTrue('all_reduce/pre_0' in cc_context.data)
+        self.assertTrue('all_reduce/pre_0_0' in cc_context.data)
         
         # 测试输出数据捕获
         catch_data(CatchDataParams(cc_context, cc_name, self.mock_ops, args, MonitorConst.PREFIX_POST))
