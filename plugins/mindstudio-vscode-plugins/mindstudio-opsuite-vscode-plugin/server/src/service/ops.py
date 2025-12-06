@@ -74,7 +74,8 @@ def generate_operator_structure(data):
     generator = OpGeneratorFactory.get_generator(
         ops_create.op_type,
         project_path,
-        ops_create
+        ops_create,
+        project
     )
 
     # 2.3 解析元数据 (多态调用)
