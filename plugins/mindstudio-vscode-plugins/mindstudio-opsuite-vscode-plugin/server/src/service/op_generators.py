@@ -16,9 +16,10 @@ from utils.op_util import assistant_script_exists, get_python_cmd
 
 # --- 1. 抽象基类 (接口定义) ---
 class BaseOpGenerator(abc.ABC):
-    def __init__(self, project_path, params):
+    def __init__(self, project_path, params, project):
         self.project_path = Path(project_path)
         self.params = params  # OpsCreateBase 对象
+        self.project = project
         self.op_class = None
         self.op_name = None
 
@@ -88,9 +89,10 @@ class AscendOpGenerator(BaseOpGenerator):
                 return True
 
             soc_version = self.params.soc_version if self.params.soc_version else ascend_util.soc_version
-            cann_env = ascend_util.get_env_from_script(self.params.ascend_env_script) if hasattr(self.params,
-                                                                                                 'ascend_env_script') and self.params.ascend_env_script else ascend_util.cann_env
-
+            if self.project.ascend_env_script:
+                cann_env = ascend_util.get_env_from_script(self.project.ascend_env_script)
+            else:
+                cann_env = ascend_util.cann_env
             cmd = [
                 "msopgen", "gen",
                 "-i", str(self.params.ops_prototype_file),
@@ -147,8 +149,8 @@ class OpGeneratorFactory:
     }
 
     @classmethod
-    def get_generator(cls, op_type, project_path, params):
+    def get_generator(cls, op_type, project_path, params, project):
         op_type = op_type.lower() if op_type else 'ascend'
         if op_type not in cls._strategies:
             raise InValidRequestException(f"Unsupported op_type: {op_type}")
-        return cls._strategies[op_type](project_path, params)
+        return cls._strategies[op_type](project_path, params, project)
