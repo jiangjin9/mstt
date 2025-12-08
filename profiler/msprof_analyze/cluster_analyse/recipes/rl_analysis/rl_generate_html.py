@@ -127,14 +127,16 @@ def generate_rl_timeline(
     y_axis_spacing = max(60, min(100, 800 // max(1, len(unique_y_labels))))
     y_labels_default = sorted(unique_y_labels)
     y_mapping_default = {
-        label: i * y_axis_spacing for i, label in enumerate(y_labels_default)
+        label: i * y_axis_spacing
+        for i, label in enumerate(y_labels_default)
     }
     df["Y_default"] = df["Y_Label"].map(y_mapping_default)
 
     # By Rank ID (then Roll name)
     y_labels_by_rank = sorted(unique_y_labels, key=lambda x: (extract_rank(x), x))
     y_mapping_by_rank = {
-        label: i * y_axis_spacing for i, label in enumerate(y_labels_by_rank)
+        label: i * y_axis_spacing
+        for i, label in enumerate(y_labels_by_rank)
     }
     df["Y_by_rank"] = df["Y_Label"].map(y_mapping_by_rank)
 
