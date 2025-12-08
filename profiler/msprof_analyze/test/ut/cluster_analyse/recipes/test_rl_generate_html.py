@@ -47,8 +47,6 @@ class TestGenerateRLTimeline(unittest.TestCase):
             input_csv=self.csv_path,
             output_dir=self.output_dir,
             output_filename=self.output_file,
-            short_duration_threshold_ms=2.0,
-            max_records_per_chart=1000,
         )
         self.assertIsNotNone(fig)
         output_path = os.path.join(self.output_dir, self.output_file)
@@ -99,8 +97,6 @@ class TestGenerateRLTimeline(unittest.TestCase):
             input_csv=self.csv_path,
             output_dir=self.output_dir,
             output_filename="merged.html",
-            short_duration_threshold_ms=2.0,
-            max_records_per_chart=1000,
         )
 
         merged_count = 0
@@ -125,7 +121,6 @@ class TestGenerateRLTimeline(unittest.TestCase):
             input_csv=self.csv_path,
             output_dir=self.output_dir,
             output_filename="sampled.html",
-            max_records_per_chart=100,
         )
 
         total_traces = sum(len(trace.x) for trace in fig.data)

@@ -12,10 +12,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
+import os
 import pandas as pd
 import plotly.graph_objects as go
-import os
 import numpy as np
 
 
@@ -23,15 +22,16 @@ def generate_rl_timeline(
     input_csv="rl_event_summary.csv",
     output_dir=None,
     output_filename="rl_timeline.html",
-    short_duration_threshold_ms=10.0,
-    max_records_per_chart=5000,
     title_prefix="RL Timeline",
-    random_state=42,
+   
 ):
     """
     Generate an RL event timeline Gantt chart with interactive Y-axis sorting by Rank ID.
     """
     # ========== Data loading and preprocessing ==========
+    short_duration_threshold_ms=10.0
+    max_records_per_chart=5000
+    random_state=42
     df = pd.read_csv(input_csv)
 
     df.rename(
