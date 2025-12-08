@@ -37,18 +37,18 @@ const Dashboard = () => {
   return (
     <Layout className={styles.dashboardLayout}>
       <Splitter>
-        <Splitter.Panel collapsible defaultSize="15%" min="5%" max="90%">
+        <Splitter.Panel collapsible defaultSize="15%" min="5%" max="25%">
           <Sider width={300} className={styles.controlSider}>
             <BoardSider />
           </Sider>
         </Splitter.Panel>
         <Splitter.Panel>
-          <Layout>
+          <Layout className={styles.contentLayout}>
             <Header className={styles.header}>
               <BoardHeader />
             </Header>
             <Splitter layout="vertical">
-              <Splitter.Panel collapsible defaultSize="55%" min="5%" max="90%">
+              <Splitter.Panel collapsible defaultSize="70%" min="5%" max="90%">
                 <Content className={styles.content}>
                   <BoardContent />
                 </Content>

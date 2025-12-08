@@ -15,7 +15,7 @@
  */
 import Hierarchy from './Hierarchy';
 import { GRAPH_TYPE } from '../../../../common/constant';
-import { message, Splitter } from 'antd';
+import { message, Splitter, type SplitterProps } from 'antd';
 import useGraphStore from '../../../../store/useGraphStore';
 import { useEffect } from 'react';
 import styles from './index.module.less';
@@ -27,11 +27,15 @@ const BoardContent = () => {
   useEffect(() => {
     setMessageApi(messageApi);
   }, []);
+  const stylesObject: SplitterProps['style'] = {
+    height: '100%',
+    boxShadow: '0 0 10px rgba(0, 0, 0, 0.1)',
+  };
 
   return (
     <div className={styles.boardContentWrapper}>
       {contextHolder}
-      <Splitter style={{ height: '100%', boxShadow: '0 0 10px rgba(0, 0, 0, 0.1)' }}>
+      <Splitter style={stylesObject}>
         <Splitter.Panel style={{ overflow: 'hidden' }} defaultSize="50%" min="20%" max="90%">
           <Hierarchy graphType={GRAPH_TYPE.NPU} colors={colors} />
         </Splitter.Panel>
