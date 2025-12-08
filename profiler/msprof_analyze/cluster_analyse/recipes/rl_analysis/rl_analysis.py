@@ -177,7 +177,9 @@ class RlAnalysis(BaseRecipeAnalysis):
 
     def generate_timeline_html(self):
         input_csv = os.path.join(self.output_path, self.EVENT_SUMMARY_FILE)
-        generate_rl_timeline(input_csv=input_csv, output_dir=self.output_path, output_filename=self.TIMELINE_THUMBNAIL_FILE_HTML)
+        generate_rl_timeline(
+            input_csv=input_csv, output_dir=self.output_path, output_filename=self.TIMELINE_THUMBNAIL_FILE_HTML
+        )
 
     def save_notebook(self):
         """Save results in notebook format"""

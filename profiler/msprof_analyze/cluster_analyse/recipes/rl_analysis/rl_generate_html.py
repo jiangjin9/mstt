@@ -29,9 +29,9 @@ def generate_rl_timeline(
     Generate an RL event timeline Gantt chart with interactive Y-axis sorting by Rank ID.
     """
     # ========== Data loading and preprocessing ==========
-    short_duration_threshold_ms=10.0
-    max_records_per_chart=5000
-    random_state=42
+    short_duration_threshold_ms = 10.0
+    max_records_per_chart = 5000
+    random_state = 42
     df = pd.read_csv(input_csv)
 
     df.rename(
@@ -97,19 +97,21 @@ def generate_rl_timeline(
         samples_per_domain = max_records_per_chart // max(1, n_domains)
         df_sampled = (
             df_merged.groupby("Domain", group_keys=False)
-            .apply(
-                lambda x: (
-                    x
-                    if len(x) <= samples_per_domain
-                    else x.sample(samples_per_domain, random_state=random_state)
-                )
-            )
+            .apply(sample_domain_group)
             .reset_index(drop=True)
         )
         df = df_sampled
     else:
         df = df_merged
 
+    def sample_domain_group(g: pd.DataFrame) -> pd.DataFrame:
+        if len(g) <= samples_per_domain:
+            return g
+        return g.sample(
+            n=samples_per_domain,
+            random_state=random_state,
+        )
+    
     # Create Y_Label
     df["Y_Label"] = df["Roll"] + " - Rank " + df["Rank ID"].astype(str)
     unique_y_labels = sorted(df["Y_Label"].unique())
@@ -118,23 +120,21 @@ def generate_rl_timeline(
     def extract_rank(label):
         try:
             return int(label.split(" - Rank ")[-1])
-        except:
+        except Exception as e:  
             return float("inf")
 
     # Two sorting strategies
-    Y_AXIS_SPACING = max(60, min(100, 800 // max(1, len(unique_y_labels))))
-
-    # Default: alphabetical
+    y_axis_spacing = max(60, min(100, 800 // max(1, len(unique_y_labels))))
     y_labels_default = sorted(unique_y_labels)
     y_mapping_default = {
-        label: i * Y_AXIS_SPACING for i, label in enumerate(y_labels_default)
+        label: i * y_axis_spacing for i, label in enumerate(y_labels_default)
     }
     df["Y_default"] = df["Y_Label"].map(y_mapping_default)
 
     # By Rank ID (then Roll name)
     y_labels_by_rank = sorted(unique_y_labels, key=lambda x: (extract_rank(x), x))
     y_mapping_by_rank = {
-        label: i * Y_AXIS_SPACING for i, label in enumerate(y_labels_by_rank)
+        label: i * y_axis_spacing for i, label in enumerate(y_labels_by_rank)
     }
     df["Y_by_rank"] = df["Y_Label"].map(y_mapping_by_rank)
 
@@ -156,7 +156,7 @@ def generate_rl_timeline(
         dom: color_palette[i % len(color_palette)]
         for i, dom in enumerate(unique_domains)
     }
-    bar_height = Y_AXIS_SPACING * 0.8
+    bar_height = y_axis_spacing * 0.8
 
     # Build traces (initially use default Y)
     traces = []
@@ -194,7 +194,7 @@ def generate_rl_timeline(
 
     fig = go.Figure(data=traces)
     max_time = df["Finish"].max()
-    chart_height = max(800, min(len(unique_y_labels) * Y_AXIS_SPACING, 3000))
+    chart_height = max(800, min(len(unique_y_labels) * y_axis_spacing, 3000))
 
     # Layout
     fig.update_layout(
