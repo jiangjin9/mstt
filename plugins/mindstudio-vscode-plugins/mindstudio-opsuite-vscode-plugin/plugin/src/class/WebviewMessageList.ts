@@ -175,7 +175,7 @@ const webviewMessageList: messageItem[] = [
                     command: 'iframeSetSSHLoading',
                     data: 50
                 });
-                await server.uploadFile(outputhPath, `/${extensionName}.zip`, extensionsPath);
+                await server.uploadFile(path.join(outputhPath, '..'), `/${extensionName}.zip`, extensionsPath);
                 that.panel.webview.postMessage({
                     command: 'iframeSetSSHLoading',
                     data: 80

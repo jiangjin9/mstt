@@ -69,7 +69,7 @@ const saveBuildConfig = () => {
 };
 const saveAndStartBuild = () => {
   const data = getSaveData();
-  message.sendMessageToParent({ command: "vscodeSaveAndStartBuild", data });
+  message.sendMessageToParent({ command: "vscodeSaveAndtSartBuild", data });
 };
 const saveAndStartBuildExample = () => {
   const data = getSaveData();

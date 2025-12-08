@@ -120,8 +120,8 @@ export default class DirectoryZipper {
             console.log(`开始压缩目录到: ${outputPath}`);
 
             if (fs.existsSync(outputPath)) {
-                console.warn(`输出文件已存在，将被覆盖: ${outputPath}`);
-                fs.unlinkSync(outputPath);
+                console.warn(`输出文件已存在，不需要压缩`);
+                return targetDir
             }
 
             await this.createZip(targetDir, outputPath);
