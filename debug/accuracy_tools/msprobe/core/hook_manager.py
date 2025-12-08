@@ -122,6 +122,9 @@ class BaseHookManager(ABC):
         pass
 
     def _register_param_hook(self, name, module, params_dict):
+        """
+        注册参数hook的公共逻辑，子类需要实现_register_single_param_hook来处理框架特定的注册方式。
+        """
         ori_name = name.rsplit(Const.SEP, 2)[0]
         grad_name = ori_name + Const.SEP + Const.PARAMS_GRAD
         # 首次执行前向hook时，添加params_grad_name属性，并注册参数hook
@@ -130,12 +133,46 @@ class BaseHookManager(ABC):
         if not (Const.FORWARD in self.config.data_mode and Const.BACKWARD not in self.config.data_mode):
             for param_name, param in params_dict.items():
                 if param.requires_grad:
-                    name = ori_name + Const.SEP + param_name
-                    old_handle = BaseHookManager.hook_handle_dict.get(name)
+                    hook_name = ori_name + Const.SEP + param_name
+                    old_handle = BaseHookManager.hook_handle_dict.get(hook_name)
                     if old_handle and hasattr(old_handle, "remove"):
                         old_handle.remove()
-                    handle = param.register_hook(self._build_grad_hook(ori_name, param_name))
-                    BaseHookManager.hook_handle_dict[name] = handle
+                    # 调用子类实现的框架特定注册逻辑
+                    handle = self._register_single_param_hook(ori_name, param_name, param)
+                    BaseHookManager.hook_handle_dict[hook_name] = handle
+
+    @abstractmethod
+    def _register_single_param_hook(self, ori_name, param_name, param):
+        """
+        注册单个参数的hook，子类需要实现此方法以处理框架特定的注册方式。
+        """
+        pass
+    
+    def _get_grad_from_param(self, param, grad):
+        """
+        获取梯度值，子类可以重写此方法以处理特殊场景。
+        """
+        return grad
+
+    def _build_grad_hook(self, ori_name, param_name, param=None):
+        """
+        构建梯度hook函数，子类可以通过重写_get_grad_from_param来定制梯度获取方式。
+        """
+        def hook_fn(grad):
+            tid = threading.get_ident()
+            if not self._should_execute_hook(Const.MODULE, tid):
+                return
+            with ThreadSafe():
+                original_state = self.ensure_gc_enabled()
+                BaseHookManager.inner_switch[tid] = True
+                # 使用子类可能重写的梯度获取方法
+                actual_grad = self._get_grad_from_param(param, grad)
+                self.data_collector.params_data_collect(ori_name, param_name, self._pid, actual_grad)
+                BaseHookManager.inner_switch[tid] = False
+                self.restore_gc_state(original_state)
+            return
+
+        return hook_fn
 
     def _init_params_grad_info(self, module, params_dict):
         '''
@@ -168,21 +205,6 @@ class BaseHookManager(ABC):
         if not self.data_collector or self.data_collector.data_processor.is_terminated:
             return False
         return True
-
-    def _build_grad_hook(self, ori_name, param_name):
-        def hook_fn(grad):
-            tid = threading.get_ident()
-            if not self._should_execute_hook(Const.MODULE, tid):
-                return
-            with ThreadSafe():
-                original_state = self.ensure_gc_enabled()
-                BaseHookManager.inner_switch[tid] = True
-                self.data_collector.params_data_collect(ori_name, param_name, self._pid, grad)
-                BaseHookManager.inner_switch[tid] = False
-                self.restore_gc_state(original_state)
-            return
-
-        return hook_fn
 
     def _build_forward_pre_hook(self, hook_type, api_name):
         def forward_pre_hook(module, args, kwargs=None):

@@ -32,6 +32,7 @@ from msprobe.pytorch.common.utils import (
     Const as PtConst
 )
 from msprobe.pytorch.hook_module.hook_module import HOOKModule
+from msprobe.pytorch.dump.module_dump.module_processer import ModuleProcesser
 
 
 class PytorchHookManager(BaseHookManager):
@@ -144,3 +145,18 @@ class PytorchHookManager(BaseHookManager):
                 BaseHookManager.inner_switch[tid] = False
 
         return distributed_forward_hook
+
+    def _register_single_param_hook(self, ori_name, param_name, param):
+        """PyTorch需要通过grad_acc.register_hook注册"""
+        if param.grad_fn:
+            param_tmp = param.expand_as(param)
+            grad_acc = param_tmp.grad_fn.next_functions[0][0]
+            return grad_acc.register_hook(self._build_grad_hook(ori_name, param_name, param))
+        return None
+
+    def _get_grad_from_param(self, param, grad):
+        if param is None:
+            return grad
+        if ModuleProcesser.is_megatron_module and hasattr(param, "main_grad"):
+            return param.main_grad
+        return param.grad
