@@ -32,6 +32,7 @@ from msprobe.pytorch.common.utils import (
     Const as PtConst
 )
 from msprobe.pytorch.hook_module.hook_module import HOOKModule
+from msprobe.pytorch.dump.module_dump.module_processer import ModuleProcesser
 
 
 class PytorchHookManager(BaseHookManager):
@@ -144,3 +145,22 @@ class PytorchHookManager(BaseHookManager):
                 BaseHookManager.inner_switch[tid] = False
 
         return distributed_forward_hook
+
+    def _build_grad_hook(self, ori_name, param_name, param):
+        def hook_fn(grad):
+            tid = threading.get_ident()
+            if not self._should_execute_hook(Const.MODULE, tid):
+                return
+            with ThreadSafe():
+                original_state = self.ensure_gc_enabled()
+                BaseHookManager.inner_switch[tid] = True
+                if ModuleProcesser.is_megatron_module and hasattr(param, "main_grad"):
+                    grad = param.main_grad
+                else:
+                    grad = param.grad
+                self.data_collector.params_data_collect(ori_name, param_name, self._pid, grad)
+                BaseHookManager.inner_switch[tid] = False
+                self.restore_gc_state(original_state)
+            return
+
+        return hook_fn

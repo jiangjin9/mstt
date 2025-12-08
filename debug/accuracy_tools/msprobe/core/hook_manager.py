@@ -134,8 +134,12 @@ class BaseHookManager(ABC):
                     old_handle = BaseHookManager.hook_handle_dict.get(name)
                     if old_handle and hasattr(old_handle, "remove"):
                         old_handle.remove()
-                    handle = param.register_hook(self._build_grad_hook(ori_name, param_name))
-                    BaseHookManager.hook_handle_dict[name] = handle
+
+                    if param.grad_fn:
+                        param_tmp = param.expand_as(param)
+                        grad_acc = param_tmp.grad_fn.next_functions[0][0]
+                        handle = grad_acc.register_hook(self._build_grad_hook(ori_name, param_name, param))
+                        BaseHookManager.hook_handle_dict[name] = handle
 
     def _init_params_grad_info(self, module, params_dict):
         '''
@@ -169,7 +173,7 @@ class BaseHookManager(ABC):
             return False
         return True
 
-    def _build_grad_hook(self, ori_name, param_name):
+    def _build_grad_hook(self, ori_name, param_name, param):
         def hook_fn(grad):
             tid = threading.get_ident()
             if not self._should_execute_hook(Const.MODULE, tid):
