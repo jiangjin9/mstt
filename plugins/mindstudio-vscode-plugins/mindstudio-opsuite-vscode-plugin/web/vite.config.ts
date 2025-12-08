@@ -48,6 +48,49 @@ export default defineConfig(({ mode }) => {
        dest: '../../out/web'
     }]
   }
+
+  if (mode === 'home') {
+    rollupOptions = {
+      input: {
+        Config: 'src/views/Home/Home.html'
+      }
+    }
+    createHtmlPluginOptions = {
+      entry: path.join(__dirname, 'src/views/Home/main.ts'),
+      filename: 'Home.html',
+      template: 'src/views/Home/Home.html',
+      data: {
+        basePath: './'
+      }
+    }
+
+    targets = [{
+      src: 'dist/src/views/Home/Home.html',
+       dest: '../../out/web'
+    }]
+  }
+
+  if (mode === 'welcome') {
+    rollupOptions = {
+      input: {
+        Config: 'src/views/Home/Home.html'
+      }
+    }
+    createHtmlPluginOptions = {
+      entry: path.join(__dirname, 'src/views/Welcome/main.ts'),
+      filename: 'Welcome.html',
+      template: 'src/views/Welcome/Welcome.html',
+      data: {
+        basePath: './'
+      }
+    }
+
+    targets = [{
+      src: 'dist/src/views/Welcome/Welcome.html',
+       dest: '../../out/web'
+    }]
+  }
+
   return {
     resolve: {
       alias: {
