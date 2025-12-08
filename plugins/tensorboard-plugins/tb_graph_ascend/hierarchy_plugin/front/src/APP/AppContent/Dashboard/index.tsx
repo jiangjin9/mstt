@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Layout } from 'antd';
+import { Layout, Splitter } from 'antd';
 import BoardSider from './BoardSider';
 import BoardHeader from './BoardHeader';
 import BoardContent from './BoardContent';
@@ -36,18 +36,30 @@ const Dashboard = () => {
 
   return (
     <Layout className={styles.dashboardLayout}>
-      <Sider width={400} className={styles.controlSider}>
-        <BoardSider />
-      </Sider>
-      <Layout>
-        <Header className={styles.header}>
-          <BoardHeader />
-        </Header>
-        <Content className={styles.content}>
-          <BoardContent />
-        </Content>
-        <Footer className={styles.footer}>Footer</Footer>
-      </Layout>
+      <Splitter>
+        <Splitter.Panel collapsible defaultSize="15%" min="5%" max="90%">
+          <Sider width={300} className={styles.controlSider}>
+            <BoardSider />
+          </Sider>
+        </Splitter.Panel>
+        <Splitter.Panel>
+          <Layout>
+            <Header className={styles.header}>
+              <BoardHeader />
+            </Header>
+            <Splitter layout="vertical">
+              <Splitter.Panel collapsible defaultSize="55%" min="5%" max="90%">
+                <Content className={styles.content}>
+                  <BoardContent />
+                </Content>
+              </Splitter.Panel>
+              <Splitter.Panel collapsible>
+                <Footer className={styles.footer}>Footer</Footer>
+              </Splitter.Panel>
+            </Splitter>
+          </Layout>
+        </Splitter.Panel>
+      </Splitter>
     </Layout>
   );
 };
