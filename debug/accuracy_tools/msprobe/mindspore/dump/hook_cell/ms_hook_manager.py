@@ -208,3 +208,7 @@ class MindsporeHookManager(BaseHookManager):
                 self.restore_gc_state(original_state)
 
         return backward_pre_hook
+    
+    def _register_single_param_hook(self, ori_name, param_name, param):
+        """MindSpore直接通过param.register_hook注册"""
+        return param.register_hook(self._build_grad_hook(ori_name, param_name))
