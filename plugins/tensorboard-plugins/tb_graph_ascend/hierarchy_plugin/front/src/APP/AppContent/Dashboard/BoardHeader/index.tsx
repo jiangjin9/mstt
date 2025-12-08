@@ -20,21 +20,92 @@ import {
   PicLeftOutlined,
   PicRightOutlined,
   PlusSquareOutlined,
-  ExpandOutlined,
   ProfileOutlined,
+  CompressOutlined,
 } from '@ant-design/icons';
+import { ControlButton } from '../../../../common/constant';
+import { useState } from 'react';
+import useGraphStore from '../../../../store/useGraphStore';
 const BoardHeader = () => {
+  const setIsShowNpuMiniMap = useGraphStore((state) => state.setIsShowNpuMiniMap);
+  const setIsShowBenchMiniMap = useGraphStore((state) => state.setIsShowBenchMiniMap);
+  // 使用枚举作为 key 的状态对象
+  const [activeButtons, setActiveButtons] = useState<Record<ControlButton, boolean>>({
+    [ControlButton.NPU_MAP]: true,
+    [ControlButton.Bench_MAP]: true,
+    [ControlButton.MATCH_SYNC]: false,
+    [ControlButton.PROFILE]: false,
+    [ControlButton.EXPAND]: false,
+  });
+
+  const toggleActive = (type: ControlButton) => {
+    const newActive = !activeButtons[type];
+    console.log(type, newActive);
+
+    // 👇 为每个按钮执行自定义操作
+    switch (type) {
+      case ControlButton.NPU_MAP:
+        console.log(newActive ? '打开NPU图' : '关闭NPU图');
+        setIsShowNpuMiniMap(newActive);
+        break;
+
+      case ControlButton.Bench_MAP:
+        setIsShowBenchMiniMap(newActive);
+        break;
+
+      case ControlButton.MATCH_SYNC:
+        console.log('添加新项');
+
+        break;
+
+      case ControlButton.PROFILE:
+        console.log(newActive ? '打开用户资料' : '关闭用户资料');
+        break;
+
+      case ControlButton.EXPAND:
+        console.log(newActive ? '全屏展开' : '恢复窗口');
+        break;
+
+      default:
+        break;
+    }
+
+    // 更新激活状态（如果某些按钮不需要状态，可跳过）
+    // 例如 ADD_ITEM 可能不需要记住状态：
+
+    setActiveButtons((prev) => ({
+      ...prev,
+      [type]: newActive,
+    }));
+  };
+
+  // 按钮配置：映射枚举到图标和标签（可选）
+  const buttonConfig: Record<ControlButton, { icon: React.ReactNode; title?: string }> = {
+    [ControlButton.NPU_MAP]: { icon: <PicLeftOutlined /> },
+    [ControlButton.Bench_MAP]: { icon: <PicRightOutlined /> },
+    [ControlButton.MATCH_SYNC]: { icon: <PlusSquareOutlined /> },
+    [ControlButton.PROFILE]: { icon: <ProfileOutlined /> },
+    [ControlButton.EXPAND]: { icon: <CompressOutlined /> },
+  };
   return (
     <div className={styles.boardHeader}>
       <div className={styles.legend}>
         <Legend />
       </div>
       <div className={styles.controlMenu}>
-        <Button type="text" className={styles.controlItem} icon={<PicLeftOutlined />}></Button>
-        <Button type="text" className={styles.controlItem} icon={<PicRightOutlined />}></Button>
-        <Button type="text" className={styles.controlItem} icon={<PlusSquareOutlined />}></Button>
-        <Button type="text" className={styles.controlItem} icon={<ProfileOutlined />}></Button>
-        <Button type="text" className={styles.controlItem} icon={<ExpandOutlined />}></Button>
+        {Object.entries(buttonConfig).map(([key, config]) => {
+          const type = key as ControlButton;
+          return (
+            <Button
+              key={type}
+              type="text"
+              title={config.title}
+              className={`${styles.controlItem} ${activeButtons[type] ? styles.activeControlItem : ''}`}
+              icon={config.icon}
+              onClick={() => toggleActive(type)}
+            />
+          );
+        })}
       </div>
     </div>
   );

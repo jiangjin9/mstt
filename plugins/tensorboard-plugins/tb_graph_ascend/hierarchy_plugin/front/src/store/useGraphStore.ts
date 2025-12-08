@@ -56,6 +56,9 @@ export interface GraphStoreType {
 
     transform: { x: number; y: number; scale: number };
 
+    isShowNpuMiniMap: boolean;
+    isShowBenchMiniMap: boolean;
+
 
     setMessageApi: (messageApi: any) => void;
 
@@ -73,6 +76,9 @@ export interface GraphStoreType {
     }) => void;
 
     setTransform: (transform: { x: number; y: number; scale: number }) => void;
+
+    setIsShowNpuMiniMap: (isShow: boolean) => void;
+    setIsShowBenchMiniMap: (isShow: boolean) => void;
 
     updateCurrentMetaFileByDir: (dir: string) => void;
 
@@ -113,6 +119,9 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
     microStepOptions: [],
     transform: { x: 36, y: 72, scale: 1.8 },
 
+    isShowNpuMiniMap: true,
+    isShowBenchMiniMap: true,
+
     getCurrentMetaData: () => {
         const currentMetaData = {
             run: get().currentMetaDir,
@@ -143,6 +152,9 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
     }) => set({ hightLightMatchedNode }),
 
     setTransform: (transform: { x: number; y: number; scale: number }) => set({ transform }),
+
+    setIsShowNpuMiniMap: (isShow: boolean) => set({ isShowNpuMiniMap: isShow }),
+    setIsShowBenchMiniMap: (isShow: boolean) => set({ isShowBenchMiniMap: isShow }),
 
     updateCurrentMetaFileByDir: (dir: string) => {
         const type = get().fileInfoList?.data?.[dir]?.type as GraphStoreType['currentMetaFileType'];

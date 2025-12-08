@@ -39,6 +39,9 @@ const Hierarchy = (params: HierarchyProps) => {
   const getCurrentSelection = useGraphStore((state) => state.getCurrentMetaData);
   const hightLightMatchedNode = useGraphStore((state) => state.hightLightMatchedNode);
   const setHightLightMatchedNode = useGraphStore((state) => state.setHightLightMatchedNode);
+  const isShowNpuMiniMap = useGraphStore((state) => state.isShowNpuMiniMap);
+  const isShowBenchMiniMap = useGraphStore((state) => state.isShowBenchMiniMap);
+  // 局部状态
   const [transform, setTransform] = useState({ x: 36, y: 72, scale: 1.8 });
 
   // 使用自定义 Hook
@@ -56,20 +59,26 @@ const Hierarchy = (params: HierarchyProps) => {
     getCurrentSelection,
     setHightLightMatchedNode,
   });
+  const isShowMiniMap =
+    (graphType === GRAPH_TYPE.NPU && isShowNpuMiniMap) ||
+    (graphType === GRAPH_TYPE.BENCH && isShowBenchMiniMap) ||
+    (graphType === GRAPH_TYPE.SINGLE && isShowNpuMiniMap);
 
   return (
     <div style={{ position: 'relative', height: '100%', width: '100%' }}>
-      <div className="mini-map">
-        <MiniMap
-          colors={colors}
-          transform={transform}
-          setTransform={setTransform}
-          graphType={graphType}
-          graph={graphRef.current}
-          container={containerRef.current}
-          hierarchyObject={hierarchyObjectRef.current}
-        />
-      </div>
+      {isShowMiniMap && (
+        <div className="mini-map">
+          <MiniMap
+            colors={colors}
+            transform={transform}
+            setTransform={setTransform}
+            graphType={graphType}
+            graph={graphRef.current}
+            container={containerRef.current}
+            hierarchyObject={hierarchyObjectRef.current}
+          />
+        </div>
+      )}
       <Spin spinning={expanding} wrapperClassName={'hierarchy-spin'}>
         <div className="board-content " style={{ height: '100%', width: '100%' }}>
           <svg id="graph" ref={graphRef} style={{ height: '100%', width: '100%' }}>

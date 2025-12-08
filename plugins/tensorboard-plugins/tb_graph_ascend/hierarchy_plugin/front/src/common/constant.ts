@@ -40,6 +40,14 @@ export enum BUILD_STEP {
     BUILD_FAILED = 4, // 构建失败
 }
 
+export enum ControlButton {
+    NPU_MAP = 'NPU_MAP',
+    Bench_MAP = 'Bench_MAP',
+    MATCH_SYNC = 'MATCH_SYNC',
+    PROFILE = 'PROFILE',
+    EXPAND = 'EXPAND',
+}
+
 export const NPU_PREFIX = 'N___';
 
 export const BENCH_PREFIX = 'B___';
