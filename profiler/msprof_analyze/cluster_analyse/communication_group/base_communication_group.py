@@ -35,6 +35,7 @@ class BaseCommunicationGroup:
         self.analysis_mode = params.get(Constant.ANALYSIS_MODE)
         self.rank_comm_dir_dict = {}
         self.p2p_link = []
+        self.p2p_group_dict = defaultdict(set)
         self.collective_group_dict = defaultdict(set)
         self.p2p_comm_group = []
         self.communication_group = {}
@@ -135,6 +136,7 @@ class BaseCommunicationGroup:
 
     def collect_comm_data(self):
         comm_data_dict = {
+            Constant.P2P_GROUP: self.p2p_group_dict,
             Constant.COLLECTIVE_GROUP: self.collective_group_dict,
             Constant.COMMUNICATION_OPS: self.communication_ops,
             Constant.MATRIX_OPS: self.matrix_ops,
