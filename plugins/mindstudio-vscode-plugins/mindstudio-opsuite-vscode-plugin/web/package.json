@@ -5,15 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build:link": "vue-tsc -b && vite build --mode link",
-    "build:config": "vue-tsc -b && vite build --mode config",
-    "build:board": "vue-tsc -b && vite build --mode board",
+    "build": "vue-tsc -b --noEmit && vite build",
+    "build:link": "vue-tsc -b --noEmit && vite build --mode link",
+    "build:config": "vue-tsc -b --noEmit && vite build --mode config",
+    "build:board": "vue-tsc -b --noEmit && vite build --mode board",
     "preview": "vite preview"
   },
   "dependencies": {
     "ant-design-vue": "^4.2.6",
     "axios": "^1.13.2",
-    "vite-plugin-html": "^3.2.2",
     "vue": "^3.5.22"
   },
   "devDependencies": {
@@ -24,8 +24,6 @@
     "less-loader": "^12.3.0",
     "typescript": "~5.9.3",
     "vite": "npm:rolldown-vite@7.1.14",
-    "vite-plugin-singlefile": "^2.3.0",
-    "vite-plugin-static-copy": "^3.1.4",
     "vue-tsc": "^3.1.0"
   },
   "overrides": {
