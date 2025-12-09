@@ -9,8 +9,8 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import { ServiceManager } from './class/serviceManager';
-import { WebviewProvider } from './class/webviewProvider'; 3
-import OpsOption from './class/OpsOption'
+import { WebviewProvider } from './class/webviewProvider';
+
 
 /**
  * 插件激活入口函数

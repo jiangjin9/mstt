@@ -3,7 +3,7 @@
   "displayName": "MindStudio Opsuite",
   "description": "A comprehensive operations suite for MindStudio",
   "publisher": "huawei",
-  "version": "1.0.59",
+  "version": "1.0.46",
   "engines": {
     "vscode": "^1.80.0"
   },
@@ -15,8 +15,7 @@
     "ms-vscode-remote.remote-ssh"
   ],
   "activationEvents": [
-    "onView:pluginSidebar",
-    "workspaceContains:package.json"
+    "onStartupFinished"
   ],
   "contributes": {
     "viewsContainers": {
@@ -75,6 +74,10 @@
       "explorer/context": [
         {
           "command": "mindstudio-opsuite.open",
+          "group": "navigation"
+        },
+        {
+          "command": "mindstudio-opsuite.createOps",
           "group": "navigation"
         },
         {
@@ -146,11 +149,20 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p .",
+    "compile": "tsc -p . & npm run copy-web-output",
     "watch": "tsc -watch -p .",
     "package": "vsce package",
     "lint": "eslint plugin/src --ext ts",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "copy-web-output": "tsx ./scripts/copy-web-output.ts"
+  },
+  "dependencies": {
+    "ssh2": "^1.17.0",
+    "node-ssh": "^13.2.1",
+    "archiver": "^7.0.1",
+    "@types/archiver": "^7.0.0",
+    "@types/ssh2": "^1.15.5",
+    "axios": "^1.13.2"
   },
   "dependencies": {
     "ssh2": "^1.17.0",

@@ -14,9 +14,12 @@ ops_bp = Blueprint('ops', __name__)
 @ops_bp.route('', methods=['POST'])
 def generate_structure():
     data = request.get_json()
-    if not data or 'project_id' not in data or 'ops_prototype_file' not in data:
-        raise InValidRequestException('request body must contain project_id, ops_prototype_file')
+    if not data or 'project_id' not in data:
+        raise InValidRequestException('request body must contain project_id')
+
+    # 参数的具体校验交给 Service 层的 Pydantic Model
     op_id = ops.generate_structure(data)
+
     return {
         'code': 0,
         'data': op_id,
@@ -32,6 +35,18 @@ def get_ops():
     return {
         'code': 0,
         'data': op_list,
+        'message': 'success'
+    }
+
+
+@ops_bp.route('/<project_id>/<op_name>', methods=['DELETE'])
+def delete_ops(project_id, op_name):
+    if not project_id or not op_name:
+        raise InValidRequestException('request body is invalid')
+    delete_count = ops.delete_ops(project_id, op_name)
+    return {
+        'code': 0,
+        'data': delete_count,
         'message': 'success'
     }
 

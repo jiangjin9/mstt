@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "build": "vue-tsc -b --noEmit && vite build",
     "build:link": "vue-tsc -b && vite build --mode link",
     "build:config": "vue-tsc -b && vite build --mode config",
     "build:home": "vue-tsc -b && vite build --mode home",
@@ -15,7 +16,6 @@
   "dependencies": {
     "ant-design-vue": "^4.2.6",
     "axios": "^1.13.2",
-    "vite-plugin-html": "^3.2.2",
     "vue": "^3.5.22"
   },
   "devDependencies": {
