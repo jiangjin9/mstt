@@ -1391,6 +1391,7 @@ class TrainerMon:
         if self.enable_megatron:
             return
 
+        # default hook weights
         self._hook_weights()
 
     def _patch_fsdp_post_backward_hook(self):
