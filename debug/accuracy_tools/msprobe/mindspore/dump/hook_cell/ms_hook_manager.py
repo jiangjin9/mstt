@@ -208,3 +208,34 @@ class MindsporeHookManager(BaseHookManager):
                 self.restore_gc_state(original_state)
 
         return backward_pre_hook
+
+    def _register_param_hook(self, name, module, params_dict):
+        ori_name = name.rsplit(Const.SEP, 2)[0]
+        grad_name = ori_name + Const.SEP + Const.PARAMS_GRAD
+        # 首次执行前向hook时，添加params_grad_name属性，并注册参数hook
+        setattr(module, 'params_grad_name', grad_name)
+        # data_mode为forward时，不注册参数hook
+        if not (Const.FORWARD in self.config.data_mode and Const.BACKWARD not in self.config.data_mode):
+            for param_name, param in params_dict.items():
+                if param.requires_grad:
+                    name = ori_name + Const.SEP + param_name
+                    old_handle = BaseHookManager.hook_handle_dict.get(name)
+                    if old_handle and hasattr(old_handle, "remove"):
+                        old_handle.remove()
+                    handle = param.register_hook(self._build_grad_hook(ori_name, param_name))
+                    BaseHookManager.hook_handle_dict[name] = handle
+
+    def _build_grad_hook(self, ori_name, param_name):
+        def hook_fn(grad):
+            tid = threading.get_ident()
+            if not self._should_execute_hook(Const.MODULE, tid):
+                return
+            with ThreadSafe():
+                original_state = self.ensure_gc_enabled()
+                BaseHookManager.inner_switch[tid] = True
+                self.data_collector.params_data_collect(ori_name, param_name, self._pid, grad)
+                BaseHookManager.inner_switch[tid] = False
+                self.restore_gc_state(original_state)
+            return
+
+        return hook_fn
