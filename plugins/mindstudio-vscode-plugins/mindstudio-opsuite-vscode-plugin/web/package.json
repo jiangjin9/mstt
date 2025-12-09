@@ -8,6 +8,8 @@
     "build": "vue-tsc -b --noEmit && vite build",
     "build:link": "vue-tsc -b --noEmit && vite build --mode link",
     "build:config": "vue-tsc -b --noEmit && vite build --mode config",
+    "build:home": "vue-tsc -b --noEmit && vite build --mode home",
+    "build:welcome": "vue-tsc --noEmit -b && vite build --mode welcome",
     "preview": "vite preview"
   },
   "dependencies": {

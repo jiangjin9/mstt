@@ -18,6 +18,25 @@
     "onStartupFinished"
   ],
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "mindstudio-opssuite-vscode-plugin",
+          "title": "算子一站式交付平台",
+          "icon": "resources/homeIcon.svg"
+
+        }
+      ]
+    },
+    "views": {
+      "mindstudio-opssuite-vscode-plugin":[
+        {
+          "id": "pluginSidebar",
+          "name": "功能列表",
+          "type": "webview"
+        }
+      ]
+    },
     "commands": [
       {
         "command": "mindstudio-opsuite.open",
@@ -30,6 +49,10 @@
       {
         "command": "mindstudio-opsuite.config",
         "title": "配置"
+      },
+      {
+        "command": "mindstudio-opsuite.leftNaV",
+        "title": "左侧菜单配置"
       },
       {
         "command": "mindstudio-opsuite.createOps",
