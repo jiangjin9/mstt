@@ -50,6 +50,7 @@ def generate_rl_timeline(
     save_html(fig, output_dir, output_filename)
     return fig
 
+
 def load_and_preprocess(input_csv: str) -> tuple[pd.DataFrame, float]:
     df = pd.read_csv(input_csv)
 
@@ -84,6 +85,7 @@ def load_and_preprocess(input_csv: str) -> tuple[pd.DataFrame, float]:
     df["Duration"] = df["Finish"] - df["Start"]
     return df, t0
 
+
 def merge_short_events(df: pd.DataFrame, threshold_ms: float = 10.0) -> pd.DataFrame:
     def _merge_group(g: pd.DataFrame) -> pd.DataFrame:
         short = g[g["Duration"] < threshold_ms]
@@ -106,6 +108,7 @@ def merge_short_events(df: pd.DataFrame, threshold_ms: float = 10.0) -> pd.DataF
         .reset_index(drop=True)
     )
 
+
 def downsample_if_needed(
     df: pd.DataFrame,
     max_records: int = 5000,
@@ -126,6 +129,7 @@ def downsample_if_needed(
         .apply(_sample_domain)
         .reset_index(drop=True)
     )
+
 
 def build_y_mappings(df: pd.DataFrame):
     df["Y_Label"] = df["Roll"] + " - Rank " + df["Rank ID"].astype(str)
@@ -153,6 +157,7 @@ def build_y_mappings(df: pd.DataFrame):
         "by_rank": mapping_by_rank,
         "bar_height": bar_height,
     }, y_axis_spacing
+
 
 def build_traces(df: pd.DataFrame, y_mapping: dict):
     unique_domains = df["Domain"].unique()
@@ -184,6 +189,7 @@ def build_traces(df: pd.DataFrame, y_mapping: dict):
         traces.append(trace)
     return traces
 
+
 @dataclass
 class FigureConfig:
     title_prefix: str
@@ -198,6 +204,7 @@ class FigureConfig:
     margin_right: int = 50
     margin_top: int = 80
     margin_bottom: int = 50
+
 
 def assemble_figure(traces: List[go.Bar], df: pd.DataFrame, cfg: FigureConfig) -> go.Figure:
     max_time = df["Finish"].max()
@@ -294,6 +301,7 @@ def assemble_figure(traces: List[go.Bar], df: pd.DataFrame, cfg: FigureConfig) -
         ],
     )
     return fig
+
 
 def save_html(fig: go.Figure, output_dir: str, output_filename: str):
     PathManager.make_dir_safety(output_dir)
