@@ -3,7 +3,7 @@
   "displayName": "MindStudio Opsuite",
   "description": "A comprehensive operations suite for MindStudio",
   "publisher": "huawei",
-  "version": "1.0.54",
+  "version": "1.0.59",
   "engines": {
     "vscode": "^1.80.0"
   },
@@ -56,6 +56,11 @@
         "title": "左侧菜单配置"
       },
       {
+        "command": "mindstudio-opsuite.newPrototype",
+        "title": "新建算子原型定义文件",
+        "icon": "resources/homeIconW.svg"
+      },
+      {
         "command": "mindstudio-opsuite.createOps",
         "title": "新建算子原型文件",
         "icon": "plugin/icon/ops.svg"
@@ -79,8 +84,13 @@
       ],
       "view/title": [
         {
-          "command": "mindstudio-opsuite.createOps",
-          "group": "navigation"
+          "command": "mindstudio-opsuite.newPrototype",
+          "group": "navigation",
+          "when": "view == workbench.explorer.fileView",
+          "icon": {
+            "light": "resources/homeIconW.svg",
+            "dark": "resources/homeIconW.svg"
+          }
         }
       ],
       "editor/title": [

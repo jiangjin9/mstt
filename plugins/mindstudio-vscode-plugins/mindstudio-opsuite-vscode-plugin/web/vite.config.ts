@@ -91,6 +91,27 @@ export default defineConfig(({ mode }) => {
     }]
   }
 
+  if (mode === 'newPrototype') {
+    rollupOptions = {
+      input: {
+        Config: 'src/views/newPrototype/newPrototype.html'
+      }
+    }
+    createHtmlPluginOptions = {
+      entry: path.join(__dirname, 'src/views/newPrototype/main.ts'),
+      filename: 'newPrototype.html',
+      template: 'src/views/newPrototype/newPrototype.html',
+      data: {
+        basePath: './'
+      }
+    }
+
+    targets = [{
+      src: 'dist/src/views/newPrototype/newPrototype.html',
+       dest: '../../out/web'
+    }]
+  }
+
   return {
     resolve: {
       alias: {

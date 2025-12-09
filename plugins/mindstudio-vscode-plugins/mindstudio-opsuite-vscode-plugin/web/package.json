@@ -9,6 +9,7 @@
     "build:config": "vue-tsc -b && vite build --mode config",
     "build:home": "vue-tsc -b && vite build --mode home",
     "build:welcome": "vue-tsc -b && vite build --mode welcome",
+    "build:newPrototype": "vue-tsc -b && vite build --mode newPrototype",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -26,6 +26,11 @@ export function activate(context: vscode.ExtensionContext) {
     // 初始化配置页面的Webview
     const configProvider = new WebviewProvider(context, serviceManager);
 
+    // 初始化配置页面的Webview
+    const configWelcomeProvider = new WebviewProvider(context, serviceManager);
+    // 初始化配置页面的Webview
+    const configNewPrototypeProvider = new WebviewProvider(context, serviceManager);
+
     const opsOption = new OpsOption(context)
 
     // 注册打开Opsuite命令
@@ -42,7 +47,12 @@ export function activate(context: vscode.ExtensionContext) {
     
     // 注册打开欢迎页命令
     const welcomeCommand = vscode.commands.registerCommand('mindstudio-opsuite.welcome', async () => {
-        configProvider.show('Welcome');
+        configWelcomeProvider.show('Welcome');
+    });
+
+    // 注册打开欢迎页命令
+    const newPrototypeCommand = vscode.commands.registerCommand('mindstudio-opsuite.newPrototype', async () => {
+        configNewPrototypeProvider.show('newPrototype');
     });
 
     // 注册新建算子原型文件命令
@@ -85,7 +95,7 @@ export function activate(context: vscode.ExtensionContext) {
     });
 
     configProvider.showLeftPage('Home');
-
+    
     vscode.commands.executeCommand('mindstudio-opsuite.welcome');
     context.subscriptions.push(buttonCommand, button);
 
@@ -96,4 +106,5 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(createCommand);
     context.subscriptions.push(serviceManager);
     context.subscriptions.push(welcomeCommand);
+    context.subscriptions.push(newPrototypeCommand);
 }

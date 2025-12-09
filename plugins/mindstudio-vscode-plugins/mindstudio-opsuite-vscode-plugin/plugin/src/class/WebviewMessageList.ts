@@ -42,6 +42,12 @@ const webviewMessageList: messageItem[] = [
         }
     },
     {
+        command: 'startLinkCreateOps',
+        callback: (message: any, that: any) => {
+            vscode.commands.executeCommand('mindstudio-opsuite.createOps');
+        }
+    },
+    {
         command: 'openLinkWebviewPanel',
         callback: (message: any, that: any) => {
             vscode.commands.executeCommand('mindstudio-opsuite.open');
