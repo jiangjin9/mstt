@@ -25,6 +25,7 @@ from msprof_analyze.prof_common.logger import get_logger
 from msprof_analyze.prof_common.file_manager import FileManager
 from msprof_analyze.cluster_analyse.common_func.excel_utils import ExcelUtils
 from msprof_analyze.cluster_analyse.recipes.cluster_display import RLAnalysisChart
+from msprof_analyze.cluster_analyse.recipes.rl_analysis.rl_generate_html import generate_rl_timeline
 
 logger = get_logger()
 
@@ -44,6 +45,7 @@ class RlAnalysis(BaseRecipeAnalysis):
     EVENT_STATISTIC_FILE = "rl_event_statistic.xlsx"
     EVENT_SUMMARY_FILE = "rl_event_summary.csv"
     TIMELINE_THUMBNAIL_FILE = "rl_timeline_thumbnail.png"
+    TIMELINE_THUMBNAIL_FILE_HTML = "rl_timeline.html"
 
     # Excel configuration
     EXCEL_SHEET_NAME = "Rl Event Statistic"
@@ -67,6 +69,7 @@ class RlAnalysis(BaseRecipeAnalysis):
         self.generate_rl_event_statistic()
         self.generate_rl_event_summary()
         self.generate_timeline_thumbnail()
+        self.generate_timeline_html()
         if self._export_type == Constant.DB:
             self.save_db()
         elif self._export_type == Constant.NOTEBOOK:
@@ -171,6 +174,12 @@ class RlAnalysis(BaseRecipeAnalysis):
     def generate_timeline_thumbnail(self):
         output_path = os.path.join(self.output_path, self.TIMELINE_THUMBNAIL_FILE)
         RLAnalysisChart(self.events_summary).plot_timeline_thumbnail(output_path=output_path)
+
+    def generate_timeline_html(self):
+        input_csv = os.path.join(self.output_path, self.EVENT_SUMMARY_FILE)
+        generate_rl_timeline(
+            input_csv=input_csv, output_dir=self.output_path, output_filename=self.TIMELINE_THUMBNAIL_FILE_HTML
+        )
 
     def save_notebook(self):
         """Save results in notebook format"""
