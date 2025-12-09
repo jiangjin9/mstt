@@ -456,12 +456,14 @@ export const useHierarchyGraph = ({
   const bindEventListener = (container: SVGGElement, graph: SVGSVGElement) => {
     const cleanDragEvent = bindDragEvent(container, graph);
     const cleanWheelEvent = bindWheelEvent(container, graph);
+    const cleanFitScreenEvent = bindFitScreenEvent(container);
     const cleanSelectedNodeEvent = bindSelectedNodeEvent(container);
     const cleanBindKeyboardEvent = bindKeyboardEvent(container, graph);
     const cleanChangeNodeExpandStateEvent = bindChangeNodeExpandStateEvent(container, graph);
     return () => {
       cleanDragEvent();
       cleanWheelEvent();
+      cleanFitScreenEvent();
       cleanSelectedNodeEvent();
       cleanBindKeyboardEvent();
       cleanChangeNodeExpandStateEvent();
@@ -482,6 +484,17 @@ export const useHierarchyGraph = ({
     container.addEventListener('click', throttleSelectNodeEvent);
     return () => {
       container.removeEventListener('click', throttleSelectNodeEvent);
+    };
+  };
+
+  const bindFitScreenEvent = (container: SVGGElement) => {
+    const onFitScreenEvent = (event: any) => {
+      event.preventDefault();
+      updateTransform(container as unknown as HTMLElement, { x: 0, y: 1, scale: 1 });
+    };
+    document.addEventListener('fitScreen', onFitScreenEvent);
+    return () => {
+      document.removeEventListener('fitScreen', onFitScreenEvent);
     };
   };
 

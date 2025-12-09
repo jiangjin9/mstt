@@ -58,7 +58,13 @@ const BoardHeader = () => {
         break;
 
       case ControlButton.EXPAND:
-        break;
+        const changeMatchNodeExpandState = new CustomEvent('fitScreen', {
+          detail: {},
+          bubbles: true, // 允许事件冒泡
+          composed: true, // 允许跨 Shadow DOM 边界
+        });
+        document.dispatchEvent(changeMatchNodeExpandState);
+        return;
 
       default:
         break;
@@ -75,7 +81,7 @@ const BoardHeader = () => {
     [ControlButton.Bench_MAP]: { icon: <PicRightOutlined /> },
     [ControlButton.MATCH_SYNC]: { icon: <PlusSquareOutlined /> },
     [ControlButton.PROFILE]: { icon: <ProfileOutlined /> },
-    [ControlButton.EXPAND]: { icon: <CompressOutlined /> },
+    [ControlButton.EXPAND]: { icon: <CompressOutlined style={{ fontSize: 14, fontWeight: 700 }} /> },
   };
   return (
     <div className={styles.boardHeader}>
