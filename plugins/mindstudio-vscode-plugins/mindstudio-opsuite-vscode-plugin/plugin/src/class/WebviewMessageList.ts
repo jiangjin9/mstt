@@ -17,6 +17,7 @@ import { ServerInfoUtil } from './ServerInfoUtil';
 import OpsOption from './OpsOption'
 
 
+const tempObj = {currentActiveConfig: ''}
 
 export interface messageItem {
     command: string;
@@ -69,13 +70,40 @@ const webviewMessageList: messageItem[] = [
             });
         }
     },
-    {
-        command: 'vscodeGetBuildConfig',
+        {
+        command: 'vscodeGetProjectIdBoard',
         callback: async (message: any, that: any) => {
             const opsOption = new OpsOption(that.context);
             await opsOption.init();
+            that._view.webview.postMessage({
+                command: 'iframeSetProjectId',
+                data: opsOption.projectId
+            });
+        }
+    },
+    {
+        command: 'vscodeGetBuildConfig',
+        callback: async (message: any, that: any) => {
+            console.log('vscodeGetBuildConfig--------------')
+            const opsOption = new OpsOption(that.context);
+            await opsOption.init();
             const configData = await opsOption.getConfigData()
+            console.log('vscodeGetBuildConfig--------------', configData)
             that.panel.webview.postMessage({
+                command: 'iframeSetBuildConfigItem',
+                data: JSON.stringify(configData.data)
+            });
+        }
+    },
+        {
+        command: 'vscodeGetBuildConfigBoard',
+        callback: async (message: any, that: any) => {
+            console.log('vscodeGetBuildConfigBoard--------------')
+            const opsOption = new OpsOption(that.context);
+            await opsOption.init();
+            const configData = await opsOption.getConfigData()
+            console.log('vscodeGetBuildConfig--------------', configData)
+            that._view.webview.postMessage({
                 command: 'iframeSetBuildConfigItem',
                 data: JSON.stringify(configData.data)
             });
@@ -298,7 +326,42 @@ const webviewMessageList: messageItem[] = [
 
 
         }
-    }
+    },
+    {
+        command: 'vscodeOpenConfig',
+        callback: async (msg: any, that: any) => {
+            tempObj.currentActiveConfig = msg.message.data
+            await vscode.commands.executeCommand('mindstudio-opsuite.config')
+        }
+    },
+        {
+        command: 'vscodeGetActiveConfig',
+        callback: async (message: any, that: any) => {
+            that.panel.webview.postMessage({
+                command: 'getActiveConfig',
+                data: tempObj.currentActiveConfig
+            });
+        }
+    },
+
+        {
+        command: 'vscodeBuildOp',
+        callback: async (msg: any, that: any) => {
+            const data = msg.message.data;
+            const opsOption = new OpsOption(that.context);
+            await opsOption.init();
+            await opsOption.startBuild(data)
+        }
+    },
+        {
+        command: 'vscodeBuildExample',
+        callback: async (msg: any, that: any) => {
+            const data = msg.message.data;
+            const opsOption = new OpsOption(that.context);
+            await opsOption.init();
+            await opsOption.startBuildExample(data)
+        }
+    },
 ]
 
 export default webviewMessageList;

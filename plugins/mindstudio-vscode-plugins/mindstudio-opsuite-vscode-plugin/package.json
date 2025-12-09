@@ -106,7 +106,24 @@
         "label": "opsDebug",
         "icon": "plugin/icon/debug.svg"
       }
-    ]
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "custom-sidebar",
+          "title": "我的工具"
+        }
+      ]
+    },
+    "views": {
+      "custom-sidebar": [
+        {
+          "id": "customSidebarView",
+          "name": "操作面板",
+          "type": "webview"
+        }
+      ]
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
