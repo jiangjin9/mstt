@@ -24,10 +24,30 @@ export default defineConfig(({ mode }) => {
 
     targets = [{
       src: 'dist/src/views/Link/Link.html',
-      dest: '../out'
+      dest: '../../out/web'
     }]
 
   }
+
+  if (mode === 'board') {
+    rollupOptions = {
+      input: {
+        Board: 'src/views/Board/Board.html',
+      }
+    }
+
+    createHtmlPluginOptions = {
+      entry: path.join(__dirname, 'src/views/Board/main.ts'),
+      filename: 'Board.html',
+      template: 'src/views/Board/Board.html',
+    }
+
+    targets = [{
+      src: 'dist/src/views/Board/Board.html',
+      dest: '../../out/web'
+    }]
+  }
+
   if (mode === 'config') {
     rollupOptions = {
       input: {
@@ -45,7 +65,7 @@ export default defineConfig(({ mode }) => {
 
     targets = [{
       src: 'dist/src/views/Config/Config.html',
-       dest: '../out'
+      dest: '../../out/web'
     }]
   }
   return {

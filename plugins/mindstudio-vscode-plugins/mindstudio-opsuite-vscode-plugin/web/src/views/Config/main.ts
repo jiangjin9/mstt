@@ -68,3 +68,6 @@ console.log(JSON.stringify(window?.chrome) !== '{}')
 if (JSON.stringify(window?.chrome) !== '{}') {
     init()
 }
+
+// init()
+// isInitRun = true

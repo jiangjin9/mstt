@@ -7,6 +7,7 @@
     "dev": "vite",
     "build:link": "vue-tsc -b && vite build --mode link",
     "build:config": "vue-tsc -b && vite build --mode config",
+    "build:board": "vue-tsc -b && vite build --mode board",
     "preview": "vite preview"
   },
   "dependencies": {

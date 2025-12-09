@@ -9,9 +9,9 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import { ServiceManager } from './class/serviceManager';
-import { WebviewProvider } from './class/webviewProvider'; 3
+import { WebviewProvider } from './class/webviewProvider';
 import OpsOption from './class/OpsOption'
-
+import { CustomSidebarProvider } from './class/CustomSidebarProvider';
 
 
 /**
@@ -89,4 +89,22 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(ConfigCommand);
     context.subscriptions.push(createCommand);
     context.subscriptions.push(serviceManager);
+
+    // 创建侧边栏提供者
+    const sidebarProvider = new CustomSidebarProvider(context);
+    
+    // 注册WebView视图
+    const sidebarView = vscode.window.registerWebviewViewProvider(
+        CustomSidebarProvider.viewType,
+        sidebarProvider,
+        {
+            webviewOptions: {
+                retainContextWhenHidden: true // WebView隐藏时保持状态
+            }
+        }
+    );
+    
+    context.subscriptions.push(
+        sidebarView,
+    );
 }
