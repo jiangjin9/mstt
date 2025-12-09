@@ -58,6 +58,7 @@ export interface GraphStoreType {
 
   isShowNpuMiniMap: boolean;
   isShowBenchMiniMap: boolean;
+  isSyncExpand: boolean;
 
   setMessageApi: (messageApi: any) => void;
 
@@ -78,6 +79,7 @@ export interface GraphStoreType {
 
   setIsShowNpuMiniMap: (isShow: boolean) => void;
   setIsShowBenchMiniMap: (isShow: boolean) => void;
+  setIsSyncExpand: (isSync: boolean) => void;
 
   updateCurrentMetaFileByDir: (dir: string) => void;
 
@@ -119,6 +121,7 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
 
   isShowNpuMiniMap: true,
   isShowBenchMiniMap: true,
+  isSyncExpand: true,
 
   getCurrentMetaData: () => {
     const currentMetaData = {
@@ -152,6 +155,7 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
 
   setIsShowNpuMiniMap: (isShow: boolean) => set({ isShowNpuMiniMap: isShow }),
   setIsShowBenchMiniMap: (isShow: boolean) => set({ isShowBenchMiniMap: isShow }),
+  setIsSyncExpand: (isSync: boolean) => set({ isSyncExpand: isSync }),
 
   updateCurrentMetaFileByDir: (dir: string) => {
     const type = get().fileInfoList?.data?.[dir]?.type as GraphStoreType['currentMetaFileType'];

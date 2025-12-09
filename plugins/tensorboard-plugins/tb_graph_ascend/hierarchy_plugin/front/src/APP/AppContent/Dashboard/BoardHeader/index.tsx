@@ -29,23 +29,20 @@ import useGraphStore from '../../../../store/useGraphStore';
 const BoardHeader = () => {
   const setIsShowNpuMiniMap = useGraphStore((state) => state.setIsShowNpuMiniMap);
   const setIsShowBenchMiniMap = useGraphStore((state) => state.setIsShowBenchMiniMap);
+  const setIsSyncExpand = useGraphStore((state) => state.setIsSyncExpand);
   // 使用枚举作为 key 的状态对象
   const [activeButtons, setActiveButtons] = useState<Record<ControlButton, boolean>>({
     [ControlButton.NPU_MAP]: true,
     [ControlButton.Bench_MAP]: true,
-    [ControlButton.MATCH_SYNC]: false,
+    [ControlButton.MATCH_SYNC]: true,
     [ControlButton.PROFILE]: false,
     [ControlButton.EXPAND]: false,
   });
 
   const toggleActive = (type: ControlButton) => {
     const newActive = !activeButtons[type];
-    console.log(type, newActive);
-
-    // 👇 为每个按钮执行自定义操作
     switch (type) {
       case ControlButton.NPU_MAP:
-        console.log(newActive ? '打开NPU图' : '关闭NPU图');
         setIsShowNpuMiniMap(newActive);
         break;
 
@@ -54,25 +51,18 @@ const BoardHeader = () => {
         break;
 
       case ControlButton.MATCH_SYNC:
-        console.log('添加新项');
-
+        setIsSyncExpand(newActive);
         break;
 
       case ControlButton.PROFILE:
-        console.log(newActive ? '打开用户资料' : '关闭用户资料');
         break;
 
       case ControlButton.EXPAND:
-        console.log(newActive ? '全屏展开' : '恢复窗口');
         break;
 
       default:
         break;
     }
-
-    // 更新激活状态（如果某些按钮不需要状态，可跳过）
-    // 例如 ADD_ITEM 可能不需要记住状态：
-
     setActiveButtons((prev) => ({
       ...prev,
       [type]: newActive,

@@ -51,6 +51,7 @@ const Hierarchy = (params: HierarchyProps) => {
     graphType,
     messageApi,
     selectedNode,
+
     currentMetaDir,
     currentMetaFile,
     hightLightMatchedNode,
@@ -90,4 +91,4 @@ const Hierarchy = (params: HierarchyProps) => {
   );
 };
 
-export default memo(Hierarchy);
+export default Hierarchy;

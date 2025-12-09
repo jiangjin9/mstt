@@ -57,7 +57,7 @@ import {
   parseTransform,
 } from '../../..//../../common/utils';
 import { requestChangeNodeExpandState } from '../../..//../../api/board';
-
+import useGraphStore from '../../../../../store/useGraphStore';
 interface UseHierarchyGraphProps {
   graphType: GRAPH_TYPE;
   currentMetaDir: string | null;
@@ -369,7 +369,6 @@ export const useHierarchyGraph = ({
         [graphType === GRAPH_TYPE.NPU ? GRAPH_TYPE.BENCH : GRAPH_TYPE.NPU]: matchedNodesName,
       });
     }
-    //this.set('hightLightNodeName', selectedNode); // 设置高亮节点
   };
 
   const changeNodeExpandState = async (nodeInfo: { nodeName: string; nodeType: GraphType }) => {
@@ -431,6 +430,23 @@ export const useHierarchyGraph = ({
   ) => {
     setTransform(transform);
     changeGraphPosition(container, transform.x, transform.y, transform.scale, duration);
+  };
+  const findMatchedNodeName = (tempSelectedNode: string) => {
+    let nodeName = tempSelectedNode?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '');
+    const hierarchyObject = hierarchyObjectRef.current;
+    let selectedNode = hierarchyObject[nodeName];
+    while (isEmpty(selectedNode?.matchedNodeLink) && selectedNode?.parentNode) {
+      nodeName = selectedNode.parentNode?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '');
+      selectedNode = hierarchyObject[nodeName];
+    }
+    if (!isEmpty(selectedNode?.matchedNodeLink)) {
+      let matchedNodeName = selectedNode.matchedNodeLink[selectedNode.matchedNodeLink.length - 1];
+      const matchedPrefix = graphType === 'NPU' ? BENCH_PREFIX : NPU_PREFIX;
+      matchedNodeName = matchedNodeName.startsWith(matchedPrefix) ? matchedNodeName : matchedPrefix + matchedNodeName; // 加上前缀
+      return { matchedNodeName, selectedNode };
+    } else {
+      return { matchedNodeName: '', selectedNode: {} as HierarchyNodeType };
+    }
   };
 
   // ======================
@@ -503,22 +519,22 @@ export const useHierarchyGraph = ({
       await changeNodeExpandState(nodeInfo);
       needChangeNodeCenter.current = true;
       // 如果是点击展开，触发同步展开事件，通知展开对应节点
-      //   if (isClickGraph && this.isSyncExpand && this.graphType !== 'Single') {
-      //     const findRes = this.findMatchedNodeName(nodeName);
-      //     const changeMatchNodeExpandState = new CustomEvent('changeMatchNodeExpandState', {
-      //       detail: {
-      //         nodeName: findRes.matchedNodeName, // 通知通信图展开对应节点
-      //         nodeExpandState: findRes?.selectedNode?.expand,
-      //         graphType: this.graphType,
-      //       },
-      //       bubbles: true, // 允许事件冒泡
-      //       composed: true, // 允许跨 Shadow DOM 边界
-      //     });
-      //     this.dispatchEvent(changeMatchNodeExpandState);
-      //   }
-      //   const transform = this.changeNodeCenter(nodeName);
-
-      // };
+      const { isSyncExpand } = useGraphStore.getState();
+      console.log('isSyncExpand', isSyncExpand);
+      if (isClickGraph && isSyncExpand && graphType !== 'Single') {
+        const findRes = findMatchedNodeName(nodeName);
+        const changeMatchNodeExpandState = new CustomEvent('changeMatchNodeExpandState', {
+          detail: {
+            nodeName: findRes.matchedNodeName, // 通知通信图展开对应节点
+            nodeExpandState: findRes?.selectedNode?.expand,
+            graphType: graphType,
+          },
+          bubbles: true, // 允许事件冒泡
+          composed: true, // 允许跨 Shadow DOM 边界
+        });
+        container.dispatchEvent(changeMatchNodeExpandState);
+      }
+      changeNodeCenter(nodeName);
     };
     const onDoubleClickGraphEvent = (event: any) => {
       event.preventDefault();
