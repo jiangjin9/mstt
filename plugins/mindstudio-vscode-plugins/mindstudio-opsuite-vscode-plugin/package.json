@@ -18,6 +18,25 @@
     "onStartupFinished"
   ],
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "mindstudio-opssuite-vscode-plugin",
+          "title": "算子一站式交付平台",
+          "icon": "resources/homeIcon.svg"
+
+        }
+      ]
+    },
+    "views": {
+      "mindstudio-opssuite-vscode-plugin":[
+        {
+          "id": "pluginSidebar",
+          "name": "功能列表",
+          "type": "webview"
+        }
+      ]
+    },
     "commands": [
       {
         "command": "mindstudio-opsuite.open",
@@ -30,6 +49,15 @@
       {
         "command": "mindstudio-opsuite.config",
         "title": "配置"
+      },
+      {
+        "command": "mindstudio-opsuite.leftNaV",
+        "title": "左侧菜单配置"
+      },
+      {
+        "command": "mindstudio-opsuite.newPrototype",
+        "title": "新建算子原型定义文件",
+        "icon": "resources/homeIconW.svg"
       },
       {
         "command": "mindstudio-opsuite.createOps",
@@ -51,12 +79,21 @@
         {
           "command": "mindstudio-opsuite.createOps",
           "group": "navigation"
+        },
+        {
+          "command": "mindstudio-opsuite.createOps",
+          "group": "navigation"
         }
       ],
       "view/title": [
         {
-          "command": "mindstudio-opsuite.createOps",
-          "group": "navigation"
+          "command": "mindstudio-opsuite.newPrototype",
+          "group": "navigation",
+          "when": "view == workbench.explorer.fileView",
+          "icon": {
+            "light": "resources/homeIconW.svg",
+            "dark": "resources/homeIconW.svg"
+          }
         }
       ],
       "editor/title": [
@@ -102,6 +139,11 @@
         "id": "extension/opsDebug",
         "label": "opsDebug",
         "icon": "plugin/icon/debug.svg"
+      },
+      {
+        "id": "extension/opsDebug",
+        "label": "opsDebug",
+        "icon": "plugin/icon/debug.svg"
       }
     ]
   },
@@ -113,6 +155,14 @@
     "lint": "eslint plugin/src --ext ts",
     "check-types": "tsc --noEmit",
     "copy-web-output": "tsx ./scripts/copy-web-output.ts"
+  },
+  "dependencies": {
+    "ssh2": "^1.17.0",
+    "node-ssh": "^13.2.1",
+    "archiver": "^7.0.1",
+    "@types/archiver": "^7.0.0",
+    "@types/ssh2": "^1.15.5",
+    "axios": "^1.13.2"
   },
   "dependencies": {
     "ssh2": "^1.17.0",
