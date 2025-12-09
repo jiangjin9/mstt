@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "build": "vue-tsc -b && vite build --mode link && vite build --mode config",
     "build:link": "vue-tsc -b && vite build --mode link",
     "build:config": "vue-tsc -b && vite build --mode config",
     "preview": "vite preview"
