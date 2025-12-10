@@ -10,7 +10,6 @@ const themeConfig = {
 const activeConfig = ref('')
 
 const buildOpFn = () => {
-    console.log('buildConfigData in app', buildConfigData)
     const curBuildConfigData = buildConfigData[activeConfig.value].find(
         (v) => v.config_type === "build_op"
     );
@@ -19,52 +18,43 @@ const buildOpFn = () => {
 }
 
 const buildExampleFn = () => {
-  const exampleConfigData = buildConfigData[activeConfig.value].find(
-    (v) => v.config_type === "build_example"
-  );
-  const id = exampleConfigData.config_id;
-  message.sendMessageToParent({
-    command: "vscodeBuildExample",
-    data: id,
-  });
+    const exampleConfigData = buildConfigData[activeConfig.value].find(
+        (v) => v.config_type === "build_example"
+    );
+    const id = exampleConfigData.config_id;
+    message.sendMessageToParent({
+        command: "vscodeBuildExample",
+        data: id,
+    });
 };
 
 const configArray = ref([]);
 const buildConfigData = JSON.parse(localStorage.getItem("buildConfig") || '{}');
-console.log('---------------buildConfigData', buildConfigData)
+console.log('---------------buildConfigDataBoard', buildConfigData)
 configArray.value = Object.keys(buildConfigData).map((config_name) => {
     return { config_name };
 });
 
 if (configArray.value.length > 0) {
     activeConfig.value = configArray.value[0].config_name;
-    //   nextTick(() => configDetailRef.value.init());
+    if (!activeConfig.value) {
+        return
+    }
+    message.sendMessageToParent({
+        command: "vscodeSetActiveConfig",
+        data: activeConfig.value
+    });
 }
-
-// onMounted(() => {
-//     message.addMessageListener(getBuildConfigItem)
-//     message.sendMessageToParent({ command: 'vscodeGetBuildConfig' });
-// })
-
-// const getBuildConfigItem: messageItem = {
-//     command: 'iframeSetBuildConfigItem',
-//     callback: (message: any) => {
-//         console.log('listen', message)
-//         // localStorage.setItem('buildConfig', message.data);
-//     }
-// }
 
 const clickSetting = (() => {
     if (!activeConfig.value) {
         return
     }
-    localStorage.setItem('currentActiveConfig', activeConfig.value)
     message.sendMessageToParent({
         command: "vscodeOpenConfig",
         data: activeConfig.value
     });
 })
-
 </script>
 
 <template>

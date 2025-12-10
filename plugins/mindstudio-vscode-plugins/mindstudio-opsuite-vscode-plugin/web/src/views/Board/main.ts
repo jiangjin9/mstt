@@ -4,13 +4,6 @@ import App from './APP.vue'
 import 'ant-design-vue/dist/reset.css'
 import { message, messageItem } from '../../untils/Message';
 
-// const getBuildConfigItem: messageItem = {
-//     command: 'iframeSetBuildConfigItem',
-//     callback: (message: any) => { localStorage.setItem('buildConfig', message.data); init(); }
-// }
-// message.addMessageListener(getBuildConfigItem)
-// message.sendMessageToParent({ command: 'vscodeGetBuildConfig' });
-
 const getProjectIdItem: messageItem = {
     command: 'iframeSetProjectId',
     callback: (message: any) => { localStorage.setItem('projectId', message.data); }
@@ -18,14 +11,11 @@ const getProjectIdItem: messageItem = {
 
 let isInitRun =false
 
-
-
 const getBuildConfigItem: messageItem = {
     command: 'iframeSetBuildConfigItem',
     callback: (message: any) => { localStorage.setItem('buildConfig', message.data); init(); }
 }
 
- console.log('操作面板初始化', message)
 message.addMessageListener(getBuildConfigItem)
 message.addMessageListener(getProjectIdItem)
 message.sendMessageToParent({ command: 'vscodeGetProjectIdBoard' });
@@ -70,6 +60,3 @@ console.log(JSON.stringify(window?.chrome) !== '{}')
 if (JSON.stringify(window?.chrome) !== '{}') {
     init()
 }
-
-
-// createApp(App).use(antd).mount('#app')
