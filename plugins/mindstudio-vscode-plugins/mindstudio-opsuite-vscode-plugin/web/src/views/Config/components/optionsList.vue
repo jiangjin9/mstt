@@ -74,26 +74,11 @@ const updateActiveOption = (item) => {
 }
 
 .options-list {
-  // height: 100%;
   font-size: 14px;
   color: #ffffff;
   width: 750px;
-  // width: 225px;
-  // float: left;
-  // border-right: 1px solid #2b2b2b;
-  // padding-left: 22px;
   display: flex;
   padding: 12px 32px;
-
-  .options-list-title {
-    text-align: left;
-    float: left;
-    font-weight: 400;
-    line-height: 16px;
-    width: 100%;
-    margin-bottom: 24px;
-    cursor: pointer;
-  }
 
   .options-list-item {
     border-radius: 4px;
@@ -113,7 +98,6 @@ const updateActiveOption = (item) => {
   }
 
   .is-active {
-    // font-weight: 700;
     border-color: #1668dc;
   }
 }
