@@ -124,7 +124,5 @@ export function activate(context: vscode.ExtensionContext) {
         }
     );
     
-    context.subscriptions.push(
-        sidebarView,
-    );
+    context.subscriptions.push(sidebarView);
 }

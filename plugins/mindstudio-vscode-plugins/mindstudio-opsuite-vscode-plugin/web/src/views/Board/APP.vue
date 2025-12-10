@@ -92,7 +92,7 @@ const clickSetting = (() => {
 
                 <a-dropdown>
                     <span class="dropdown-content">
-                        <img src="../../assets/svg/build.svg" alt="" class="img">
+                        <img src="../../assets/svg/run.svg" alt="" class="img">
                         运行
                         <DownOutlined style="margin-right: 4px;" />
                     </span>
@@ -106,7 +106,7 @@ const clickSetting = (() => {
 
                 <a-dropdown>
                     <span class="dropdown-content">
-                        <img src="../../assets/svg/build.svg" alt="" class="img">
+                        <img src="../../assets/svg/debug.svg" alt="" class="img">
                         调试
                         <DownOutlined style="margin-right: 4px;" />
                     </span>
@@ -123,14 +123,14 @@ const clickSetting = (() => {
             <div style="padding-top: 12px;">
                 <a-button type="text" size="small" style="padding: 0;">
                     <div class="inline-flex">
-                        <img src="../../assets/svg/build.svg" alt="" class="img">
+                        <img src="../../assets/svg/check.svg" alt="" class="img">
                         异常检测
                     </div>
                 </a-button>
 
                 <a-dropdown>
                     <span class="dropdown-content">
-                        <img src="../../assets/svg/build.svg" alt="" class="img">
+                        <img src="../../assets/svg/power.svg" alt="" class="img">
                         性能调优
                         <DownOutlined style="margin-right: 4px;" />
                     </span>
