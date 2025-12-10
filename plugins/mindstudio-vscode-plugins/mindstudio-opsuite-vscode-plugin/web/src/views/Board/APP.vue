@@ -37,13 +37,12 @@ configArray.value = Object.keys(buildConfigData).map((config_name) => {
 
 if (configArray.value.length > 0) {
     activeConfig.value = configArray.value[0].config_name;
-    if (!activeConfig.value) {
-        return
+    if (activeConfig.value) {
+        message.sendMessageToParent({
+            command: "vscodeSetActiveConfig",
+            data: activeConfig.value
+        });
     }
-    message.sendMessageToParent({
-        command: "vscodeSetActiveConfig",
-        data: activeConfig.value
-    });
 }
 
 const clickSetting = (() => {
