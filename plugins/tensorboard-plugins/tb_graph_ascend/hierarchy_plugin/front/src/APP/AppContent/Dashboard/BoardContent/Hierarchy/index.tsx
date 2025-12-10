@@ -20,7 +20,7 @@ import { GRAPH_TYPE } from '../../../../../common/constant';
 import { useHierarchyGraph } from './useHierarchy';
 import MiniMap from '../MiniMap';
 import './index.less';
-import { Spin } from 'antd';
+import { Dropdown, Spin, type MenuProps } from 'antd';
 
 interface HierarchyProps {
   graphType: GRAPH_TYPE;
@@ -43,6 +43,12 @@ const Hierarchy = (params: HierarchyProps) => {
   const isShowBenchMiniMap = useGraphStore((state) => state.isShowBenchMiniMap);
   // 局部状态
   const [transform, setTransform] = useState({ x: 36, y: 72, scale: 1.8 });
+  const [contextMenuItems, setContextMenuItems] = useState<MenuProps['items']>([]); // 右键菜单
+  // 常量
+  const isShowMiniMap =
+    (graphType === GRAPH_TYPE.NPU && isShowNpuMiniMap) ||
+    (graphType === GRAPH_TYPE.BENCH && isShowBenchMiniMap) ||
+    (graphType === GRAPH_TYPE.SINGLE && isShowNpuMiniMap);
 
   // 使用自定义 Hook
   const { containerRef, graphRef, hierarchyObjectRef, expanding } = useHierarchyGraph({
@@ -51,19 +57,16 @@ const Hierarchy = (params: HierarchyProps) => {
     graphType,
     messageApi,
     selectedNode,
-
     currentMetaDir,
     currentMetaFile,
     hightLightMatchedNode,
-    setSelectedNode,
     setTransform,
+    setSelectedNode,
+    setContextMenuItems,
     getCurrentSelection,
     setHightLightMatchedNode,
   });
-  const isShowMiniMap =
-    (graphType === GRAPH_TYPE.NPU && isShowNpuMiniMap) ||
-    (graphType === GRAPH_TYPE.BENCH && isShowBenchMiniMap) ||
-    (graphType === GRAPH_TYPE.SINGLE && isShowNpuMiniMap);
+  console.log('hierarchy render', contextMenuItems);
 
   return (
     <div style={{ position: 'relative', height: '100%', width: '100%' }}>
@@ -82,9 +85,11 @@ const Hierarchy = (params: HierarchyProps) => {
       )}
       <Spin spinning={expanding} wrapperClassName={'hierarchy-spin'}>
         <div className="board-content " style={{ height: '100%', width: '100%' }}>
-          <svg id="graph" ref={graphRef} style={{ height: '100%', width: '100%' }}>
-            <g id="root" ref={containerRef} transform="translate(36,72) scale(1.8)"></g>
-          </svg>
+          <Dropdown menu={{ items: contextMenuItems }} trigger={['contextMenu']} destroyOnHidden>
+            <svg id="graph" ref={graphRef} style={{ height: '100%', width: '100%' }}>
+              <g id="root" ref={containerRef} transform="translate(36,72) scale(1.8)"></g>
+            </svg>
+          </Dropdown>
         </div>
       </Spin>
     </div>

@@ -37,7 +37,7 @@ const Dashboard = () => {
   return (
     <Layout className={styles.dashboardLayout}>
       <Splitter>
-        <Splitter.Panel collapsible defaultSize="15%" min="5%" max="25%">
+        <Splitter.Panel collapsible defaultSize="15%" min="5%" max="25%" className={styles.controlSiderPanel}>
           <Sider width={300} className={styles.controlSider}>
             <BoardSider />
           </Sider>

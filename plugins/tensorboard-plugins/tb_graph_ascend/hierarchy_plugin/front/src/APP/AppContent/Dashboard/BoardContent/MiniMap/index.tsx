@@ -107,7 +107,6 @@ const MiniMap = (props: MiniMapProps) => {
     canvas.width = CANVAS_WIDTH;
     canvas.height = CANVAS_HEIGHT;
     ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-
     const nodes = Object.values(hierarchyObject);
     if (isEmpty(nodes)) return;
     // 计算比例关系

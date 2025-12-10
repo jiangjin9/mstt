@@ -77,10 +77,12 @@ const useTheme = (): ParentThemeResult => {
       ? {
           colorBgContainer: '#1a1a1a',
           colorBgLayout: '#0f0f0f',
+          colorPanelBorder: '#ffffff',
         }
       : {
           colorBgContainer: '#ffffff',
           colorBgLayout: '#ffffff',
+          colorPanelBorder: '#e6e6e6',
         };
 
   return { themeType, themeToken, toggleTheme };

@@ -38,6 +38,7 @@ const App = () => {
       theme={{
         algorithm: themeType === 'dark' ? darkAlgorithm : defaultAlgorithm,
         token: themeToken,
+        cssVar: true,
       }}
     >
       <Layout>
