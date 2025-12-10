@@ -13,19 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Button } from 'antd';
+import { Button, Dropdown, type MenuProps, Typography } from 'antd';
 import styles from './index.module.less';
 import Legend from './Legend';
 import {
   PicLeftOutlined,
   PicRightOutlined,
   PlusSquareOutlined,
-  ProfileOutlined,
+  InfoCircleOutlined,
   CompressOutlined,
 } from '@ant-design/icons';
 import { ControlButton } from '../../../../common/constant';
 import { useState } from 'react';
 import useGraphStore from '../../../../store/useGraphStore';
+
+const { Text } = Typography;
 const BoardHeader = () => {
   const setIsShowNpuMiniMap = useGraphStore((state) => state.setIsShowNpuMiniMap);
   const setIsShowBenchMiniMap = useGraphStore((state) => state.setIsShowBenchMiniMap);
@@ -38,6 +40,54 @@ const BoardHeader = () => {
     [ControlButton.PROFILE]: false,
     [ControlButton.EXPAND]: false,
   });
+
+  const items: MenuProps['items'] = [
+    {
+      label: (
+        <div className={styles.shortcut}>
+          <Text>放大</Text>
+          <Text className={styles.value}>W</Text>
+        </div>
+      ),
+      key: '0',
+    },
+    {
+      label: (
+        <div className={styles.shortcut}>
+          <Text>缩小</Text>
+          <Text className={styles.value}>S</Text>
+        </div>
+      ),
+      key: '1',
+    },
+    {
+      label: (
+        <div className={styles.shortcut}>
+          <Text>左移</Text>
+          <Text className={styles.value}>A</Text>
+        </div>
+      ),
+      key: '2',
+    },
+    {
+      label: (
+        <div className={styles.shortcut}>
+          <Text>左移</Text>
+          <Text className={styles.value}>D</Text>
+        </div>
+      ),
+      key: '3',
+    },
+    {
+      label: (
+        <div className={styles.shortcut}>
+          <Text>上下</Text>
+          <Text className={styles.value}>滚轮</Text>
+        </div>
+      ),
+      key: '3',
+    },
+  ];
 
   const toggleActive = (type: ControlButton) => {
     const newActive = !activeButtons[type];
@@ -55,7 +105,7 @@ const BoardHeader = () => {
         break;
 
       case ControlButton.PROFILE:
-        break;
+        return;
 
       case ControlButton.EXPAND:
         const changeMatchNodeExpandState = new CustomEvent('fitScreen', {
@@ -75,33 +125,50 @@ const BoardHeader = () => {
     }));
   };
 
-  // 按钮配置：映射枚举到图标和标签（可选）
-  const buttonConfig: Record<ControlButton, { icon: React.ReactNode; title?: string }> = {
-    [ControlButton.NPU_MAP]: { icon: <PicLeftOutlined /> },
-    [ControlButton.Bench_MAP]: { icon: <PicRightOutlined /> },
-    [ControlButton.MATCH_SYNC]: { icon: <PlusSquareOutlined /> },
-    [ControlButton.PROFILE]: { icon: <ProfileOutlined /> },
-    [ControlButton.EXPAND]: { icon: <CompressOutlined style={{ fontSize: 14, fontWeight: 700 }} /> },
-  };
   return (
     <div className={styles.boardHeader}>
       <div className={styles.legend}>
         <Legend />
       </div>
       <div className={styles.controlMenu}>
-        {Object.entries(buttonConfig).map(([key, config]) => {
-          const type = key as ControlButton;
-          return (
-            <Button
-              key={type}
-              type="text"
-              title={config.title}
-              className={`${styles.controlItem} ${activeButtons[type] ? styles.activeControlItem : ''}`}
-              icon={config.icon}
-              onClick={() => toggleActive(type)}
-            />
-          );
-        })}
+        <Button
+          key={ControlButton.NPU_MAP}
+          type="text"
+          className={`${styles.controlItem} ${activeButtons[ControlButton.NPU_MAP] ? styles.activeControlItem : ''}`}
+          icon={<PicLeftOutlined />}
+          onClick={() => toggleActive(ControlButton.NPU_MAP)}
+        />
+        <Button
+          key={ControlButton.Bench_MAP}
+          type="text"
+          className={`${styles.controlItem} ${activeButtons[ControlButton.Bench_MAP] ? styles.activeControlItem : ''}`}
+          icon={<PicRightOutlined />}
+          onClick={() => toggleActive(ControlButton.Bench_MAP)}
+        />
+        <Button
+          key={ControlButton.MATCH_SYNC}
+          type="text"
+          className={`${styles.controlItem} ${activeButtons[ControlButton.MATCH_SYNC] ? styles.activeControlItem : ''}`}
+          icon={<PlusSquareOutlined />}
+          onClick={() => toggleActive(ControlButton.MATCH_SYNC)}
+        />
+        <Dropdown menu={{ items }} trigger={['click']}>
+          <Button
+            key={ControlButton.PROFILE}
+            type="text"
+            className={`${styles.controlItem} ${activeButtons[ControlButton.PROFILE] ? styles.activeControlItem : ''}`}
+            icon={<InfoCircleOutlined />}
+            onClick={() => toggleActive(ControlButton.PROFILE)}
+          />
+        </Dropdown>
+        <Button
+          key={ControlButton.EXPAND}
+          type="text"
+          style={{ fontSize: 14 }}
+          className={`${styles.controlItem} ${activeButtons[ControlButton.EXPAND] ? styles.activeControlItem : ''}`}
+          icon={<CompressOutlined />}
+          onClick={() => toggleActive(ControlButton.EXPAND)}
+        />
       </div>
     </div>
   );
