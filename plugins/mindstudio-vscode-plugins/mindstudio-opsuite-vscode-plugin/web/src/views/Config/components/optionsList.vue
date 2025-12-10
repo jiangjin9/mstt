@@ -40,12 +40,12 @@ const updateActiveOption = (item) => {
       </div>
       <div class="options-list-item" :class="[Actived === 'sanitizer' ? 'is-active' : '']"
         @click="updateActiveOption('sanitizer')">
-        <img src="../../../assets/svg/build.svg" alt="" class="img">
+        <img src="../../../assets/svg/check.svg" alt="" class="img">
         异常检测
       </div>
       <div class="options-list-item" :class="[Actived === 'opprof' ? 'is-active' : '']"
         @click="updateActiveOption('opprof')">
-        <img src="../../../assets/svg/build.svg" alt="" class="img">
+        <img src="../../../assets/svg/power.svg" alt="" class="img">
         性能调优
       </div>
     </div>
@@ -60,16 +60,17 @@ const updateActiveOption = (item) => {
   justify-content: center;
   position: relative;
   width: 100%;
+  box-shadow: 0px 2px 12px 0px rgba(0, 0, 0, 0.48);
 }
 
 .options-title {
   position: absolute;
-  left: 32px;
+  left: 20px;
   top: 50%;
   transform: translateY(-50%);
   font-size: 22px;
   font-weight: bold;
-  width: 220px;
+  max-width: 320px;
   word-break: break-all;
 }
 
