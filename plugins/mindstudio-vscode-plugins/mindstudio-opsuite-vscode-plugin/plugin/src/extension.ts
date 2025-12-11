@@ -100,7 +100,7 @@ export function activate(context: vscode.ExtensionContext) {
 
     configProvider.showLeftPage('Home');
     
-    vscode.commands.executeCommand('mindstudio-opsuite.newPrototype');
+    vscode.commands.executeCommand('mindstudio-opsuite.welcome');
     context.subscriptions.push(buttonCommand, button);
 
     // 订阅销毁事件
