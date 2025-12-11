@@ -169,6 +169,7 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
     const currentMetaFile = get().fileInfoList?.data?.[dir]?.tags[0];
     set({ currentMetaFileType: type });
     set({ currentMetaFile: currentMetaFile });
+    set({ currentMetaMicroStep: -1 });
     set({ metaFileOptions: metaFileOptions });
   },
 

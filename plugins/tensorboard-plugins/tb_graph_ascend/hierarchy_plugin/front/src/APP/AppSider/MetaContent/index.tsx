@@ -26,6 +26,7 @@ const MetaContent = () => {
     currentMetaStep,
     currentMetaRank,
     currentMetaMicroStep,
+    currentMetaFileType,
     metaDirOptions,
     currentMetaFile,
     metaFileOptions,
@@ -33,6 +34,10 @@ const MetaContent = () => {
     rankOptions,
     microStepOptions,
     setCurrentMetaDir,
+    setCurrentMetaFile,
+    setCurrentMetaStep,
+    setCurrentMetaRank,
+    setCurrentMetaMicroStep,
     updateCurrentMetaFileByDir,
   } = useGraphStore();
 
@@ -59,28 +64,41 @@ const MetaContent = () => {
           label="文件"
           value={currentMetaFile}
           style={{ width: 368, marginBottom: 16 }}
-          onChange={handleChange}
+          onChange={(value) => {
+            console.log('value', value);
+            setCurrentMetaFile(value);
+          }}
           options={metaFileOptions}
         />
-        <CustomSelect
-          label="Step"
-          value={currentMetaStep}
-          style={{ width: 368, marginBottom: 16 }}
-          onChange={handleChange}
-          options={stepOptions}
-        />
-        <CustomSelect
-          label="Rank"
-          defaultValue={currentMetaRank}
-          style={{ width: 368, marginBottom: 16 }}
-          onChange={handleChange}
-          options={rankOptions}
-        />
+        {currentMetaFileType == 'db' && (
+          <CustomSelect
+            label="Step"
+            value={currentMetaStep}
+            style={{ width: 368, marginBottom: 16 }}
+            onChange={(value) => {
+              setCurrentMetaStep(value);
+            }}
+            options={stepOptions}
+          />
+        )}
+        {currentMetaFileType == 'db' && (
+          <CustomSelect
+            label="Rank"
+            value={currentMetaRank}
+            style={{ width: 368, marginBottom: 16 }}
+            onChange={(value) => {
+              setCurrentMetaRank(value);
+            }}
+            options={rankOptions}
+          />
+        )}
         <CustomSelect
           label="MicroStep"
-          defaultValue={currentMetaMicroStep}
+          value={currentMetaMicroStep}
           style={{ width: 368, marginBottom: 16 }}
-          onChange={handleChange}
+          onChange={(value) => {
+            setCurrentMetaMicroStep(value);
+          }}
           options={microStepOptions}
         />
       </div>

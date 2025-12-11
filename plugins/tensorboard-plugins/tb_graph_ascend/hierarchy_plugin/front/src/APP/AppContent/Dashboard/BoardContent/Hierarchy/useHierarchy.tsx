@@ -85,8 +85,6 @@ interface UseHierarchyGraphProps {
 
 export const useHierarchyGraph = ({
   graphType,
-  currentMetaDir,
-  currentMetaFile,
   hightLightMatchedNode,
   messageApi,
   colors,
@@ -814,12 +812,6 @@ export const useHierarchyGraph = ({
     }
   };
 
-  // 自动初始化
-  useEffect(() => {
-    if (!currentMetaDir || !currentMetaFile) return;
-    initHierarchy(getCurrentSelection());
-  }, [currentMetaFile]);
-
   // 自动重绘
   useEffect(() => {
     const hierarchyObject = hierarchyObjectRef.current;
@@ -839,5 +831,6 @@ export const useHierarchyGraph = ({
     graphRef,
     containerRef,
     hierarchyObjectRef,
+    initHierarchy,
   };
 };

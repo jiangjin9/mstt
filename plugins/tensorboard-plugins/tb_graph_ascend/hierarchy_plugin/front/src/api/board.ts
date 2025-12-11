@@ -18,12 +18,16 @@ import request from '../common/request';
 import type { CurrentMetaDataType } from '../common/type';
 
 export interface RequestGraphConfigParamsType {
-    metaData: CurrentMetaDataType;
+  metaData: CurrentMetaDataType;
 }
 
 export const loadGraphFileInfoList = <T>() => request<T>({ url: 'load_meta_dir', method: 'POST' });
 
-export const loadGraphConfig = <T>(params: RequestGraphConfigParamsType) => request<T>({ url: 'loadGraphConfigInfo', method: 'POST', data: params });
+export const loadGraphData = <T>(params: CurrentMetaDataType) =>
+  request<T>({ url: 'loadGraphData', method: 'GET', params: params });
 
-export const requestChangeNodeExpandState = <T>(params: any) => request<T>({ url: 'changeNodeExpandState', method: 'POST', data: params });
+export const loadGraphConfig = <T>(params: RequestGraphConfigParamsType) =>
+  request<T>({ url: 'loadGraphConfigInfo', method: 'POST', data: params });
 
+export const requestChangeNodeExpandState = <T>(params: any) =>
+  request<T>({ url: 'changeNodeExpandState', method: 'POST', data: params });

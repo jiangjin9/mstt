@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 
 import useGraphStore, { type GraphStoreType } from '../../../../../store/useGraphStore';
 import { GRAPH_TYPE } from '../../../../../common/constant';
@@ -32,6 +32,10 @@ const Hierarchy = (params: HierarchyProps) => {
   // 从全局 store 获取必要状态
   const currentMetaDir = useGraphStore((state) => state.currentMetaDir);
   const currentMetaFile = useGraphStore((state) => state.currentMetaFile);
+  const currentMetaRank = useGraphStore((state) => state.currentMetaRank);
+  const currentMetaStep = useGraphStore((state) => state.currentMetaStep);
+  const currentMetaMicroStep = useGraphStore((state) => state.currentMetaMicroStep);
+
   const messageApi = useGraphStore((state) => state.messageApi);
 
   const selectedNode = useGraphStore((state) => state.selectedNode);
@@ -51,7 +55,7 @@ const Hierarchy = (params: HierarchyProps) => {
     (graphType === GRAPH_TYPE.SINGLE && isShowNpuMiniMap);
 
   // 使用自定义 Hook
-  const { containerRef, graphRef, hierarchyObjectRef, expanding } = useHierarchyGraph({
+  const { containerRef, graphRef, hierarchyObjectRef, expanding, initHierarchy } = useHierarchyGraph({
     colors,
     transform,
     graphType,
@@ -66,6 +70,14 @@ const Hierarchy = (params: HierarchyProps) => {
     getCurrentSelection,
     setHightLightMatchedNode,
   });
+
+  useEffect(() => {
+    console.log('Hierarchy useEffect', currentMetaMicroStep);
+    if (!currentMetaDir || !currentMetaFile || currentMetaRank == undefined || currentMetaStep === undefined) return;
+    setTimeout(() => {
+      initHierarchy(getCurrentSelection());
+    }, 100); // 延迟初始化，等待s数据加载完成
+  }, [currentMetaFile, currentMetaRank, currentMetaStep, currentMetaMicroStep]);
 
   return (
     <div style={{ position: 'relative', height: '100%', width: '100%' }}>
