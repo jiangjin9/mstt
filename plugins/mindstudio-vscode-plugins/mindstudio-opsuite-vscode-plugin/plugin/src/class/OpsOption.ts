@@ -29,6 +29,8 @@ export default class OpsOption {
         this.projectId = await this.getProjectId(accendEnvScript)
     }
 
+    // 创建算子原型文件
+    // 标准自定义算子工程 使用原型模板
     async createOps(projectName?: string, projectId?: string, ptototypeName?: string) {
         const op_name = projectName || this.project_name;
         const project_id = projectId || this.projectId;
@@ -54,10 +56,13 @@ export default class OpsOption {
         return projectRes.data;
     }
 
+    // 生成算子工程
+    // <<< 算子工程 op_type: 'cann'
+    // 右上角 op_type: 'ascend'
     async createOpsByPrototype(ops_prototype_file: string) {
         const project_id = this.projectId;
         const result = await this.server.post('api/v1/ops', {
-            ops_prototype_file, project_id
+            ops_prototype_file, project_id, op_type: ''
         })
         console.log({
             ops_prototype_file, project_id

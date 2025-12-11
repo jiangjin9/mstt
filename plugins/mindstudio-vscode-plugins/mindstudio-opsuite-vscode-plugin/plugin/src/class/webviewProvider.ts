@@ -79,7 +79,6 @@ export class WebviewProvider {
                 resolveWebviewView: (webviewView: vscode.WebviewView) => {
                     webviewView.webview.options = {
                         enableScripts: true,
-                        localResourceRoots
                     };
                     const distPath = path.join(this.context.extensionPath, 'out', 'web')
                     webviewView.webview.html = HtmlTransformer.transformDistHtml(distPath, webviewView.webview, router)
