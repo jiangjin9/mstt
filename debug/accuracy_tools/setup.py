@@ -20,6 +20,7 @@ import os
 import subprocess
 import platform
 import sys
+from pathlib import Path
 import setuptools
 
 
@@ -60,7 +61,7 @@ if "--plat-name" in sys.argv or "--python-tag" in sys.argv:
 if platform.system() != "Linux":
     raise SystemError("MsProbe is only supported on Linux platforms.")
 
-mod_list_range = {"adump", }
+optional_mods = {"adump", "acl_save"}
 mod_list = []
 for i, arg in enumerate(sys.argv):
     if arg.startswith("--include-mod"):
@@ -74,10 +75,12 @@ for i, arg in enumerate(sys.argv):
             mod_list = sys.argv[i + 1].split(',')
             sys.argv.remove(sys.argv[i + 1])
             sys.argv.remove(arg)
-        mod_list = list(set(mod_list) & mod_list_range)
+        mod_list = list(set(mod_list) & optional_mods)
         break
 
-# 当前只有adump一个mod
+include_acl_save = "acl_save" in mod_list
+
+# 只要包含可选模块就按照msprobe的构建流程编译C++部分
 if mod_list:
     arch = platform.machine()
     sys.argv.append("--plat-name")
@@ -88,6 +91,43 @@ if mod_list:
     p = subprocess.run(build_cmd.split(), shell=False)
     if p.returncode != 0:
         raise RuntimeError(f"Failed to build source({p.returncode})")
+
+ext_modules = []
+cmdclass = {}
+if include_acl_save:
+    try:
+        import torch  # noqa: F401
+        from torch.utils.cpp_extension import CppExtension, BuildExtension
+    except ImportError as exc:
+        raise RuntimeError("Building acl_save requires torch. Install torch before including acl_save.") from exc
+
+    try:
+        import torch_npu  # noqa: F401
+    except ImportError as exc:
+        raise RuntimeError("Building acl_save requires torch_npu. Install torch_npu before including acl_save.") from exc
+
+    ascend_home = os.environ.get("ASCEND_HOME_PATH", "/usr/local/Ascend/ascend-toolkit/latest")
+    acl_include = os.path.join(ascend_home, "include")
+    acl_lib = os.path.join(ascend_home, "lib64")
+
+    torch_npu_root = Path(torch_npu.__file__).parent
+    torch_npu_include = torch_npu_root / "include"
+    torch_npu_lib = torch_npu_root / "lib"
+
+    ext_modules.append(
+        CppExtension(
+            name="msprobe.pytorch.acl_save._acl_save_ext",
+            sources=["msprobe/pytorch/acl_save/csrc/acl_save.cpp"],
+            include_dirs=[acl_include, str(torch_npu_include)],
+            library_dirs=[acl_lib, str(torch_npu_lib)],
+            libraries=["ascendcl", "torch_npu"],
+            extra_compile_args=["-O3"],
+            extra_link_args=[f"-Wl,-rpath,{acl_lib}", f"-Wl,-rpath,{torch_npu_lib}"],
+        )
+    )
+    build_ext_cls = BuildExtension.with_options(no_python_abi_suffix=True) \
+        if hasattr(BuildExtension, "with_options") else BuildExtension
+    cmdclass["build_ext"] = build_ext_cls
 
 setuptools.setup(
     name="mindstudio-probe",
@@ -117,7 +157,8 @@ setuptools.setup(
     ],
     license='Apache License 2.0',
     keywords='pytorch msprobe ascend',
-    ext_modules=[],
+    ext_modules=ext_modules,
+    cmdclass=cmdclass,
     zip_safe=False,
     entry_points={
         'console_scripts': ['msprobe=msprobe.msprobe:main'],
