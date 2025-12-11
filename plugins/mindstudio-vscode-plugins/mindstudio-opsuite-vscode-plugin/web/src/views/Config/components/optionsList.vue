@@ -30,7 +30,7 @@ const updateActiveOption = (item) => {
 <template>
   <div class="options-box">
     <div class="options-title">
-      算子配置-{{ activeConfig }}
+      算子配置配置
     </div>
     <div class="options-list">
       <div class="options-list-item" :class="[Actived === 'build' ? 'is-active' : '']"
