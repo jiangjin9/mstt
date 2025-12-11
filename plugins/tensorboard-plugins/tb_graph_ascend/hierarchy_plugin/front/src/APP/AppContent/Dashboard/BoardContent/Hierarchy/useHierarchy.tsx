@@ -61,8 +61,8 @@ import {
 } from '../../..//../../common/utils';
 import { requestChangeNodeExpandState } from '../../..//../../api/board';
 import useGraphStore from '../../../../../store/useGraphStore';
-import { Button, type MenuProps } from 'antd';
-import { AimOutlined } from '@ant-design/icons';
+import { Button, Menu, type MenuProps } from 'antd';
+import { AimOutlined, LogoutOutlined, ShareAltOutlined } from '@ant-design/icons';
 interface UseHierarchyGraphProps {
   graphType: GRAPH_TYPE;
   currentMetaDir: string | null;
@@ -690,21 +690,6 @@ export const useHierarchyGraph = ({
   };
 
   const bindContextMenuEvent = (graph: SVGSVGElement) => {
-    // const contextMenu = this.shadowRoot?.querySelector('#context-menu') as HTMLElement;
-    // const onContextMenuItemSelectedEvent = (event: ContextMenuItemSelectedEvent) => {
-    //   event.preventDefault();
-    //   const item = event.detail.value as ContextMenuItem;
-    //   // 展开匹配节点
-    //   if (item.type === EXPAND_MATCHED_NODE) {
-    //     // 如果当前节点未匹配，则找到其相邻的匹配父节点
-    //     const tempSelectedNode = this.selectedNode;
-    //     this.findMatchedNodeName(tempSelectedNode);
-    //     const { matchedNodeName, selectedNode } = this.findMatchedNodeName(tempSelectedNode);
-    //     this.set('selectedNode', matchedNodeName); // 选中对应测节点就能触发展开和选中
-    //     this.set('hightLightNodeName', selectedNode?.name);
-    //     const transform = this.changeNodeCenter(selectedNode.name);
-    //     this.renderGraph(this.hierarchyData, selectedNode.name, transform); // 更新selectedNode 会导致当前节点失去高亮显示
-    //   }
     //   // 数据通信节点右键菜单
     //   if (item.type === DATA_COMMUNICATION) {
     //     const skipComunicaeRank = new CustomEvent('contextMenuTag-changed', {
@@ -731,6 +716,10 @@ export const useHierarchyGraph = ({
       setSelectedNode(matchedNodeName || '');
     };
 
+    const onCommunicateNodeSelected = (event: any) => {
+      console.log('onCommunicateNodeSelected', event);
+    };
+
     const onContextmenuEvent = (event: any) => {
       event.preventDefault();
       const target = event.target as HTMLElement;
@@ -739,7 +728,7 @@ export const useHierarchyGraph = ({
         event.stopPropagation();
       } else {
         const contextMenuItems: MenuProps['items'] = [];
-        const selectedNode = target.getAttribute('name');
+        const selectedNode = target.getAttribute('name') || '';
         if (graphType !== 'Single') {
           contextMenuItems.push({
             label: (
@@ -760,36 +749,43 @@ export const useHierarchyGraph = ({
         const nodeName = selectedNode?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '') ?? '';
         const hierarchyObject = hierarchyObjectRef.current;
         const nodeData = hierarchyObject[nodeName];
-        // if (!isEmpty(nodeData?.matchedDistributed)) {
-        //   const matchedDistributed = nodeData?.matchedDistributed;
-        //   const communicationsType = matchedDistributed?.communications_type;
-        //   const nodeInfo = matchedDistributed?.nodes_info || {};
-        //   const rankIds = Object.keys(nodeInfo);
-        //   const children = rankIds.map((rankId) => {
-        //     const communicateNode = nodeInfo[Number(rankId)];
-        //     const precision_index = communicateNode?.[0];
-        //     const communicateNodeName = communicateNode?.[1];
-        //     const prefix = PREFIX_MAP[graphType];
-        //     return {
-        //       component: createComponent(`rank${rankId}`, precision_index, colors),
-        //       nodeName: `${prefix}${communicateNodeName}`,
-        //       rankId: Number(rankId),
-        //       type: DATA_COMMUNICATION,
-        //     };
-        //   });
-        //   const menuItem = {
-        //     text: DATA_COMMUNICATION_TYPE[communicationsType],
-        //     children,
-        //   };
-        //   contextMenuItems.push(menuItem);
-        // }
+        if (isEmpty(nodeData?.matchedDistributed)) {
+          const matchedDistributed = nodeData?.matchedDistributed;
+          const communicationsType = matchedDistributed?.communications_type || 'send';
+          const nodeInfo = matchedDistributed?.nodes_info || {};
+          // const rankIds = Object.keys(nodeInfo);
+          const rankIds = [1, 2, 3, 4, 5, 6, 7, 8];
+          const children = rankIds.map((rankId) => {
+            const communicateNode = nodeInfo[Number(rankId)];
+            const precision_index = communicateNode?.[0];
+            const communicateNodeName = communicateNode?.[1];
+            const prefix = PREFIX_MAP[graphType];
+            return {
+              // component: createComponent(`rank${rankId}`, precision_index, colors),
+              key: rankId,
+              icon: <LogoutOutlined />,
+              label: `rank${rankId}`,
+            };
+          });
+          const options: Required<MenuProps>['items'] = [
+            {
+              key: communicationsType,
+              icon: <ShareAltOutlined />,
+              label: DATA_COMMUNICATION_TYPE[communicationsType],
+              children,
+            },
+          ];
+
+          const menuItem = {
+            label: <Menu items={options} onSelect={onCommunicateNodeSelected} />,
+            key: DATA_COMMUNICATION,
+          };
+          contextMenuItems.push(menuItem);
+        }
 
         setContextMenuItems(contextMenuItems);
         setSelectedNode(selectedNode || '');
         needChangeNodeCenter.current = false; // 点击不需要改变中心节点
-        // this.set('needChangeNodeCenter', false); // 点击不需要改变中心节点
-        // this.set('selectedNode', selectedNode);
-        // this.set('contextMenuItems', contextMenuItems);
       }
     };
     // const throttleContextMenuItemSelectedEvent = throttle(onContextMenuItemSelectedEvent, 16);

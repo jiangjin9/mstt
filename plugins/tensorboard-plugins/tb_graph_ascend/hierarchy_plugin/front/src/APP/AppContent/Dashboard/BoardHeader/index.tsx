@@ -16,13 +16,7 @@
 import { Button, Dropdown, type MenuProps, Typography } from 'antd';
 import styles from './index.module.less';
 import Legend from './Legend';
-import {
-  PicLeftOutlined,
-  PicRightOutlined,
-  PlusSquareOutlined,
-  InfoCircleOutlined,
-  CompressOutlined,
-} from '@ant-design/icons';
+import { PicLeftOutlined, PicRightOutlined, SubnodeOutlined, ReadOutlined, CompressOutlined } from '@ant-design/icons';
 import { ControlButton } from '../../../../common/constant';
 import { useState } from 'react';
 import useGraphStore from '../../../../store/useGraphStore';
@@ -149,7 +143,7 @@ const BoardHeader = () => {
           key={ControlButton.MATCH_SYNC}
           type="text"
           className={`${styles.controlItem} ${activeButtons[ControlButton.MATCH_SYNC] ? styles.activeControlItem : ''}`}
-          icon={<PlusSquareOutlined />}
+          icon={<SubnodeOutlined />}
           onClick={() => toggleActive(ControlButton.MATCH_SYNC)}
         />
         <Dropdown menu={{ items }} trigger={['click']}>
@@ -157,7 +151,7 @@ const BoardHeader = () => {
             key={ControlButton.PROFILE}
             type="text"
             className={`${styles.controlItem} ${activeButtons[ControlButton.PROFILE] ? styles.activeControlItem : ''}`}
-            icon={<InfoCircleOutlined />}
+            icon={<ReadOutlined />}
             onClick={() => toggleActive(ControlButton.PROFILE)}
           />
         </Dropdown>

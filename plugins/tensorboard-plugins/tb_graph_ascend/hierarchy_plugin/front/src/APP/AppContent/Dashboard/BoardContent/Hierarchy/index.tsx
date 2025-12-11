@@ -66,7 +66,6 @@ const Hierarchy = (params: HierarchyProps) => {
     getCurrentSelection,
     setHightLightMatchedNode,
   });
-  console.log('hierarchy render', contextMenuItems);
 
   return (
     <div style={{ position: 'relative', height: '100%', width: '100%' }}>
