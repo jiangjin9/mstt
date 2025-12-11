@@ -14,7 +14,7 @@
   "categories": [
     "Other"
   ],
-  "main": "./out/plugin/src/extension.js",
+  "main": "./out/extension.js",
   "extensionDependencies": [
     "ms-vscode-remote.remote-ssh"
   ],

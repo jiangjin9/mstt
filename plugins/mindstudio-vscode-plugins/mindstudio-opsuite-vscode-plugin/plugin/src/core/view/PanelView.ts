@@ -94,7 +94,7 @@ export class PanelView extends vscode.Disposable {
   private activeViewPanel(viewPanel: vscode.WebviewPanel, routePath: string, query: Record<string, unknown>): void {
     this.openedViews.set(routePath, viewPanel);
 
-    this.activeWebview(viewPanel.webview, query);
+    this.activeWebview(viewPanel.webview, routePath, query);
 
     // 【hook】页面激活
     this.viewOpenedCallbacks.forEach((callback) => {
@@ -114,9 +114,9 @@ export class PanelView extends vscode.Disposable {
   /**
    * 激活页面
    */
-  private activeWebview(webview: vscode.Webview, query: Record<string, unknown> = {}) {
+  private activeWebview(webview: vscode.Webview, routePath: string, query: Record<string, unknown> = {}) {
     this.renderer.render(webview, { lang: vscode.env.language });
-    this.query.setQuery(webview, query);
+    this.query.setQuery(webview, { ...query, _path: routePath });
   }
 
   private onDispose() {

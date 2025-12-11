@@ -30,9 +30,6 @@ export async function activate(context: vscode.ExtensionContext) {
   // 视图
   const panelView = initViews(context, apiServer);
 
-  // TODO delete test
-  panelView.open('config');
-
   // 初始化服务管理器
   const serviceManager = new ServiceManager(context);
 
