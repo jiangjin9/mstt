@@ -3,7 +3,7 @@
   "displayName": "MindStudio Opsuite",
   "description": "A comprehensive operations suite for MindStudio",
   "publisher": "huawei",
-  "version": "1.0.59",
+  "version": "1.0.63",
   "engines": {
     "vscode": "^1.80.0"
   },
@@ -15,6 +15,8 @@
     "ms-vscode-remote.remote-ssh"
   ],
   "activationEvents": [
+    "onView:pluginSidebar",
+    "workspaceContains:package.json",
     "onStartupFinished"
   ],
   "contributes": {
@@ -24,7 +26,10 @@
           "id": "mindstudio-opssuite-vscode-plugin",
           "title": "算子一站式交付平台",
           "icon": "resources/homeIcon.svg"
-
+        },
+        {
+          "id": "custom-sidebar",
+          "title": "我的操作面板"
         }
       ]
     },
@@ -33,6 +38,13 @@
         {
           "id": "pluginSidebar",
           "name": "功能列表",
+          "type": "webview"
+        }
+      ],
+      "custom-sidebar": [
+        {
+          "id": "customSidebarView",
+          "name": "操作面板",
           "type": "webview"
         }
       ]
@@ -136,24 +148,7 @@
         "label": "opsDebug",
         "icon": "plugin/icon/debug.svg"
       }
-    ],
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "custom-sidebar",
-          "title": "我的操作面板"
-        }
-      ]
-    },
-    "views": {
-      "custom-sidebar": [
-        {
-          "id": "customSidebarView",
-          "name": "操作面板",
-          "type": "webview"
-        }
-      ]
-    }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",

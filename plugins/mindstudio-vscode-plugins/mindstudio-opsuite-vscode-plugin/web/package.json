@@ -14,7 +14,7 @@
     "build:newPrototype": "vue-tsc -b --noEmit && vite build --mode newPrototype",
     "preview": "vite preview"
   },
-  "dependencies": { 
+  "dependencies": {
     "ant-design-vue": "^4.2.6",
     "axios": "^1.13.2",
     "vue": "^3.5.22"
