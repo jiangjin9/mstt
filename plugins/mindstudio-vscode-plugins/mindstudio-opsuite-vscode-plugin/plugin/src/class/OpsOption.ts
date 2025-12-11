@@ -35,6 +35,7 @@ export default class OpsOption {
         const op_name = projectName || this.project_name;
         const project_id = projectId || this.projectId;
         const prototype_name = ptototypeName || undefined;
+        console.log('生成算子原型文件参数', op_name, project_id, prototype_name)
         const result = await this.server.post('api/v1/ops_prototype', {
             op_name, project_id, prototype_name
         })
@@ -59,13 +60,13 @@ export default class OpsOption {
     // 生成算子工程
     // <<< 算子工程 op_type: 'cann'
     // 右上角 op_type: 'ascend'
-    async createOpsByPrototype(ops_prototype_file: string) {
+    async createOpsByPrototype(ops_prototype_file: string, op_type = 'ascend') {
         const project_id = this.projectId;
         const result = await this.server.post('api/v1/ops', {
-            ops_prototype_file, project_id, op_type: ''
+            ops_prototype_file, project_id, op_type
         })
-        console.log({
-            ops_prototype_file, project_id
+        console.log('生成算子工程参数', {
+            ops_prototype_file, project_id, op_type
         }, result)
         if (result.code === 0) {
             vscode.window.showInformationMessage(`新建算子文件成功`);

@@ -43,7 +43,7 @@ const webviewMessageList: messageItem[] = [
         }
     },
     {
-        command: 'startLinkCreateOps',
+        command: 'vscodeStartLinkCreateOps',
         callback: (message: any, that: any) => {
             vscode.commands.executeCommand('mindstudio-opsuite.createOps');
         }
@@ -374,6 +374,15 @@ const webviewMessageList: messageItem[] = [
             const opsOption = new OpsOption(that.context);
             await opsOption.init();
             await opsOption.startBuildExample(data)
+        }
+    },
+    {
+        command: 'vscodeBuildCreateOps',
+        callback: async (msg: any, that: any) => {
+            const data = msg.message.data;
+            const opsOption = new OpsOption(that.context);
+            await opsOption.init();
+            await opsOption.createOpsByPrototype('', data)
         }
     },
 ]

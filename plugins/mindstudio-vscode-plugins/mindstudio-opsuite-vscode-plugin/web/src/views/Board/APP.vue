@@ -76,7 +76,7 @@ const clickSetting = (() => {
                     <span class="dropdown-content">
                         <img src="../../assets/svg/build.svg" alt="" class="img">
                         编译部署
-                        <DownOutlined style="margin-right: 4px;" />
+                        <DownOutlined style="margin-right: 4px; margin-left: 4px;" />
                     </span>
                     <template #overlay>
                         <a-menu>
@@ -94,7 +94,7 @@ const clickSetting = (() => {
                     <span class="dropdown-content">
                         <img src="../../assets/svg/run.svg" alt="" class="img">
                         运行
-                        <DownOutlined style="margin-right: 4px;" />
+                        <DownOutlined style="margin-right: 4px; margin-left: 4px;" />
                     </span>
                     <template #overlay>
                         <a-menu>
@@ -108,7 +108,7 @@ const clickSetting = (() => {
                     <span class="dropdown-content">
                         <img src="../../assets/svg/debug.svg" alt="" class="img">
                         调试
-                        <DownOutlined style="margin-right: 4px;" />
+                        <DownOutlined style="margin-right: 4px; margin-left: 4px;" />
                     </span>
                     <template #overlay>
                         <a-menu>
@@ -132,7 +132,7 @@ const clickSetting = (() => {
                     <span class="dropdown-content" style="margin-left: 4px">
                         <img src="../../assets/svg/power.svg" alt="" class="img">
                         性能调优
-                        <DownOutlined style="margin-right: 4px;" />
+                        <DownOutlined style="margin-right: 4px; margin-left: 4px;" />
                     </span>
                     <template #overlay>
                         <a-menu>

@@ -55,6 +55,7 @@ export function activate(context: vscode.ExtensionContext) {
 
     // 注册打开欢迎页命令
     const newPrototypeCommand = vscode.commands.registerCommand('mindstudio-opsuite.newPrototype', async () => {
+        await serviceManager.startServices();
         configNewPrototypeProvider.show('newPrototype');
     });
 
@@ -99,7 +100,7 @@ export function activate(context: vscode.ExtensionContext) {
 
     configProvider.showLeftPage('Home');
     
-    vscode.commands.executeCommand('mindstudio-opsuite.welcome');
+    vscode.commands.executeCommand('mindstudio-opsuite.newPrototype');
     context.subscriptions.push(buttonCommand, button);
 
     // 订阅销毁事件
