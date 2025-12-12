@@ -41,7 +41,7 @@ class DataWriter:
         self.dump_error_info_path = None
         self.flush_size = 1000
         self.md5_flush_size = 5000
-        self.larger_flush_size = 20000
+        self.larger_flush_size = 5000
         self.cache_data = {}
         self.cache_stack = {}
         self.cache_construct = {}
@@ -321,13 +321,26 @@ class DataWriter:
         """
         if not self.stat_stack_list:
             return []
-        result = [
-            [
-                x.item() if hasattr(x, "item") else x
-                for x in stat_values
-            ]
-            for stat_values in self.stat_stack_list
-        ]
+
+        result = []
+        for stat_values in self.stat_stack_list:
+            row = []
+            for x in stat_values:
+                if hasattr(x, "item"):
+                    try:
+                        val = x.item()
+                    except Exception as e:
+                        print(f"val type:{type(x)} .item() error on device tensor: {e}")
+                        try:
+                            val = x.cpu().item()
+                            print(f"Value after x.cpu().item(): {val}")
+                        except Exception as e2:
+                            print(f"Error moving to CPU and calling .item(): {e2}")
+                            val = "error"
+                else:
+                    val = x
+                row.append(val)
+            result.append(row)
         self.stat_stack_list = []
         return result
 
