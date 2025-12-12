@@ -43,9 +43,68 @@ const webviewMessageList: messageItem[] = [
         }
     },
     {
-        command: 'startLinkCreateOps',
-        callback: (message: any, that: any) => {
+        command: 'vscodeStartLinkCreateOps',
+        callback: async (message: any, that: any) => {
             vscode.commands.executeCommand('mindstudio-opsuite.createOps');
+            // 开始传入
+            const result = {
+                fileName:'test.json',
+                value:'[{"name":"test"}]'
+            }
+            async function createFile(result: { fileName: string; value: string }) {
+                const workspaceFolders = vscode.workspace.workspaceFolders;
+                if (!workspaceFolders) {
+                    vscode.window.showErrorMessage('请先打开一个工作区');
+                    return;
+                }
+                
+                const workspacePath = workspaceFolders[0].uri;
+                const filePath = vscode.Uri.joinPath(workspacePath, result.fileName);
+                
+                try {
+                    // 检查文件是否存在
+                    try {
+                        await vscode.workspace.fs.stat(filePath);
+                        
+                        // 询问是否覆盖
+                        const choice = await vscode.window.showWarningMessage(
+                            `文件 ${result.fileName} 已存在，是否覆盖？`,
+                            { modal: true },
+                            '覆盖',
+                            '取消'
+                        );
+                        
+                        if (choice !== '覆盖') {
+                            return;
+                        }
+                    } catch {
+                        // 文件不存在，继续
+                    }
+                    
+                    // 写入文件
+                    await vscode.workspace.fs.writeFile(
+                        filePath,
+                        new TextEncoder().encode(result.value)
+                    );
+                    
+                    vscode.window.showInformationMessage(`文件 ${result.fileName} 创建成功`);
+                    
+                    // 可选：格式化JSON
+                    try {
+                        const formattedValue = JSON.stringify(JSON.parse(result.value), null, 2);
+                        await vscode.workspace.fs.writeFile(
+                            filePath,
+                            new TextEncoder().encode(formattedValue)
+                        );
+                    } catch {
+                        // 如果不是有效的JSON，保持原样
+                    }
+                    
+                } catch (error: any) {
+                    vscode.window.showErrorMessage(`创建文件失败: ${error.message}`);
+                }
+            }
+            createFile(result);
         }
     },
     {
@@ -147,18 +206,6 @@ const webviewMessageList: messageItem[] = [
         }
     },
     {
-        command: 'vscodeGetBuildConfig',
-        callback: async (message: any, that: any) => {
-            const opsOption = new OpsOption(that.context);
-            await opsOption.init();
-            const configData = await opsOption.getConfigData()
-            that.panel.webview.postMessage({
-                command: 'iframeSetBuildConfigItem',
-                data: JSON.stringify(configData.data)
-            });
-        }
-    },
-    {
         command: 'vscodeGetBuildConfigBoard',
         callback: async (message: any, that: any) => {
             const opsOption = new OpsOption(that.context);
@@ -168,47 +215,6 @@ const webviewMessageList: messageItem[] = [
                 command: 'iframeSetBuildConfigItem',
                 data: JSON.stringify(configData.data)
             });
-        }
-    },
-    {
-        command: 'vscodeSaveBuildConfig',
-        callback: async (msg: any, that: any) => {
-            const data = msg.message.data;
-            const opsOption = new OpsOption(that.context);
-            await opsOption.init();
-            await opsOption.saveBuildConfig(data)
-            const configData = await opsOption.getConfigData()
-            that.panel.webview.postMessage({
-                command: 'iframeSetBuildConfigItem',
-                data: JSON.stringify(configData.data)
-            });
-        }
-    },
-    {
-        command: 'vscodeSaveAndStartBuild',
-        callback: async (msg: any, that: any) => {
-            const data = msg.message.data;
-            const opsOption = new OpsOption(that.context);
-            await opsOption.init();
-            await opsOption.saveBuildConfig(data, false)
-            const configData = await opsOption.getConfigData()
-            that.panel.webview.postMessage({
-                command: 'iframeSetBuildConfigItem',
-                data: JSON.stringify(configData.data)
-            });
-            const config_id = data.find((v: any) => v.config_type === "build_op").config_id
-            await opsOption.startBuild(config_id)
-        }
-    },
-    {
-        command: 'vscodeSaveAndStartBuildExample',
-        callback: async (msg: any, that: any) => {
-            const data = msg.message.data;
-            const opsOption = new OpsOption(that.context);
-            await opsOption.init();
-            await opsOption.saveBuildConfig(data, false)
-            const config_id = data.find((v: any) => v.config_type === "build_example").config_id
-            await opsOption.startBuildExample(config_id)
         }
     },
     {
@@ -359,48 +365,7 @@ const webviewMessageList: messageItem[] = [
             const serviceFile = 'vscode_local_service'
             const plugiExtensionsPath = `${extensionsPath}${publisher}.${extensionName}-${version}`;
             const commandPath = `${plugiExtensionsPath}/out/server`
-
-            if (that.isRemote) {
-                console.log('服务器上执行');
-                const executor = new CommandExecutor();
-                await executor.execute(`mkdir  ${message.projectPath}/${message.projectName}`, ['File exists'])
-                await executor.execute(`chmod +x ${message.projectSH}`);
-                await executor.execute(`${message.projectSH}`);
-                const opsOption = new OpsOption(that.context);
-                await opsOption.init(message.projectSH);
-                await vscode.commands.executeCommand('revealInExplorer', vscode.Uri.file(`${message.projectPath}/${message.projectName}`))
-                const sshConfigName = `${ServerInfoUtil.getUsername()}@${ServerInfoUtil.getPrimaryIP()}`;
-                const remoteUri = vscode.Uri.parse(`vscode-remote://ssh-remote+${sshConfigName}${message.projectPath}/${message.projectName}`);
-                await vscode.commands.executeCommand('vscode.openFolder', remoteUri, {
-                    forceNewWindow: true
-                });
-            } else {
-                console.log('本地执行上执行')
-                const server = new RemoteServer(message)
-                await server.connect();
-                await server.executeCommand(`mkdir  ${message.projectPath}/${message.projectName}`);
-                await server.executeCommand(`chmod + x ${message.projectSH}`);
-                await server.executeCommand(`${message.projectSH}`);
-                await server.executeCommand(`./${serviceFile} task create_project --project_name ${message.projectName} --project_path ${message.projectPath} --ascend_env_script ${message.projectSH}`, commandPath);
-                const remoteOpener: RemoteServerOpener = new RemoteServerOpener();
-                remoteOpener.open({ ...message, remotePath: `${message.projectPath}/${message.projectName}` })
-            }
-
-
-        }
-    },
-    {
-        command: 'vscodeCreatedProject',
-        callback: async (msg: any, that: any) => {
-            const message = msg.message.data;
-            const publisher = packageJson.publisher;
-            const extensionName = packageJson.name;
-            const version = packageJson.version;
-            const extensionsPath = '.vscode-server/extensions/'
-            const serviceFile = 'vscode_local_service'
-            const plugiExtensionsPath = `${extensionsPath}${publisher}.${extensionName}-${version}`;
-            const commandPath = `${plugiExtensionsPath}/out/server`
-
+            // 判斷当前是在本地还是服务器上
             if (that.isRemote) {
                 console.log('服务器上执行');
                 const executor = new CommandExecutor();
@@ -468,6 +433,15 @@ const webviewMessageList: messageItem[] = [
             const opsOption = new OpsOption(that.context);
             await opsOption.init();
             await opsOption.startBuildExample(data)
+        }
+    },
+    {
+        command: 'vscodeBuildCreateOps',
+        callback: async (msg: any, that: any) => {
+            const data = msg.message.data;
+            const opsOption = new OpsOption(that.context);
+            await opsOption.init();
+            await opsOption.createOpsByPrototype('', data)
         }
     },
 ]
