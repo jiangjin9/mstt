@@ -22,7 +22,7 @@ import styles from './index.module.less';
 
 const BoardContent = () => {
   const setMessageApi = useGraphStore((state) => state.setMessageApi);
-  const colors = useGraphStore((state) => state.colors);
+
   const [messageApi, contextHolder] = message.useMessage();
   useEffect(() => {
     setMessageApi(messageApi);
@@ -37,10 +37,10 @@ const BoardContent = () => {
       {contextHolder}
       <Splitter style={stylesObject}>
         <Splitter.Panel style={{ overflow: 'hidden' }} defaultSize="50%" min="20%" max="90%">
-          <Hierarchy graphType={GRAPH_TYPE.NPU} colors={colors} />
+          <Hierarchy graphType={GRAPH_TYPE.NPU} />
         </Splitter.Panel>
         <Splitter.Panel collapsible style={{ overflow: 'hidden' }}>
-          <Hierarchy graphType={GRAPH_TYPE.BENCH} colors={colors} />
+          <Hierarchy graphType={GRAPH_TYPE.BENCH} />
         </Splitter.Panel>
       </Splitter>
     </div>

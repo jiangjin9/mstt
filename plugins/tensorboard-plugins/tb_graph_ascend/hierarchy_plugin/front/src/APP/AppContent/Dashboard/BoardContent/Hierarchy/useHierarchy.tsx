@@ -61,18 +61,16 @@ import {
 } from '../../..//../../common/utils';
 import { requestChangeNodeExpandState } from '../../..//../../api/board';
 import useGraphStore from '../../../../../store/useGraphStore';
-import { Button, Menu, type MenuProps } from 'antd';
-import {
-  AimOutlined,
-  NodeExpandOutlined,
-  GlobalOutlined,
-  ShareAltOutlined,
-  NodeCollapseOutlined,
-} from '@ant-design/icons';
+import { Button, Menu, Tag, type MenuProps } from 'antd';
+import { AimOutlined, NodeExpandOutlined, ShareAltOutlined, NodeCollapseOutlined } from '@ant-design/icons';
+
 interface UseHierarchyGraphProps {
   graphType: GRAPH_TYPE;
+
   currentMetaDir: string | null;
   currentMetaFile: string | null;
+  metaFileOptions: GraphStoreType['metaFileOptions'];
+  currentMetaFileType: GraphStoreType['currentMetaFileType'];
   messageApi: any;
   colors: PrecisionColorType;
   selectedNode: string;
@@ -82,28 +80,34 @@ interface UseHierarchyGraphProps {
   transform: { x: number; y: number; scale: number };
   setTransform: GraphStoreType['setTransform'];
   getCurrentSelection: () => any;
+  setCurrentMetaFile: GraphStoreType['setCurrentMetaFile'];
   setContextMenuItems: (Items: MenuProps['items']) => void;
   setSelectedNode: GraphStoreType['setSelectedNode'];
+  setCurrentMetaRank: GraphStoreType['setCurrentMetaRank'];
   setHightLightMatchedNode: (hightLightMatchedNode: {
     [key in GraphType]?: string;
   }) => void;
 }
 
-export const DATA_COMMUNICATION_ICON = {
+const DATA_COMMUNICATION_ICON = {
   send: <NodeExpandOutlined />,
   receive: <NodeCollapseOutlined />,
   send_receive: <ShareAltOutlined />,
 };
 
 export const useHierarchyGraph = ({
-  graphType,
-  hightLightMatchedNode,
-  messageApi,
   colors,
-  selectedNode,
+  graphType,
   transform,
+  messageApi,
+  selectedNode,
+  metaFileOptions,
+  currentMetaFileType,
+  hightLightMatchedNode,
   setTransform,
   setSelectedNode,
+  setCurrentMetaFile,
+  setCurrentMetaRank,
   setContextMenuItems,
   getCurrentSelection,
   setHightLightMatchedNode,
@@ -700,20 +704,6 @@ export const useHierarchyGraph = ({
   };
 
   const bindContextMenuEvent = (graph: SVGSVGElement) => {
-    //   // 数据通信节点右键菜单
-    //   if (item.type === DATA_COMMUNICATION) {
-    //     const skipComunicaeRank = new CustomEvent('contextMenuTag-changed', {
-    //       detail: {
-    //         nodeName: item.nodeName,
-    //         rankId: item.rankId,
-    //       },
-    //       bubbles: true, // 允许事件冒泡
-    //       composed: true, // 允许跨 Shadow DOM 边界
-    //     });
-    //     this.dispatchEvent(skipComunicaeRank);
-    //   }
-    // };
-
     const onExpandMatchedNode = (selectedNode: string | undefined) => {
       const { matchedNodeName } = findMatchedNodeName(selectedNode || '');
       const matchedNodeType = graphType == GRAPH_TYPE.NPU ? GRAPH_TYPE.BENCH : GRAPH_TYPE.NPU;
@@ -725,8 +715,34 @@ export const useHierarchyGraph = ({
       setSelectedNode(matchedNodeName || '');
     };
 
-    const onCommunicateNodeSelected = (event: any) => {
+    const onCommunicateNodeSelected: MenuProps['onSelect'] = (event) => {
       console.log('onCommunicateNodeSelected', event);
+      const { key } = event;
+      const keyInfo = key.split('-');
+      const rankId = Number(keyInfo[0]);
+      const nodeName = keyInfo[1];
+      switch (currentMetaFileType) {
+        case 'db':
+          if (rankId !== undefined) {
+            setCurrentMetaRank(rankId);
+          } else {
+            messageApi.error('rankId错误');
+          }
+          break;
+        case 'json':
+          const newMetaFile = metaFileOptions[rankId]?.value;
+          console.log('newMetaFile', newMetaFile);
+          if (newMetaFile) {
+            setCurrentMetaFile(String(newMetaFile));
+          } else {
+            console.log('rankId', rankId);
+            messageApi.error('rankId错误');
+          }
+          break;
+      }
+      setTimeout(() => {
+        setSelectedNode(nodeName);
+      }, 1000);
     };
 
     const onContextmenuEvent = (event: any) => {
@@ -770,13 +786,13 @@ export const useHierarchyGraph = ({
             const communicateNodeName = communicateNode?.[1]; // 通信节点名称
             const prefix = PREFIX_MAP[graphType];
             const communicateNodeLabel = `${prefix}${communicateNodeName}`;
+            const { colors } = useGraphStore.getState(); // 从事不要用外层的color，闭包会导致拿不到最新的数据
             const communicateNodePrecisionColor = calcColorByPrecision(precision_index, colors);
             return {
               key: `${rankId}-${communicateNodeLabel}`,
-
               label: (
-                <div style={{ background: communicateNodePrecisionColor }}>
-                  {DATA_COMMUNICATION_ICON[communicationsType]}
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <Tag key={rankId} color={communicateNodePrecisionColor} style={{ width: 30, height: 15 }}></Tag>
                   {`rank${rankId}`}
                 </div>
               ),
@@ -785,7 +801,7 @@ export const useHierarchyGraph = ({
           const options: Required<MenuProps>['items'] = [
             {
               key: communicationsType,
-              icon: <GlobalOutlined />,
+              icon: DATA_COMMUNICATION_ICON[communicationsType],
               label: DATA_COMMUNICATION_TYPE[communicationsType],
               children,
             },

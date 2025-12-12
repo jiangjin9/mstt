@@ -136,7 +136,7 @@ const Dashboard = () => {
               </Splitter.Panel>
             </Splitter>
           </Layout>
-        </Splitter.Panel>
+        </Splitter.Panel>      
       </Splitter>
     </Layout>
   );

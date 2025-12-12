@@ -169,7 +169,7 @@ const MiniMap = (props: MiniMapProps) => {
     ctx.strokeStyle = '#ff0000';
     ctx.lineWidth = 1;
     ctx.strokeRect(vx, vy - startYRef.current, viewportWidth, viewportHeight);
-  }, [hierarchyObject, graph, container, transform]);
+  }, [hierarchyObject, graph, container, transform, colors]);
 
   // ================== 拖拽逻辑 ==================
 
@@ -284,7 +284,7 @@ const MiniMap = (props: MiniMapProps) => {
 
   useEffect(() => {
     drawMinimap();
-  }, [transform, hierarchyObject]);
+  }, [transform, hierarchyObject, colors]);
 
   return (
     <div className={styles.miniMap}>
