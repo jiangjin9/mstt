@@ -3,7 +3,7 @@
   "displayName": "MindStudio Opsuite",
   "description": "A comprehensive operations suite for MindStudio",
   "publisher": "huawei",
-  "version": "1.0.63",
+  "version": "1.0.81",
   "engines": {
     "vscode": "^1.80.0"
   },
@@ -26,7 +26,6 @@
           "id": "mindstudio-opssuite-vscode-plugin",
           "title": "算子一站式交付平台",
           "icon": "resources/homeIcon.svg"
-
         }
       ]
     },
@@ -35,6 +34,13 @@
         {
           "id": "pluginSidebar",
           "name": "功能列表",
+          "type": "webview"
+        }
+      ],
+      "explorer": [
+        {
+          "id": "customSidebarView",
+          "name": "操作面板",
           "type": "webview"
         }
       ]

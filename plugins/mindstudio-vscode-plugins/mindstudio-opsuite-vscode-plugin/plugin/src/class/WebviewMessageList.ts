@@ -17,6 +17,7 @@ import { ServerInfoUtil } from './ServerInfoUtil';
 import OpsOption from './OpsOption'
 
 
+const tempObj = { currentActiveConfig: '' }
 
 export interface messageItem {
     command: string;
@@ -42,9 +43,69 @@ const webviewMessageList: messageItem[] = [
         }
     },
     {
-        command: 'startLinkCreateOps',
-        callback: (message: any, that: any) => {
-            vscode.commands.executeCommand('mindstudio-opsuite.createOps');
+        command: 'vscodeStartLinkCreateOps',
+        callback: async (message: any, that: any) => {
+            console.log('message-------', message)
+            if (!message.message.data) {
+                vscode.commands.executeCommand('mindstudio-opsuite.createOps');
+                return
+            }
+            // 开始传入
+            const result = message.message.data
+            async function createFile(result: { fileName: string; value: string }) {
+                const workspaceFolders = vscode.workspace.workspaceFolders;
+                if (!workspaceFolders) {
+                    vscode.window.showErrorMessage('请先打开一个工作区');
+                    return;
+                }
+
+                const workspacePath = workspaceFolders[0].uri;
+                const filePath = vscode.Uri.joinPath(workspacePath, result.fileName);
+
+                try {
+                    // 检查文件是否存在
+                    try {
+                        await vscode.workspace.fs.stat(filePath);
+
+                        // 询问是否覆盖
+                        const choice = await vscode.window.showWarningMessage(
+                            `文件 ${result.fileName} 已存在，是否覆盖？`,
+                            { modal: true },
+                            '覆盖',
+                            '取消'
+                        );
+
+                        if (choice !== '覆盖') {
+                            return;
+                        }
+                    } catch {
+                        // 文件不存在，继续
+                    }
+
+                    // 写入文件
+                    await vscode.workspace.fs.writeFile(
+                        filePath,
+                        new TextEncoder().encode(result.value)
+                    );
+
+                    vscode.window.showInformationMessage(`文件 ${result.fileName} 创建成功`);
+
+                    // 可选：格式化JSON
+                    try {
+                        const formattedValue = JSON.stringify(JSON.parse(result.value), null, 2);
+                        await vscode.workspace.fs.writeFile(
+                            filePath,
+                            new TextEncoder().encode(formattedValue)
+                        );
+                    } catch {
+                        // 如果不是有效的JSON，保持原样
+                    }
+
+                } catch (error: any) {
+                    vscode.window.showErrorMessage(`创建文件失败: ${error.message}`);
+                }
+            }
+            createFile(result);
         }
     },
     {
@@ -132,6 +193,29 @@ const webviewMessageList: messageItem[] = [
             await opsOption.saveBuildConfig(data, false)
             const config_id = data.find((v: any) => v.config_type === "build_example").config_id
             await opsOption.startBuildExample(config_id)
+        }
+    },
+    {
+        command: 'vscodeGetProjectIdBoard',
+        callback: async (message: any, that: any) => {
+            const opsOption = new OpsOption(that.context);
+            await opsOption.init();
+            that._view.webview.postMessage({
+                command: 'iframeSetProjectId',
+                data: opsOption.projectId
+            });
+        }
+    },
+    {
+        command: 'vscodeGetBuildConfigBoard',
+        callback: async (message: any, that: any) => {
+            const opsOption = new OpsOption(that.context);
+            await opsOption.init();
+            const configData = await opsOption.getConfigData()
+            that._view.webview.postMessage({
+                command: 'iframeSetBuildConfigItem',
+                data: JSON.stringify(configData.data)
+            });
         }
     },
     {
@@ -252,7 +336,7 @@ const webviewMessageList: messageItem[] = [
             async function testLoaclPort(port: number) {
                 const result = await server.executeCommand(`export no_proxy="localhost,127.0.0.1,.huawei.com,10.0.0.0/24" && curl http://127.0.0.1:${port}/api/v1/health`)
                 console.log(result);
-                let isServerStart = result.stdout.indexOf(os.userInfo().username) !== -1;
+                let isServerStart = result.stdout.indexOf(message.username) !== -1;
                 if (isServerStart) {
                     return true;
                 }
@@ -282,7 +366,7 @@ const webviewMessageList: messageItem[] = [
             const serviceFile = 'vscode_local_service'
             const plugiExtensionsPath = `${extensionsPath}${publisher}.${extensionName}-${version}`;
             const commandPath = `${plugiExtensionsPath}/out/server`
-
+            // 判斷当前是在本地还是服务器上
             if (that.isRemote) {
                 console.log('服务器上执行');
                 const executor = new CommandExecutor();
@@ -304,14 +388,63 @@ const webviewMessageList: messageItem[] = [
                 await server.executeCommand(`mkdir  ${message.projectPath}/${message.projectName}`);
                 await server.executeCommand(`chmod + x ${message.projectSH}`);
                 await server.executeCommand(`${message.projectSH}`);
-                await server.executeCommand(`./${serviceFile} task create_project --project_name ${message.projectName} --project_path ${message.projectPath} --ascend_env_script ${message.projectSH}`, commandPath);
+                await server.executeCommand(`./${serviceFile} task create_project --project_name ${message.projectName} --project_path ${message.projectPath}/${message.projectName} --ascend_env_script ${message.projectSH}`, commandPath);
                 const remoteOpener: RemoteServerOpener = new RemoteServerOpener();
                 remoteOpener.open({ ...message, remotePath: `${message.projectPath}/${message.projectName}` })
             }
 
 
         }
-    }
+    },
+    {
+        command: 'vscodeSetActiveConfig',
+        callback: async (msg: any, that: any) => {
+            tempObj.currentActiveConfig = msg.message.data
+        }
+    },
+    {
+        command: 'vscodeOpenConfig',
+        callback: async (msg: any, that: any) => {
+            tempObj.currentActiveConfig = msg.message.data
+            await vscode.commands.executeCommand('mindstudio-opsuite.config')
+        }
+    },
+    {
+        command: 'vscodeGetActiveConfig',
+        callback: async (message: any, that: any) => {
+            that.panel.webview.postMessage({
+                command: 'getActiveConfig',
+                data: tempObj.currentActiveConfig
+            });
+        }
+    },
+    {
+        command: 'vscodeBuildOp',
+        callback: async (msg: any, that: any) => {
+            const data = msg.message.data;
+            const opsOption = new OpsOption(that.context);
+            await opsOption.init();
+            await opsOption.startBuild(data)
+        }
+    },
+    {
+        command: 'vscodeBuildExample',
+        callback: async (msg: any, that: any) => {
+            const data = msg.message.data;
+            const opsOption = new OpsOption(that.context);
+            await opsOption.init();
+            await opsOption.startBuildExample(data)
+        }
+    },
+    {
+        command: 'vscodeBuildCreateOps',
+        callback: async (msg: any, that: any) => {
+            const data = msg.message.data;
+            const opsOption = new OpsOption(that.context);
+            await opsOption.init();
+            await opsOption.createOpsByPrototype('', data)
+        }
+    },
 ]
 
 export default webviewMessageList;
