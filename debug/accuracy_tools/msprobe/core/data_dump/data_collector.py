@@ -104,56 +104,36 @@ class DataCollector:
         self.set_is_recomputable(data_info, is_recompute)
 
     def forward_input_data_collect(self, name, module, pid, module_input_output):
-        try:
-            if self.config.task == Const.FREE_BENCHMARK:
-                backward_name = name.replace(Const.FORWARD, Const.BACKWARD)
-                if self.check_scope_and_pid(self.scope, backward_name, pid):
-                    self.data_processor.analyze_forward_input(backward_name, module, module_input_output)
-                return
+        if self.config.task == Const.FREE_BENCHMARK:
+            backward_name = name.replace(Const.FORWARD, Const.BACKWARD)
+            if self.check_scope_and_pid(self.scope, backward_name, pid):
+                self.data_processor.analyze_forward_input(backward_name, module, module_input_output)
+            return
 
-            if not self.check_scope_and_pid(self.scope, name, pid):
-                return
+        if not self.check_scope_and_pid(self.scope, name, pid):
+            return
 
-            data_info = {}
-            if self.config.task != Const.STRUCTURE:
-                data_info = self.data_processor.analyze_forward_input(name, module, module_input_output)
-            if self.config.level == Const.LEVEL_L2:
-                return
-            self.call_stack_collect(data_info, name)
-            self.handle_data(name, data_info, flush=self.data_processor.is_terminated)
-
-        except Exception as e:
-            # 取异常类名作为“类型”做去重
-            error_type = type(e).__name__
-            tb = traceback.format_exc()
-            self.data_writer.write_error_log(
-                f"[ERROR] forward_input_data_collect failed: name={name}, pid={pid}\n{tb}",
-                error_type=error_type
-            )
+        data_info = {}
+        if self.config.task != Const.STRUCTURE:
+            data_info = self.data_processor.analyze_forward_input(name, module, module_input_output)
+        if self.config.level == Const.LEVEL_L2:
+            return
+        self.call_stack_collect(data_info, name)
+        self.handle_data(name, data_info, flush=self.data_processor.is_terminated)
 
     def forward_output_data_collect(self, name, module, pid, module_input_output):
-        try:
-            self.update_construct(name)
-            if not self.check_scope_and_pid(self.scope, name, pid):
-                return
+        self.update_construct(name)
+        if not self.check_scope_and_pid(self.scope, name, pid):
+            return
 
-            data_info = {}
-            if self.config.task != Const.STRUCTURE:
-                data_info = self.data_processor.analyze_forward_output(name, module, module_input_output)
-            is_recompute = self.data_processor.is_recompute()
-            self.set_is_recomputable(data_info, is_recompute)
-            if self.config.level == Const.LEVEL_L2:
-                return
-            self.handle_data(name, data_info, flush=self.data_processor.is_terminated)
-
-        except Exception as e:
-            # 取异常类名作为“类型”做去重
-            error_type = type(e).__name__
-            tb = traceback.format_exc()
-            self.data_writer.write_error_log(
-                f"[ERROR] forward_output_data_collect failed: name={name}, pid={pid}\n{tb}",
-                error_type=error_type
-            )
+        data_info = {}
+        if self.config.task != Const.STRUCTURE:
+            data_info = self.data_processor.analyze_forward_output(name, module, module_input_output)
+        is_recompute = self.data_processor.is_recompute()
+        self.set_is_recomputable(data_info, is_recompute)
+        if self.config.level == Const.LEVEL_L2:
+            return
+        self.handle_data(name, data_info, flush=self.data_processor.is_terminated)
 
     def forward_data_collect_only_tensor(self, name, module, pid, module_input_output):
         try:
@@ -171,24 +151,14 @@ class DataCollector:
             )
 
     def forward_data_collect(self, name, module, pid, module_input_output):
-        try:
-
-            self.update_construct(name)
-            if not self.check_scope_and_pid(self.scope, name, pid):
-                return
-            data_info = {}
-            if self.config.task != Const.STRUCTURE:
-                data_info = self.data_processor.analyze_forward(name, module, module_input_output)
-            self.call_stack_collect(data_info, name)
-            self.handle_data(name, data_info, flush=self.data_processor.is_terminated)
-
-        except Exception as e:
-            error_type = type(e).__name__
-            tb = traceback.format_exc()
-            self.data_writer.write_error_log(
-                f"[ERROR] forward_data_collect failed: name={name}, pid={pid}\n{tb}",
-                error_type=error_type
-            )
+        self.update_construct(name)
+        if not self.check_scope_and_pid(self.scope, name, pid):
+            return
+        data_info = {}
+        if self.config.task != Const.STRUCTURE:
+            data_info = self.data_processor.analyze_forward(name, module, module_input_output)
+        self.call_stack_collect(data_info, name)
+        self.handle_data(name, data_info, flush=self.data_processor.is_terminated)
 
     def backward_data_collect_only_tensor(self, name, module, pid, module_input_output):
         try:
@@ -205,27 +175,18 @@ class DataCollector:
             )
 
     def backward_data_collect(self, name, module, pid, module_input_output):
-        try:
-            self.update_construct(name)
-            if not self.check_scope_and_pid(self.scope, name, pid):
-                return
-            data_info = {}
-            if self.config.task != Const.STRUCTURE:
-                data_info = self.data_processor.analyze_backward(name, module, module_input_output)
-            if self.config.level == Const.LEVEL_L2:
-                return
-            if data_info and name.split(Const.SEP)[0] in Const.MODULE_PREFIX:
-                module_name = name.rsplit(Const.SEP, 2)[0]
-                self.backward_module_names[module_name] = True
-            self.handle_data(name, data_info, flush=self.data_processor.is_terminated)
-
-        except Exception as e:
-            error_type = type(e).__name__
-            tb = traceback.format_exc()
-            self.data_writer.write_error_log(
-                f"[ERROR] backward_data_collect failed: name={name}, pid={pid}\n{tb}",
-                error_type=error_type
-            )
+        self.update_construct(name)
+        if not self.check_scope_and_pid(self.scope, name, pid):
+            return
+        data_info = {}
+        if self.config.task != Const.STRUCTURE:
+            data_info = self.data_processor.analyze_backward(name, module, module_input_output)
+        if self.config.level == Const.LEVEL_L2:
+            return
+        if data_info and name.split(Const.SEP)[0] in Const.MODULE_PREFIX:
+            module_name = name.rsplit(Const.SEP, 2)[0]
+            self.backward_module_names[module_name] = True
+        self.handle_data(name, data_info, flush=self.data_processor.is_terminated)
 
     def backward_input_data_collect(self, name, module, pid, module_input_output):
         try:
