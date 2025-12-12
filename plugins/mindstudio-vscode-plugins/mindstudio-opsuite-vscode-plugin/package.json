@@ -40,7 +40,7 @@
       "explorer": [
         {
           "id": "customSidebarView",
-          "name": "操作面板123",
+          "name": "操作面板",
           "type": "webview"
         }
       ]
