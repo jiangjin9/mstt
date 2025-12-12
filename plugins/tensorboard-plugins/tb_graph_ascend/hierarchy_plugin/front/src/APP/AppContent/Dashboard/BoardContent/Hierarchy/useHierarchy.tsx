@@ -740,6 +740,7 @@ export const useHierarchyGraph = ({
           }
           break;
       }
+      //ToDO：待优化： 等待图加载完成之后再触发，可能会存在问题
       setTimeout(() => {
         setSelectedNode(nodeName);
       }, 1000);
