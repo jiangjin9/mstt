@@ -67,6 +67,12 @@ export const DATA_COMMUNICATION_TYPE = {
   send_receive: '数据发送接收',
 };
 
+export const DATA_COMMUNICATION_ICON = {
+  send: 'send',
+  receive: 'receive',
+  send_receive: 'send_receive',
+};
+
 export const defaultColorSetting = [
   { key: '#FFFCF3', values: [0, 0.2] },
   { key: '#FFEDBE', values: [0.2, 0.4] },

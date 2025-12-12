@@ -196,7 +196,6 @@ const MiniMap = (props: MiniMapProps) => {
         const worldX = -(newVx / scaleRef.current) * transform.scale;
         const worldY = -(newVy / scaleRef.current) * transform.scale;
         changeGraphPosition(container as unknown as HTMLElement, worldX, worldY, transform.scale, 16);
-        console.log('worldX', worldX, worldY, transform.scale);
         // 更新主图 transform（保持 scale 不变）
         setTransform({
           x: worldX,

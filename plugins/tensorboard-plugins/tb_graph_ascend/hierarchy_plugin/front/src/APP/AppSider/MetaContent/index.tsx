@@ -44,9 +44,6 @@ const MetaContent = () => {
   useEffect(() => {
     updateCurrentMetaFileByDir(currentMetaDir);
   }, [currentMetaDir]);
-  const handleChange = (value: string) => {
-    console.log(`selected ${value}`);
-  };
 
   return (
     <div className={styles.metaContent}>
@@ -65,7 +62,6 @@ const MetaContent = () => {
           value={currentMetaFile}
           style={{ width: 368, marginBottom: 16 }}
           onChange={(value) => {
-            console.log('value', value);
             setCurrentMetaFile(value);
           }}
           options={metaFileOptions}

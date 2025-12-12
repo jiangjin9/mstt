@@ -72,7 +72,6 @@ const Hierarchy = (params: HierarchyProps) => {
   });
 
   useEffect(() => {
-    console.log('Hierarchy useEffect', currentMetaMicroStep);
     if (!currentMetaDir || !currentMetaFile || currentMetaRank == undefined || currentMetaStep === undefined) return;
     setTimeout(() => {
       initHierarchy(getCurrentSelection());

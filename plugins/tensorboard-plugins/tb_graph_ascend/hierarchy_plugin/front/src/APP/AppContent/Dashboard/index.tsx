@@ -69,7 +69,6 @@ const Dashboard = () => {
           eventSourceRef.current = null;
           try {
             fetchGraphConfig();
-            console.log('图加载完成');
           } catch (error) {
             console.log(error);
           }
@@ -110,23 +109,29 @@ const Dashboard = () => {
   return (
     <Layout className={styles.dashboardLayout}>
       <Splitter>
-        <Splitter.Panel collapsible defaultSize="15%" min="5%" max="25%" className={styles.controlSiderPanel}>
-          <Sider width={300} className={styles.controlSider}>
+        <Splitter.Panel
+          collapsible={{ start: true, end: true, showCollapsibleIcon: true }}
+          defaultSize="15%"
+          min="10%"
+          max="50%"
+          className={styles.controlSiderPanel}
+        >
+          <Sider width={'100%'} className={styles.controlSider}>
             <BoardSider />
           </Sider>
         </Splitter.Panel>
-        <Splitter.Panel>
+        <Splitter.Panel className={styles.contentPanel}>
           <Layout className={styles.contentLayout}>
             <Header className={styles.header}>
               <BoardHeader />
             </Header>
             <Splitter layout="vertical">
-              <Splitter.Panel collapsible defaultSize="70%" min="5%" max="90%">
+              <Splitter.Panel defaultSize="70%" min="5%" max="90%">
                 <Content className={styles.content}>
                   <BoardContent />
                 </Content>
               </Splitter.Panel>
-              <Splitter.Panel collapsible>
+              <Splitter.Panel collapsible={{ start: true, end: true, showCollapsibleIcon: true }}>
                 <Footer className={styles.footer}>Footer</Footer>
               </Splitter.Panel>
             </Splitter>

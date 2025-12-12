@@ -62,7 +62,13 @@ import {
 import { requestChangeNodeExpandState } from '../../..//../../api/board';
 import useGraphStore from '../../../../../store/useGraphStore';
 import { Button, Menu, type MenuProps } from 'antd';
-import { AimOutlined, LogoutOutlined, ShareAltOutlined } from '@ant-design/icons';
+import {
+  AimOutlined,
+  NodeExpandOutlined,
+  GlobalOutlined,
+  ShareAltOutlined,
+  NodeCollapseOutlined,
+} from '@ant-design/icons';
 interface UseHierarchyGraphProps {
   graphType: GRAPH_TYPE;
   currentMetaDir: string | null;
@@ -82,6 +88,12 @@ interface UseHierarchyGraphProps {
     [key in GraphType]?: string;
   }) => void;
 }
+
+export const DATA_COMMUNICATION_ICON = {
+  send: <NodeExpandOutlined />,
+  receive: <NodeCollapseOutlined />,
+  send_receive: <ShareAltOutlined />,
+};
 
 export const useHierarchyGraph = ({
   graphType,
@@ -703,7 +715,6 @@ export const useHierarchyGraph = ({
     // };
 
     const onExpandMatchedNode = (selectedNode: string | undefined) => {
-      console.log('onExpandMatchedNode');
       const { matchedNodeName } = findMatchedNodeName(selectedNode || '');
       const matchedNodeType = graphType == GRAPH_TYPE.NPU ? GRAPH_TYPE.BENCH : GRAPH_TYPE.NPU;
       const hightLightMatchedNode = {
@@ -747,28 +758,34 @@ export const useHierarchyGraph = ({
         const nodeName = selectedNode?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '') ?? '';
         const hierarchyObject = hierarchyObjectRef.current;
         const nodeData = hierarchyObject[nodeName];
-        if (isEmpty(nodeData?.matchedDistributed)) {
+        if (!isEmpty(nodeData?.matchedDistributed)) {
           const matchedDistributed = nodeData?.matchedDistributed;
           const communicationsType = matchedDistributed?.communications_type || 'send';
           const nodeInfo = matchedDistributed?.nodes_info || {};
-          // const rankIds = Object.keys(nodeInfo);
-          const rankIds = [1, 2, 3, 4, 5, 6, 7, 8];
+          const rankIds = Object.keys(nodeInfo);
+          // const rankIds = [1, 2, 3, 4, 5, 6, 7, 8];
           const children = rankIds.map((rankId) => {
             const communicateNode = nodeInfo[Number(rankId)];
-            const precision_index = communicateNode?.[0];
-            const communicateNodeName = communicateNode?.[1];
+            const precision_index = Number(communicateNode?.[0]) || 0;
+            const communicateNodeName = communicateNode?.[1]; // 通信节点名称
             const prefix = PREFIX_MAP[graphType];
+            const communicateNodeLabel = `${prefix}${communicateNodeName}`;
+            const communicateNodePrecisionColor = calcColorByPrecision(precision_index, colors);
             return {
-              // component: createComponent(`rank${rankId}`, precision_index, colors),
-              key: rankId,
-              icon: <LogoutOutlined />,
-              label: `rank${rankId}`,
+              key: `${rankId}-${communicateNodeLabel}`,
+
+              label: (
+                <div style={{ background: communicateNodePrecisionColor }}>
+                  {DATA_COMMUNICATION_ICON[communicationsType]}
+                  {`rank${rankId}`}
+                </div>
+              ),
             };
           });
           const options: Required<MenuProps>['items'] = [
             {
               key: communicationsType,
-              icon: <ShareAltOutlined />,
+              icon: <GlobalOutlined />,
               label: DATA_COMMUNICATION_TYPE[communicationsType],
               children,
             },
@@ -786,12 +803,9 @@ export const useHierarchyGraph = ({
         needChangeNodeCenter.current = false; // 点击不需要改变中心节点
       }
     };
-    // const throttleContextMenuItemSelectedEvent = throttle(onContextMenuItemSelectedEvent, 16);
     const throttleContextMenuEvent = throttle(onContextmenuEvent, 16);
-    // contextMenu.addEventListener('item-selected', throttleContextMenuItemSelectedEvent as any);
     graph?.addEventListener('contextmenu', throttleContextMenuEvent);
     return () => {
-      // contextMenu.removeEventListener('item-selected', throttleContextMenuItemSelectedEvent as any);
       graph?.removeEventListener('contextmenu', throttleContextMenuEvent);
     };
   };
