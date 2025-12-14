@@ -48,6 +48,11 @@ const updateActiveOption = (item) => {
         <img src="../../../assets/svg/power.svg" alt="" class="img">
         性能调优
       </div>
+      <div class="options-list-item" :class="[Actived === 'project' ? 'is-active' : '']"
+        @click="updateActiveOption('project')">
+        <img src="../../../assets/svg/setting.svg" alt="" class="img">
+        项目设置
+      </div>
     </div>
     <div class="block"></div>
   </div>

@@ -243,138 +243,73 @@ const webviewMessageList: messageItem[] = [
         command: 'vscodeInstallServer',
         callback: async (msg: any, that: any) => {
             const message = msg.message;
-            const server = new RemoteServer(message)
-            await server.connect();
-            const zipper = new DirectoryZipper();
-            const publisher = packageJson.publisher;
-            const extensionName = packageJson.name;
-            const version = packageJson.version;
-            const extensionsPath = '.vscode-server/extensions/'
-            const serviceFile = 'vscode_local_service'
-            const plugiExtensionsPath = `${extensionsPath}${publisher}.${extensionName}-${version}`;
-            const commandPath = `${plugiExtensionsPath}/out/server`
-            let port = 3000
+            // In the new architecture, we don't install or start a backend server
+            // All operations happen directly in the extension
+            console.log('Skipping server installation in new frontend-only architecture');
 
-            let cmdOut: any = {};
-            cmdOut = await server.executeCommand(`cd ${plugiExtensionsPath}`);
-            if (cmdOut.stderr && cmdOut.stderr.indexOf("No such file or directory") !== -1) {
-                zipper.setCurrentDirectory(__dirname);
-                that.panel.webview.postMessage({
-                    command: 'iframeSetSSHLoading',
-                    data: 20
-                });
-                let outputhPath = await zipper.findAndZipDirectory(`${publisher}.${extensionName}-${version}`, `${extensionName}.zip`);
-                if (!outputhPath) {
-                    outputhPath = await zipper.findAndZipDirectory(`${extensionName}`, `${extensionName}.zip`);
-                }
+            // Simulate the server installation process to maintain UI flow
+            that.panel.webview.postMessage({
+                command: 'iframeSetSSHLoading',
+                data: 20
+            });
+
+            // Simulate processing steps
+            setTimeout(() => {
                 that.panel.webview.postMessage({
                     command: 'iframeSetSSHLoading',
                     data: 50
                 });
-                await server.uploadFile(outputhPath, `/${extensionName}.zip`, extensionsPath);
+            }, 200);
+
+            setTimeout(() => {
                 that.panel.webview.postMessage({
                     command: 'iframeSetSSHLoading',
                     data: 80
                 });
-                await server.unzipFile(`${extensionsPath}/${extensionName}.zip`, plugiExtensionsPath, { zipType: 'zip' });
+            }, 400);
+
+            setTimeout(() => {
                 that.panel.webview.postMessage({
                     command: 'iframeSetSSHLoading',
                     data: 90
                 });
-                await server.executeCommand(`chmod u+x  ./${serviceFile}`, commandPath);
-                let index = 1000;
-                while (index !== 0) {
-                    index--;
-                    let isServerStart = await testLoaclPort(port);
-                    if (isServerStart) {
-                        console.log(`服务器启动成功，启动端口：${port}`)
-                        break;
-                    }
-                    await server.executeCommand(`./${serviceFile} --extension_publisher ${publisher} --extension_name ${extensionName} --extension_version ${version} server --port ${port}`, commandPath);
-                    console.log('服务已尝试启动');
-                    await new Promise((reslove) => {
-                        setTimeout(() => {
-                            reslove(0)
-                        }, 1000);
-                    })
-                    console.log('1s后再次调用嗅探借口，检测服务是否启动成功')
-                    isServerStart = await testLoaclPort(port);
-                    if (isServerStart) {
-                        console.log(`服务器启动成功，启动端口：${port}`)
-                        break;
-                    }
-                    port++;
-                }
+            }, 600);
 
-            } else {
-                await server.executeCommand(`chmod u+x  ./${serviceFile}`, commandPath);
-                let index = 1000;
-                while (index !== 0) {
-                    index--;
-                    let isServerStart = await testLoaclPort(port);
-                    if (isServerStart) {
-                        console.log(`服务器启动成功，启动端口：${port}`)
-                        break;
-                    }
-                    await server.executeCommand(`./${serviceFile}  server --port ${port}`, commandPath);
-                    console.log('服务已尝试启动');
-                    await new Promise((reslove) => {
-                        setTimeout(() => {
-                            reslove(0)
-                        }, 1000);
-                    })
-                    console.log('1s后再次调用嗅探借口，检测服务是否启动成功')
-                    isServerStart = await testLoaclPort(port);
-                    if (isServerStart) {
-                        break;
-                    }
-                    port++;
-                }
+            setTimeout(() => {
+                that.panel.webview.postMessage({
+                    command: 'iframeSetSSHLoading',
+                    data: 100
+                });
+            }, 800);
 
-            }
-
-            async function testLoaclPort(port: number) {
-                const result = await server.executeCommand(`export no_proxy="localhost,127.0.0.1,.huawei.com,10.0.0.0/24" && curl http://127.0.0.1:${port}/api/v1/health`)
-                console.log(result);
-                let isServerStart = result.stdout.indexOf(message.username) !== -1;
-                if (isServerStart) {
-                    return true;
-                }
-                return false
-            }
-
-            that.panel.webview.postMessage({
-                command: 'iframeSetSSHLoading',
-                data: 100
-            });
-
+            // Notify that installation is complete (simulated)
             setTimeout(() => {
                 that.panel.webview.postMessage({
                     command: 'iframePluginInstallEnd',
                 });
-            }, 500);
+            }, 1000);
         }
     },
     {
         command: 'vscodeCreatedProject',
         callback: async (msg: any, that: any) => {
             const message = msg.message.data;
-            const publisher = packageJson.publisher;
-            const extensionName = packageJson.name;
-            const version = packageJson.version;
-            const extensionsPath = '.vscode-server/extensions/'
-            const serviceFile = 'vscode_local_service'
-            const plugiExtensionsPath = `${extensionsPath}${publisher}.${extensionName}-${version}`;
-            const commandPath = `${plugiExtensionsPath}/out/server`
-            // 判斷当前是在本地还是服务器上
+            // In the new architecture, we don't need to install or start backend services
+            // All operations happen directly in the extension with local database
+
+            // Create project using the local database operations
+            const opsOption = new OpsOption(that.context);
+            await opsOption.init(message.projectSH);
+
+            // Create the project directory
+            const executor = new CommandExecutor();
+            await executor.execute(`mkdir  ${message.projectPath}/${message.projectName}`, ['File exists'])
+            await executor.execute(`chmod +x ${message.projectSH}`);
+            await executor.execute(`${message.projectSH}`);
+
+            // Handle project creation based on environment (local vs remote)
             if (that.isRemote) {
-                console.log('服务器上执行');
-                const executor = new CommandExecutor();
-                await executor.execute(`mkdir  ${message.projectPath}/${message.projectName}`, ['File exists'])
-                await executor.execute(`chmod +x ${message.projectSH}`);
-                await executor.execute(`${message.projectSH}`);
-                const opsOption = new OpsOption(that.context);
-                await opsOption.init(message.projectSH);
+                console.log('Server execution');
                 await vscode.commands.executeCommand('revealInExplorer', vscode.Uri.file(`${message.projectPath}/${message.projectName}`))
                 const sshConfigName = `${ServerInfoUtil.getUsername()}@${ServerInfoUtil.getPrimaryIP()}`;
                 const remoteUri = vscode.Uri.parse(`vscode-remote://ssh-remote+${sshConfigName}${message.projectPath}/${message.projectName}`);
@@ -382,13 +317,7 @@ const webviewMessageList: messageItem[] = [
                     forceNewWindow: true
                 });
             } else {
-                console.log('本地执行上执行')
-                const server = new RemoteServer(message)
-                await server.connect();
-                await server.executeCommand(`mkdir  ${message.projectPath}/${message.projectName}`);
-                await server.executeCommand(`chmod + x ${message.projectSH}`);
-                await server.executeCommand(`${message.projectSH}`);
-                await server.executeCommand(`./${serviceFile} task create_project --project_name ${message.projectName} --project_path ${message.projectPath}/${message.projectName} --ascend_env_script ${message.projectSH}`, commandPath);
+                console.log('Local execution')
                 const remoteOpener: RemoteServerOpener = new RemoteServerOpener();
                 remoteOpener.open({ ...message, remotePath: `${message.projectPath}/${message.projectName}` })
             }
@@ -443,6 +372,61 @@ const webviewMessageList: messageItem[] = [
             const opsOption = new OpsOption(that.context);
             await opsOption.init();
             await opsOption.createOpsByPrototype('', data)
+        }
+    },
+    {
+        command: 'vscodeUpdateProjectSettings',
+        callback: async (msg: any, that: any) => {
+            const { projectId, ascend_env_script } = msg.message.data;
+            const opsOption = new OpsOption(that.context);
+            await opsOption.init();
+
+            // Update the project's ascend_env_script in the database
+            try {
+                const success = await opsOption.updateProjectAscendEnvScript(parseInt(projectId), ascend_env_script);
+                if (success) {
+                    vscode.window.showInformationMessage('项目设置更新成功');
+                } else {
+                    vscode.window.showErrorMessage('项目设置更新失败');
+                }
+            } catch (error) {
+                vscode.window.showErrorMessage(`项目设置更新失败: ${error}`);
+                console.error('Error updating project settings:', error);
+            }
+        }
+    },
+    {
+        command: 'vscodeGetProjectDetails',
+        callback: async (msg: any, that: any) => {
+            const { projectId } = msg.message.data;
+            const opsOption = new OpsOption(that.context);
+            await opsOption.init();
+
+            try {
+                const project = await opsOption.getProjectById(parseInt(projectId));
+                if (project) {
+                    that.panel.webview.postMessage({
+                        command: 'iframeSetProjectDetails',
+                        data: {
+                            id: project.id,
+                            project_name: project.project_name,
+                            project_path: project.project_path,
+                            ascend_env_script: project.ascend_env_script
+                        }
+                    });
+                } else {
+                    that.panel.webview.postMessage({
+                        command: 'iframeSetProjectDetails',
+                        data: null
+                    });
+                }
+            } catch (error) {
+                console.error('Error getting project details:', error);
+                that.panel.webview.postMessage({
+                    command: 'iframeSetProjectDetails',
+                    data: null
+                });
+            }
         }
     },
 ]

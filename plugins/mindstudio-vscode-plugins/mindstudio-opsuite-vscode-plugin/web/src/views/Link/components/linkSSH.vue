@@ -7,7 +7,7 @@
 <script setup>
 import { ref, reactive } from "vue";
 import { FolderOpenOutlined, RestOutlined } from "@ant-design/icons-vue";
-import { getLocalData, setLoaclData } from "../../../untils/index";
+import { getLocalData, setLoaclData, api } from "../../../untils/index";
 import { message } from "../../../untils/Message";
 import multiStepModal from "./multiStepModal.vue";
 
@@ -120,14 +120,30 @@ const connectSuccess = () => {
   emit("connected");
 };
 
-const createdProject = () => {
-  message.sendMessageToParent({
-    command: "vscodeCreatedProject",
-    data: {
-      ...projectFormData,
-      ...selectedRow.value,
-    },
-  });
+const createdProject = async () => {
+  // Create project in the local database first
+  const projectData = {
+    project_path: `${projectFormData.projectPath}/${projectFormData.projectName}`,
+    project_name: projectFormData.projectName,
+    ascend_env_script: projectFormData.projectSH,
+  };
+
+  const result = await api.postProjects(projectData);
+
+  if (result.code === 0) {
+    console.log('Project created in local database successfully');
+
+    // Then send the original message to the parent to handle the actual project creation
+    message.sendMessageToParent({
+      command: "vscodeCreatedProject",
+      data: {
+        ...projectFormData,
+        ...selectedRow.value,
+      },
+    });
+  } else {
+    console.error('Failed to create project in local database:', result.message);
+  }
 };
 
 updatedTable();

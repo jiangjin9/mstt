@@ -7,6 +7,7 @@
 import { ref } from "vue";
 import editTable from "./editTable.vue";
 import { message } from "../../../untils/Message";
+import { api } from "../../../untils/index";
 import { DownOutlined } from "@ant-design/icons-vue";
 const props = defineProps({
   buidlConfigData: {
@@ -62,21 +63,39 @@ const deleteExampleTableItem = (key) => {
   emit("deleteExampleTableItem", key);
 };
 
-const saveBuildConfig = () => {
+const saveBuildConfig = async () => {
   const data = getSaveData();
   console.log(data);
-  message.sendMessageToParent({ command: "vscodeSaveBuildConfig", data });
+  const result = await api.postBuildConfig(data);
+  if (result.code === 0) {
+    console.log('Build config saved successfully');
+  } else {
+    console.error('Failed to save build config:', result.message);
+  }
 };
-const saveAndStartBuild = () => {
+
+const saveAndStartBuild = async () => {
   const data = getSaveData();
-  message.sendMessageToParent({ command: "vscodeSaveAndStartBuild", data });
+  const result = await api.postBuildConfig(data);
+  if (result.code === 0) {
+    console.log('Build config saved successfully');
+    // Then trigger the build process by sending message to parent
+    message.sendMessageToParent({ command: "vscodeSaveAndStartBuild", data });
+  } else {
+    console.error('Failed to save build config:', result.message);
+  }
 };
-const saveAndStartBuildExample = () => {
+
+const saveAndStartBuildExample = async () => {
   const data = getSaveData();
-  message.sendMessageToParent({
-    command: "vscodeSaveAndStartBuildExample",
-    data,
-  });
+  const result = await api.postBuildConfig(data);
+  if (result.code === 0) {
+    console.log('Build config saved successfully');
+    // Then trigger the build example process by sending message to parent
+    message.sendMessageToParent({ command: "vscodeSaveAndStartBuildExample", data });
+  } else {
+    console.error('Failed to save build config:', result.message);
+  }
 };
 const getSaveData = () => {
   const data = [

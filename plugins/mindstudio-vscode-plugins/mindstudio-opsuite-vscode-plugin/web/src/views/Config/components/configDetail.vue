@@ -8,6 +8,7 @@
 import buildConfig from "./buildConfig.vue";
 import sanitizerConfig from "./sanitizerConfig.vue";
 import opprofConfig from "./opprofConfig.vue";
+import projectSettings from "./projectSettings.vue";
 import { ref } from "vue";
 const props = defineProps({
   activeOption: {
@@ -24,6 +25,7 @@ const buildConfigForme = ref({});
 const exampleConfigForme = ref({});
 const buildConfigId = ref("");
 const exampleConfigId = ref("");
+const projectSettingsRef = ref({});
 
 const init = () => {
   const ConfigData = JSON.parse(localStorage.getItem("buildConfig"));
@@ -110,6 +112,7 @@ defineExpose({
     />
     <sanitizerConfig v-if="props.activeOption === 'sanitizer'" />
     <opprofConfig v-if="props.activeOption === 'opprof'" />
+    <projectSettings v-if="props.activeOption === 'project'" ref="projectSettingsRef" />
   </div>
 </template>
 
