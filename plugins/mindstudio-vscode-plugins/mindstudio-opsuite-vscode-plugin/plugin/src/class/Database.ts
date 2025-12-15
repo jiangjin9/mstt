@@ -245,7 +245,7 @@ export class ExtensionDatabase {
     }
   }
 
-  async updateProject(id: number, updates: Partial<Project>): Promise<Project | undefined> {
+  async updateProject(id: number | undefined, updates: Partial<Project>): Promise<Project | undefined> {
     try {
       if (!id) {
         throw new Error('Project ID is required');
@@ -412,7 +412,7 @@ export class ExtensionDatabase {
     return deleted;
   }
 
-  async deleteProject(id: number): Promise<boolean> {
+  async deleteProject(id: number | undefined): Promise<boolean> {
     try {
       if (!id) {
         throw new Error('Project ID is required');

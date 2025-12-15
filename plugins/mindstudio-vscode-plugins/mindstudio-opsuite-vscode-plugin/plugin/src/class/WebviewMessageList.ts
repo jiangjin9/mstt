@@ -429,6 +429,475 @@ const webviewMessageList: messageItem[] = [
             }
         }
     },
+    // Database operations
+    {
+        command: 'vscode_db_createProject',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.createProject(message.data);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_createProject_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error creating project:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_createProject_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_getProjectById',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.getProjectById(message.data.id);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_getProjectById_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error getting project by id:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_getProjectById_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_getProjectByPath',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.getProjectByPath(message.data.path);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_getProjectByPath_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error getting project by path:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_getProjectByPath_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_updateProject',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.updateProject(message.data.id, message.data.updates);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_updateProject_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error updating project:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_updateProject_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_deleteProject',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.database.deleteProject(message.data.id);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_deleteProject_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error deleting project:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_deleteProject_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_getAllProjects',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.database.getAllProjects();
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_getAllProjects_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error getting all projects:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_getAllProjects_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_createConfig',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.database.createConfig(message.data);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_createConfig_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error creating config:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_createConfig_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_getConfigById',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.database.getConfigById(message.data.id);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_getConfigById_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error getting config by id:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_getConfigById_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_getConfigsByProjectId',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.database.getConfigsByProjectId(message.data.projectId);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_getConfigsByProjectId_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error getting configs by project id:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_getConfigsByProjectId_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_updateConfig',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.database.updateConfig(message.data.id, message.data.updates);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_updateConfig_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error updating config:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_updateConfig_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_deleteConfig',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.database.deleteConfig(message.data.id);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_deleteConfig_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error deleting config:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_deleteConfig_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_createOperator',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.database.createOperator(message.data);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_createOperator_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error creating operator:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_createOperator_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_getOperatorById',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.database.getOperatorById(message.data.id);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_getOperatorById_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error getting operator by id:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_getOperatorById_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_getOperatorsByProjectId',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.database.getOperatorsByProjectId(message.data.projectId);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_getOperatorsByProjectId_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error getting operators by project id:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_getOperatorsByProjectId_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_updateOperator',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.database.updateOperator(message.data.id, message.data.updates);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_updateOperator_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error updating operator:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_updateOperator_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_deleteOperator',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.database.deleteOperator(message.data.id);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_deleteOperator_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error deleting operator:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_deleteOperator_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_exportData',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                const result = await opsOption.database.exportData();
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_exportData_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: result
+                });
+            } catch (error) {
+                console.error('Error exporting data:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_exportData_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    },
+    {
+        command: 'vscode_db_importData',
+        callback: async (message: any, that: any) => {
+            try {
+                const opsOption = new OpsOption(that.context);
+                await opsOption.init();
+
+                await opsOption.database.importData(message.data.data);
+
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_importData_response',
+                    messageId: message.messageId,
+                    success: true,
+                    result: null
+                });
+            } catch (error) {
+                console.error('Error importing data:', error);
+                that.panel.webview.postMessage({
+                    command: 'vscode_db_importData_response',
+                    messageId: message.messageId,
+                    success: false,
+                    error: (error as Error).message
+                });
+            }
+        }
+    }
 ]
 
 export default webviewMessageList;

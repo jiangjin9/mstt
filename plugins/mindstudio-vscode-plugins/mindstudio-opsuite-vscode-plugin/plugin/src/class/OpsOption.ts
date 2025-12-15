@@ -7,9 +7,9 @@ import * as vscode from 'vscode';
 export default class OpsOption {
     private context: vscode.ExtensionContext
     private storage: PermanentStorage;
-    private database: ExtensionDatabase;
     private project_name: string | undefined;
     private project_path: string | undefined;
+    public database: ExtensionDatabase;
     public projectId: string;
     public executor: CommandExecutor;
 
@@ -1176,5 +1176,80 @@ export default class OpsOption {
         }));
         // Flatten the array using the standard array.flat() method
         return ([] as string[]).concat(...files);
+    }
+
+    // Public database access methods for the webview message system
+    // These methods are needed to allow WebviewMessageList.ts to access database operations
+
+    // Project operations
+    async createProject(projectData: any) {
+        return await this.database.createProject(projectData);
+    }
+
+    async getProjectByPath(path: string) {
+        return await this.database.getProjectByPath(path);
+    }
+
+    async updateProject(id: number | undefined, updates: any) {
+        return await this.database.updateProject(id, updates);
+    }
+
+    async deleteProject(id: number | undefined) {
+        return await this.database.deleteProject(id);
+    }
+
+    async getAllProjects() {
+        return await this.database.getAllProjects();
+    }
+
+    // Config operations
+    async createConfig(configData: any) {
+        return await this.database.createConfig(configData);
+    }
+
+    async getConfigById(id: number) {
+        return await this.database.getConfigById(id);
+    }
+
+    async getConfigsByProjectId(projectId: number) {
+        return await this.database.getConfigsByProjectId(projectId);
+    }
+
+    async updateConfig(id: number, updates: any) {
+        return await this.database.updateConfig(id, updates);
+    }
+
+    async deleteConfig(id: number) {
+        return await this.database.deleteConfig(id);
+    }
+
+    // Operator operations
+    async createOperator(operatorData: any) {
+        return await this.database.createOperator(operatorData);
+    }
+
+    async getOperatorById(id: number) {
+        return await this.database.getOperatorById(id);
+    }
+
+    async getOperatorsByProjectId(projectId: number) {
+        return await this.database.getOperatorsByProjectId(projectId);
+    }
+
+    async updateOperator(id: number, updates: any) {
+        return await this.database.updateOperator(id, updates);
+    }
+
+    async deleteOperator(id: number) {
+        return await this.database.deleteOperator(id);
+    }
+
+    // Utility methods
+    async exportData() {
+        return await this.database.exportData();
+    }
+
+    async importData(data: any) {
+        return await this.database.importData(data);
     }
 }

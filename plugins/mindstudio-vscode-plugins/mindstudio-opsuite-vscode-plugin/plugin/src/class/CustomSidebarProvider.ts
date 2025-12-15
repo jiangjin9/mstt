@@ -17,11 +17,11 @@ export class CustomSidebarProvider implements vscode.WebviewViewProvider {
 
     private _view?: vscode.WebviewView
     private _extensionUri: vscode.Uri
-    private _context: vscode.ExtensionContext
+    readonly context: vscode.ExtensionContext
 
     constructor(context: vscode.ExtensionContext) {
         this._extensionUri = context.extensionUri
-        this._context = context
+        this.context = context
     }
 
     async resolveWebviewView(
@@ -45,11 +45,11 @@ export class CustomSidebarProvider implements vscode.WebviewViewProvider {
                 this.handleWebviewMessage(message);
             },
             undefined,
-            this._context.subscriptions
+            this.context.subscriptions
         );
 
         // 初始化服务管理器
-        const serviceManager = new ServiceManager(this._context);
+        const serviceManager = new ServiceManager(this.context);
         await serviceManager.startServices();
 
 
