@@ -9,7 +9,6 @@ import * as vscode from 'vscode';
 
 import i18nResource from 'shared:/i18n';
 
-import { ServiceManager } from './class/serviceManager';
 import { WebviewProvider } from './class/webviewProvider';
 import OpsOption from './class/OpsOption';
 import { CustomSidebarProvider } from './class/CustomSidebarProvider';
@@ -30,9 +29,6 @@ export async function activate(context: vscode.ExtensionContext) {
 
   // 视图
   const panelView = initViews(context, apiServer);
-
-  // 初始化服务管理器
-  const serviceManager = new ServiceManager(context);
 
   // 初始化新建算子工程的Webview
   const createOpsProvider = new WebviewProvider(context);
@@ -114,7 +110,6 @@ export async function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(openCommand);
   context.subscriptions.push(ConfigCommand);
   context.subscriptions.push(createCommand);
-  context.subscriptions.push(serviceManager);
   context.subscriptions.push(welcomeCommand);
   context.subscriptions.push(newPrototypeCommand);
 
