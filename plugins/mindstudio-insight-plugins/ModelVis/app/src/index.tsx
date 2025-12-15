@@ -13,20 +13,20 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { StrictMode } from "react"
-import { createRoot } from "react-dom/client"
-import App from "./App"
-import "styles/index.css"
-import "./bootstrap"
-import WorkerMessage from "ModelStructure/common/WorkerMessage"
-import ListenEvent from "ModelStructure/common/ListenEvent"
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import App from './App';
+import 'styles/index.css';
+import './bootstrap';
+import WorkerMessage from 'ModelStructure/common/WorkerMessage';
+import ListenEvent from 'ModelStructure/common/ListenEvent';
 
-const root = createRoot(document.getElementById("root") as HTMLDivElement)
+const root = createRoot(document.getElementById('root') as HTMLDivElement);
 
 root.render(
-  <StrictMode>
-    <App />
-    <WorkerMessage />
-    <ListenEvent />
-  </StrictMode>
-)
+    <StrictMode>
+        <App />
+        <WorkerMessage />
+        <ListenEvent />
+    </StrictMode>
+);

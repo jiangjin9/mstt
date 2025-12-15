@@ -96,6 +96,8 @@ export default [
 			'jsx-quotes': ['error', 'prefer-double'],
 			'@typescript-eslint/explicit-function-return-type': 'error',
 			'no-useless-return': 'error',
+			'@typescript-eslint/no-redundant-type-constituents': 'off',
+			'prefer-template': 'error',
 		},
 	},
 ];

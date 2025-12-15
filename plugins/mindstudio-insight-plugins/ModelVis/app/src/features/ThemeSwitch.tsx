@@ -13,41 +13,41 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import MoonIcon from "icons/moon.svg?react"
-import SunIcon from "icons/sun.svg?react"
-import { useAtom } from "jotai"
-import { clsx } from "libs"
-import NativeWindow from "native"
-import { themeAtom } from "stores"
+import MoonIcon from 'icons/moon.svg?react';
+import SunIcon from 'icons/sun.svg?react';
+import { useAtom } from 'jotai';
+import { clsx } from 'libs';
+import NativeWindow from 'native';
+import { themeAtom } from 'stores';
 
-const ThemeSwitch = () => {
-  const [appTheme, setAppTheme] = useAtom(themeAtom)
+const ThemeSwitch = (): JSX.Element => {
+    const [appTheme, setAppTheme] = useAtom(themeAtom);
 
-  const handleThemeToggle = async () => {
-    const newTheme = appTheme === "light" ? "dark" : "light"
+    const handleThemeToggle = async (): Promise<void> => {
+        const newTheme = appTheme === 'light' ? 'dark' : 'light';
 
-    document.documentElement.classList.toggle("dark", newTheme === "dark")
-    setAppTheme(newTheme)
-    localStorage.setItem("theme", newTheme)
-    await NativeWindow.setTheme(newTheme)
-  }
+        document.documentElement.classList.toggle('dark', newTheme === 'dark');
+        setAppTheme(newTheme);
+        localStorage.setItem('theme', newTheme);
+        await NativeWindow.setTheme(newTheme);
+    };
 
-  return <div className="relative inline-flex items-center">
-    <button type="button" onClick={handleThemeToggle}>
-      <SunIcon
-        className={clsx(
-          "h-5 w-5 dark:hidden",
-          appTheme === "light" && "fill-indigo-400"
-        )}
-      />
-      <MoonIcon
-        className={clsx(
-          "hidden h-5 w-5 dark:inline",
-          appTheme === "dark" && "fill-indigo-300"
-        )}
-      />
-    </button>
-  </div>
-}
+    return <div className="relative inline-flex items-center">
+        <button type="button" onClick={handleThemeToggle}>
+            <SunIcon
+                className={clsx(
+                    'h-5 w-5 dark:hidden',
+                    appTheme === 'light' && 'fill-indigo-400'
+                )}
+            />
+            <MoonIcon
+                className={clsx(
+                    'hidden h-5 w-5 dark:inline',
+                    appTheme === 'dark' && 'fill-indigo-300'
+                )}
+            />
+        </button>
+    </div>;
+};
 
-export default ThemeSwitch
+export default ThemeSwitch;

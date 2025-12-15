@@ -13,42 +13,41 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 export type WindowSize = {
-  width: number
-  height: number
+    width: number
+    height: number
 }
 
 type Props = {
-  children: (args: WindowSize) => ReactNode
-  className?: string
+    children: (args: WindowSize) => ReactNode
+    className?: string
 }
 
-export function Responsive({
-                             children,
-                             className
-                           }: Props) {
-  const ref = useRef<HTMLDivElement>(null!)
+export const Responsive = ({ children, className }: Props): JSX.Element => {
+    const ref = useRef<HTMLDivElement>(null!);
 
-  const [state, setState] = useState<WindowSize>({ width: 0, height: 0 })
+    const [state, setState] = useState<WindowSize>({ width: 0, height: 0 });
 
-  const resize = useMemo(() => (incoming: WindowSize) => setState(incoming), [])
+    const resize = useMemo(() => (incoming: WindowSize): void => setState(incoming), []);
 
-  useEffect(() => {
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) resize({
-        width: Math.floor(entry.contentRect.width),
-        height: Math.floor(entry.contentRect.height)
-      })
-    })
+    useEffect(() => {
+        const observer = new ResizeObserver((entries) => {
+            for (const entry of entries) {
+                resize({
+                    width: Math.floor(entry.contentRect.width),
+                    height: Math.floor(entry.contentRect.height)
+                });
+            }
+        });
 
-    observer.observe(ref.current)
+        observer.observe(ref.current);
 
-    return () => observer.disconnect()
-  }, [resize])
+        return (): void => observer.disconnect();
+    }, [resize]);
 
-  return <div ref={ref} className={className}>
-    {children({ ...state })}
-  </div>
-}
+    return <div ref={ref} className={className}>
+        {children({ ...state })}
+    </div>;
+};

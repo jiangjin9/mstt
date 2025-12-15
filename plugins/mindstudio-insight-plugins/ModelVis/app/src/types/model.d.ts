@@ -19,27 +19,27 @@ type Tensor = {
 }
 
 type StringLike = {
-    type: "string-like"
+    type: 'string-like'
     value: string
 }
 
 type StringLikeArray = {
-    type: "string-like-array"
+    type: 'string-like-array'
     value: string[]
 }
 
 type TensorVal = {
-    type: "tensor-val"
+    type: 'tensor-val'
     value: string
 }
 
 type TensorVals = {
-    type: "tensor-vals"
+    type: 'tensor-vals'
     value: string[]
 }
 
 type TensorsTuple = {
-    type: "tensors-tuple"
+    type: 'tensors-tuple'
     value: string[][]
 }
 

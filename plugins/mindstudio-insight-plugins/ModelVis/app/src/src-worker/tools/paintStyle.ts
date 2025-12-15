@@ -73,12 +73,12 @@ export const DefaultStyle: GraphStyle = {
             }
         },
     ]
-}
+};
 
 export const mergeStyle = (style: GraphStyle): GraphStyle => ({
     layers: style.layers.map((layer, index) => {
         const defaultLayer =
-            DefaultStyle.layers.find((l: any) => l.id === layer.id) ?? DefaultStyle.layers[index]
+            DefaultStyle.layers.find((l: any) => l.id === layer.id) ?? DefaultStyle.layers[index];
         return {
             ...defaultLayer,
             ...layer,
@@ -86,6 +86,6 @@ export const mergeStyle = (style: GraphStyle): GraphStyle => ({
                 ...defaultLayer?.paint,
                 ...layer.paint
             }
-        }
+        };
     })
-})
+});

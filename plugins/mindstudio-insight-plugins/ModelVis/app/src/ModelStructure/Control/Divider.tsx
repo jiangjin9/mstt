@@ -13,6 +13,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-const Divider = () => <span className="h-full w-px bg-gray-400/90 dark:bg-gray-300" />
+const Divider = (): JSX.Element => <span className="h-full w-px bg-gray-400/90 dark:bg-gray-300" />;
 
-export default Divider
+export default Divider;

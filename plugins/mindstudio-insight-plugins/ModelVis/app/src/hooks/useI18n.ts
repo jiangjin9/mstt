@@ -13,49 +13,49 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useAtom, useAtomValue } from "jotai"
-import { LangStore, langAtom } from "stores"
+import { useAtom, useAtomValue } from 'jotai';
+import { LangStore, langAtom } from 'stores';
 
-export const useLanguage = () => {
-    const [language, setLang] = useAtom(langAtom)
+export const useLanguage = (): [AppLanguage, (code: LangCode) => Promise<void>] => {
+    const [language, setLang] = useAtom(langAtom);
 
-    const setLanguage = async (code: LangCode) => {
-        let content: LangPart | undefined = LangStore.get(code)
+    const setLanguage = async (code: LangCode): Promise<void> => {
+        let content: LangPart | undefined = LangStore.get(code);
         if (!content) {
-            content = await import(`locales/${code}.json`)
-            LangStore.set(code, content)
+            content = await import(`locales/${code}.json`);
+            LangStore.set(code, content);
         }
-        setLang({ code, content })
-        localStorage.setItem("lang", code)
-    }
+        setLang({ code, content });
+        localStorage.setItem('lang', code);
+    };
 
-    return [language, setLanguage] as const
-}
+    return [language, setLanguage] as const;
+};
 
 /**
  * Because the translation rate of all languages is 100%,
  * it is guaranteed that the locale string will be returned.
  */
 const findPartForData = (contents: LangPart, parts: string[], params?: Record<string, string | number>): string => {
-    let localed: LangPart | string = contents
+    let localed: LangPart | string = contents;
 
-    for (const part of parts) localed = localed?.[part]
+    for (const part of parts) { localed = localed?.[part]; }
     if (params && typeof localed === 'string') {
         Object.entries(params).forEach(([key, value]) => {
-            localed = localed.replaceAll(`{${key}}`, value)
-        })
+            localed = localed.replaceAll(`{${key}}`, value);
+        });
     }
 
-    return localed
-}
+    return localed;
+};
 
 export type I18nFunc = (path: string, params?: Record<string, string | number>) => string
 
 export const useI18n = (): I18nFunc => {
-    const language = useAtomValue(langAtom)
+    const language = useAtomValue(langAtom);
 
     return (path: string, params?: Record<string, string | number>) => {
-        const parts = path.split(".")
-        return findPartForData(language.content, parts, params)
-    }
-}
+        const parts = path.split('.');
+        return findPartForData(language.content, parts, params);
+    };
+};
