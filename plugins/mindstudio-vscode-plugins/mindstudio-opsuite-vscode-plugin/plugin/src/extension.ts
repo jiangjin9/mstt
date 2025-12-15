@@ -63,7 +63,7 @@ export function activate(context: vscode.ExtensionContext) {
     const createCommand = vscode.commands.registerCommand('mindstudio-opsuite.createOps', async () => {
         await serviceManager.startServices();
         await opsOption.init()
-        opsOption.createOps()
+        opsOption.createOpsPtototype()
     });
 
     // 注册编译命令

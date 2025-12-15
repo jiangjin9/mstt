@@ -16,3 +16,7 @@ dependencies = [
 [[tool.uv.index]]
 url = "https://mirrors.huaweicloud.com/repository/pypi/simple"
 default = true
+
+[tool.uv.python]
+# 指定cpython下载镜像 UV_PYTHON_INSTALL_MIRROR
+install-mirror = "https://mirrors.tuna.tsinghua.edu.cn/python"

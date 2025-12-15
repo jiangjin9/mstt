@@ -190,43 +190,83 @@ export class ExtensionDatabase {
 
   // Project operations
   async createProject(projectData: Omit<Project, 'id' | 'create_time' | 'update_time'>): Promise<Project> {
-    const newProject: Project = {
-      ...projectData,
-      id: this.nextId++,
-      create_time: new Date().toISOString(),
-      update_time: new Date().toISOString()
-    };
-    
-    this.data.projects.push(newProject);
-    this.saveData();
-    return newProject;
+    try {
+      // Validate required fields
+      if (!projectData.project_path || !projectData.project_name) {
+        throw new Error('project_path and project_name are required');
+      }
+
+      const newProject: Project = {
+        ...projectData,
+        id: this.nextId++,
+        create_time: new Date().toISOString(),
+        update_time: new Date().toISOString()
+      };
+
+      this.data.projects.push(newProject);
+      this.saveData();
+      return newProject;
+    } catch (error) {
+      console.error('Error creating project:', error);
+      throw error;
+    }
   }
 
   async getProjectById(id: number): Promise<Project | undefined> {
-    return this.data.projects.find(project => project.id === id);
+    try {
+      if (!id) {
+        throw new Error('Project ID is required');
+      }
+      return this.data.projects.find(project => project.id === id);
+    } catch (error) {
+      console.error('Error getting project by ID:', error);
+      throw error;
+    }
   }
 
   async getProjectByPath(projectPath: string | undefined): Promise<Project | undefined> {
-    return this.data.projects.find(project => project.project_path === projectPath);
+    try {
+      if (!projectPath) {
+        throw new Error('Project path is required');
+      }
+      return this.data.projects.find(project => project.project_path === projectPath);
+    } catch (error) {
+      console.error('Error getting project by path:', error);
+      throw error;
+    }
   }
 
   async getAllProjects(): Promise<Project[]> {
-    return [...this.data.projects];
+    try {
+      return [...this.data.projects];
+    } catch (error) {
+      console.error('Error getting all projects:', error);
+      throw error;
+    }
   }
 
   async updateProject(id: number, updates: Partial<Project>): Promise<Project | undefined> {
-    const index = this.data.projects.findIndex(project => project.id === id);
-    if (index !== -1) {
-      const project = this.data.projects[index];
-      this.data.projects[index] = {
-        ...project,
-        ...updates,
-        update_time: new Date().toISOString()
-      };
-      this.saveData();
-      return this.data.projects[index];
+    try {
+      if (!id) {
+        throw new Error('Project ID is required');
+      }
+
+      const index = this.data.projects.findIndex(project => project.id === id);
+      if (index !== -1) {
+        const project = this.data.projects[index];
+        this.data.projects[index] = {
+          ...project,
+          ...updates,
+          update_time: new Date().toISOString()
+        };
+        this.saveData();
+        return this.data.projects[index];
+      }
+      return undefined;
+    } catch (error) {
+      console.error('Error updating project:', error);
+      throw error;
     }
-    return undefined;
   }
 
   // Config operations
@@ -370,6 +410,25 @@ export class ExtensionDatabase {
       this.saveData();
     }
     return deleted;
+  }
+
+  async deleteProject(id: number): Promise<boolean> {
+    try {
+      if (!id) {
+        throw new Error('Project ID is required');
+      }
+
+      const initialLength = this.data.projects.length;
+      this.data.projects = this.data.projects.filter(project => project.id !== id);
+      const deleted = this.data.projects.length !== initialLength;
+      if (deleted) {
+        this.saveData();
+      }
+      return deleted;
+    } catch (error) {
+      console.error('Error deleting project:', error);
+      throw error;
+    }
   }
 
   // Additional operations would be implemented here as needed...

@@ -30,13 +30,24 @@ export default class OpsOption {
 
     // 创建算子原型文件
     // 标准自定义算子工程 使用原型模板
-    async createOps(projectName?: string, projectId?: string, ptototypeName?: string) {
+    async createOpsPtototype(projectName?: string, projectId?: string, ptototypeName?: string) {
         const op_name = projectName || this.project_name;
-        const project_id = projectId || this.projectId;
+        let project_id = projectId || this.projectId;
+
+        // If project_id is not set, try to initialize it
+        if (!project_id && this.project_path) {
+            await this.init();
+            project_id = this.projectId;
+        }
+
+        // Ensure project exists before creating an operator
+        if (this.project_path) {
+            await this.ensureProjectExists(this.project_path, this.project_name);
+        }
 
         try {
             // Copy and extract operator template resources to create the new operator
-            const success = await this.createOperatorFromTemplate(op_name, project_id, ptototypeName);
+            const success = await this.createOpsPtototypeFile(op_name, project_id, ptototypeName);
 
             if (success) {
                 vscode.window.showInformationMessage(`新建算子原型文件成功 (project: ${this.project_name}, op: ${op_name})`);
@@ -69,33 +80,112 @@ export default class OpsOption {
         const project_path = this.project_path;
         const ascend_env_script = accendEnvScript || undefined;
 
-        // Check if project already exists in the database
-        let project = await this.database.getProjectByPath(project_path);
+        try {
+            // Check if project already exists in the database
+            let project = await this.database.getProjectByPath(project_path);
 
-        if (project) {
-            // If project exists and no ascend_env_script is provided, return existing ID
-            if (!ascend_env_script) {
+            if (project) {
+                if (!ascend_env_script) {
+                    return project.id.toString();
+                }
+                // Update existing project with new ascend_env_script
+                await this.database.updateProject(project.id, {
+                    ascend_env_script: ascend_env_script,
+                    update_time: new Date().toISOString()
+                });
+                console.log(`Updated project ${project.project_name} ascend_env_script: ${ascend_env_script}`);
                 return project.id.toString();
             }
-            // Otherwise, update the existing project with new ascend_env_script
-            console.log(`Updating project ${project.project_name} ascend_env_script: ${ascend_env_script}`);
-            return project.id.toString();
+
+            // Validate project_path exists before creating the project
+            if (!project_path) {
+                throw new Error("Project path is required");
+            }
+
+            // Ensure the project directory and launch.json exist before creating the project
+            await this.ensureLaunchJsonExists(project_path);
+
+            // Create new project in the database
+            const newProject = await this.database.createProject({
+                project_name,
+                project_path,
+                ascend_env_script
+            });
+
+            return newProject.id.toString();
+        } catch (error) {
+            console.error('Error getting/creating project:', error);
+            throw error; // Re-throw to be handled by caller
+        }
+    }
+
+    /**
+     * Ensures that .vscode/launch.json file exists in the project directory
+     * If it doesn't exist, copies it from the extension's resources
+     */
+    async ensureLaunchJsonExists(projectPath: string | undefined): Promise<void> {
+        if (!projectPath) {
+            throw new Error("Project path is required");
         }
 
-        // Create new project in the database
-        const newProject = await this.database.createProject({
-            project_name,
-            project_path,
-            ascend_env_script
-        });
+        try {
+            const fs = await import('fs');
+            const path = await import('path');
 
-        return newProject.id.toString();
+            // Convert to Path object equivalent
+            const projectDir = path.resolve(projectPath);
+            const vscodeDir = path.join(projectDir, '.vscode');
+            const launchJsonPath = path.join(vscodeDir, 'launch.json');
+
+            // Check if project directory exists
+            if (!fs.existsSync(projectDir)) {
+                console.log("Project directory does not exist");
+                throw new Error("Project directory does not exist");
+            }
+
+            // Check if launch.json already exists
+            if (fs.existsSync(launchJsonPath)) {
+                console.log("✓ launch.json already exists: .vscode/launch.json");
+                return;
+            }
+
+            // Try multiple possible locations for the resource file
+            let resourceLaunchJsonPath = path.join(this.context.extensionPath, 'resources', 'launch.json');
+
+            // Check if resource launch.json exists at primary location
+            if (!fs.existsSync(resourceLaunchJsonPath)) {
+                console.error("✗ Resource launch.json does not exist at expected locations:");
+                return;
+            }
+
+            // Ensure .vscode directory exists
+            if (!fs.existsSync(vscodeDir)) {
+                fs.mkdirSync(vscodeDir, { recursive: true });
+            }
+
+            // Copy launch.json file
+            fs.copyFileSync(resourceLaunchJsonPath, launchJsonPath);
+            console.log(`✓ Successfully copied launch.json: ${resourceLaunchJsonPath} -> ${launchJsonPath}`);
+        } catch (error) {
+            console.error(`✗ Failed to ensure launch.json exists:`, error);
+            throw new Error("Service error occurred when ensuring launch.json exists");
+        }
     }
 
     // 生成算子工程
     // <<< 算子工程 op_type: 'cann'
     // 右上角 op_type: 'ascend'
     async createOpsByPrototype(ops_prototype_file: string, op_type = 'ascend') {
+        // If project_id is not set, try to initialize it
+        if (!this.projectId && this.project_path) {
+            await this.init();
+        }
+
+        // Ensure project exists before creating an operator
+        if (this.project_path) {
+            await this.ensureProjectExists(this.project_path, this.project_name);
+        }
+
         try {
             // Create operator from prototype file using resource templates
             const success = await this.createOperatorFromPrototype(ops_prototype_file, op_type);
@@ -379,6 +469,14 @@ export default class OpsOption {
 
     async updateProjectAscendEnvScript(projectId: number, ascend_env_script: string): Promise<boolean> {
         try {
+            // Validate inputs
+            if (!projectId || projectId <= 0) {
+                throw new Error('Valid project ID is required');
+            }
+            if (!ascend_env_script) {
+                throw new Error('Ascend environment script is required');
+            }
+
             // Update the project's ascend_env_script in the database
             const updatedProject = await this.database.updateProject(projectId, {
                 ascend_env_script: ascend_env_script
@@ -393,6 +491,10 @@ export default class OpsOption {
 
     async getProjectById(projectId: number) {
         try {
+            if (!projectId || projectId <= 0) {
+                throw new Error('Valid project ID is required');
+            }
+
             const project = await this.database.getProjectById(projectId);
             return project;
         } catch (error) {
@@ -401,50 +503,206 @@ export default class OpsOption {
         }
     }
 
+    // Get all operators for a project
+    async getOps(projectId: number) {
+        try {
+            if (!projectId || projectId <= 0) {
+                throw new Error('Valid project ID is required');
+            }
+
+            const opList = await this.database.getOperatorsByProjectId(projectId);
+            return opList;
+        } catch (error) {
+            console.error('Error getting ops for project:', error);
+            throw error;
+        }
+    }
+
+    // Delete an operator by project_id and op_name
+    async deleteOps(projectId: number, opName: string) {
+        try {
+            if (!projectId || projectId <= 0) {
+                throw new Error('Valid project ID is required');
+            }
+            if (!opName) {
+                throw new Error('Operator name is required');
+            }
+
+            // Find the operator by project_id and op_name
+            const operators = await this.database.getOperatorsByProjectId(projectId);
+            const operator = operators.find(op => op.op_name === opName);
+
+            if (!operator) {
+                throw new Error(`Operator ${opName} not found in project ${projectId}`);
+            }
+
+            // Delete the operator from the database
+            const success = await this.database.deleteOperator(operator.id);
+            if (!success) {
+                throw new Error(`Failed to delete operator ${opName}`);
+            }
+
+            return 1; // Return count similar to Python implementation
+        } catch (error) {
+            console.error('Error deleting ops:', error);
+            throw error;
+        }
+    }
+
+    // Add an existing operator to the database
+    async addExistOp(data: any) {
+        try {
+            // Validate required fields
+            if (!data.project_id) {
+                throw new Error('Project ID is required');
+            }
+            if (!data.op_class) {
+                throw new Error('Operator class is required');
+            }
+            if (!data.op_name) {
+                throw new Error('Operator name is required');
+            }
+
+            // Additional validation - check if operator already exists
+            if (await this.isOpNameExist(data.project_id, data.op_name)) {
+                throw new Error(`Operator name already exists: ${data.op_name}`);
+            }
+
+            // Create the operator in the database
+            const newOp = await this.database.createOperator({
+                project_id: data.project_id,
+                op_class: data.op_class,
+                op_name: data.op_name,
+                op_type: data.op_type || 'custom',
+                op_path: data.op_path || '',
+                ascend_env_script: data.ascend_env_script,
+                examples: data.examples || `Example for ${data.op_name}`,
+                create_by: data.create_by || process.env.USER || process.env.USERNAME
+            });
+
+            // Generate default configurations for the new operator
+            await this.generateOperatorConfigForOp(newOp);
+
+            return newOp.id;
+        } catch (error) {
+            console.error('Error adding existing op:', error);
+            throw error;
+        }
+    }
+
+    // Helper: Check if operator name exists for a project
+    async isOpNameExist(projectId: number, opName: string): Promise<boolean> {
+        try {
+            if (!projectId || !opName) {
+                return false;
+            }
+
+            const operators = await this.database.getOperatorsByProjectId(projectId);
+            return operators.some(op => op.op_name === opName);
+        } catch (error) {
+            console.error('Error checking if op name exists:', error);
+            return false; // Return false in case of error to not block the process
+        }
+    }
+
+    // Helper: Generate operator configurations for a specific operator
+    private async generateOperatorConfigForOp(op: any) {
+        try {
+            // In the JavaScript implementation, we can't directly call the Python config registry
+            // Instead, we'll create default configurations in the database
+            const project = await this.database.getProjectById(op.project_id);
+            if (!project) {
+                throw new Error(`Project with id ${op.project_id} not found`);
+            }
+
+            // Create default build config
+            await this.database.createConfig({
+                config_name: `${op.op_name}_build_config`,
+                config_type: 'build_op',
+                script: '',
+                target_dir: './build',
+                target_file: `${op.op_name}.so`,
+                custom_options: '',
+                user_options: {
+                    op_name: op.op_name,
+                    build_command: `cd ${op.op_path || project.project_path} && make`,
+                    build_options: ''
+                },
+                project_id: op.project_id,
+                op: op.op_name
+            });
+
+            // Create default sanitizer config
+            await this.database.createConfig({
+                config_name: `${op.op_name}_sanitizer_config`,
+                config_type: 'sanitizer',
+                script: '',
+                target_dir: './sanitizer_output',
+                target_file: `${op.op_name}_sanitizer_result`,
+                custom_options: '',
+                user_options: {
+                    op_name: op.op_name,
+                    sanitizer_options: ''
+                },
+                project_id: op.project_id,
+                op: op.op_name
+            });
+
+            // Create default opprof config
+            await this.database.createConfig({
+                config_name: `${op.op_name}_opprof_config`,
+                config_type: 'opprof',
+                script: '',
+                target_dir: './opprof_output',
+                target_file: `${op.op_name}_opprof_result`,
+                custom_options: '',
+                user_options: {
+                    op_name: op.op_name,
+                    analysis_type: 'performance'
+                },
+                project_id: op.project_id,
+                op: op.op_name
+            });
+        } catch (error) {
+            console.error('Error generating operator config:', error);
+            throw error;
+        }
+    }
+
     /**
      * Create operator from template resource files
      */
-    private async createOperatorFromTemplate(opName: string | undefined, projectId: string, prototypeName?: string): Promise<boolean> {
+    private async createOpsPtototypeFile(opName: string | undefined, projectId: string, prototypeName?: string): Promise<boolean> {
         try {
             const fs = await import('fs');
             const path = await import('path');
-            const { promisify } = await import('util');
-            const { pipeline } = await import('stream');
-            const zlib = await import('zlib');
 
             // Define the source template path (where the resource files are stored)
-            const templatePath = path.join(this.context.extensionPath, 'resources', 'templates', prototypeName || 'default_op_template');
-            const targetPath = path.join(this.project_path || '', opName || 'new_operator');
+            // This appears to be looking for JSON prototype files in the ops_prototype directory
+            const templatePath = path.join(this.context.extensionPath, 'resources', 'ops_prototype', `${prototypeName || 'add_custom'}.json`);
+            const targetPath = path.join(this.project_path || '', `${opName || 'default_op'}.json`);
 
             // Check if template exists
             if (!fs.existsSync(templatePath)) {
                 console.error(`Template not found: ${templatePath}`);
-                // Try to look for template archive if template directory doesn't exist
-                const templateArchive = path.join(this.context.extensionPath, 'resources', 'templates', `${prototypeName || 'default_op_template'}.zip`);
-
-                if (fs.existsSync(templateArchive)) {
-                    // Extract the template archive
-                    return await this.extractTemplateArchive(templateArchive, targetPath);
-                } else {
-                    console.error(`Template archive not found: ${templateArchive}`);
-                    return false;
-                }
+                return false;
             }
 
             // Create target directory if it doesn't exist
-            if (!fs.existsSync(targetPath)) {
-                fs.mkdirSync(targetPath, { recursive: true });
+            const targetDir = path.dirname(targetPath);
+            if (!fs.existsSync(targetDir)) {
+                fs.mkdirSync(targetDir, { recursive: true });
             }
 
-            // Copy template files to target directory
-            await this.copyDirectoryRecursive(templatePath, targetPath);
+            // For JSON prototype files, copy the single file directly instead of using directory copy
+            fs.copyFileSync(templatePath, targetPath);
 
-            // Update placeholder values in copied files (e.g., replace template variables)
-            await this.updateTemplateVariables(targetPath, opName);
+            // Update placeholder values in the copied file (e.g., replace template variables)
+            await this.updatePrototypeJsonVariables(targetPath, opName || 'default_op');
 
             return true;
         } catch (error) {
-            console.error('Error creating operator from template:', error);
+            console.error('Error creating OpsPtototypeFile from template:', error);
             return false;
         }
     }
@@ -456,14 +714,21 @@ export default class OpsOption {
         try {
             const fs = await import('fs');
             const path = await import('path');
+            let templateName = 'hello_world'
+            // If the opType is 'ascend' and the prototypeFile is a JSON file,
+            // we should copy the prototype JSON file directly to the project
+            let templatePath = path.join(this.context.extensionPath, 'resources', 'code_template', 'cann_template', `${templateName}.zip`);
+            if (opType === 'ascend') {
+                // For Ascend type with JSON prototype file, just copy the JSON file to project directory
+                templateName = 'add_custom';
+                const targetPath = path.join(this.project_path || '', path.basename(prototypeFile));
+                templatePath = path.join(this.context.extensionPath, 'resources', 'code_template', 'ascend_template', `${templateName}.zip`);
+            }
+            const targetPath = path.join(this.project_path || '');
 
-            // Define the source prototype template path
-            const prototypePath = path.join(this.context.extensionPath, 'resources', 'templates', `prototype_${opType}_template`);
-            const targetPath = path.join(this.project_path || '', path.basename(prototypeFile, '.json')); // Assuming prototypeFile is JSON
-
-            // Check if prototype template exists
-            if (!fs.existsSync(prototypePath)) {
-                console.error(`Prototype template not found: ${prototypePath}`);
+            // Check if prototype template (ZIP) exists
+            if (!fs.existsSync(templatePath)) {
+                console.error(`Prototype template not found: ${templatePath}`);
                 return false;
             }
 
@@ -472,8 +737,8 @@ export default class OpsOption {
                 fs.mkdirSync(targetPath, { recursive: true });
             }
 
-            // Copy prototype template files to target directory
-            await this.copyDirectoryRecursive(prototypePath, targetPath);
+            // Extract the ZIP file to target directory
+            await this.extractZipFile(templatePath, targetPath);
 
             // If prototypeFile is provided, use it to customize the generated files
             if (prototypeFile) {
@@ -481,10 +746,146 @@ export default class OpsOption {
                 await this.processPrototypeFile(prototypeFile, targetPath);
             }
 
+            // Rename files and replace content placeholders
+            const finalTargetName = path.basename(prototypeFile, path.extname(prototypeFile));
+            await this.renameFilesAndReplaceContent(targetPath, finalTargetName, templateName);
+
             return true;
         } catch (error) {
             console.error('Error creating operator from prototype:', error);
             return false;
+        }
+    }
+
+    /**
+     * Extract ZIP file to target directory using system command
+     */
+    private async extractZipFile(zipPath: string, targetPath: string): Promise<boolean> {
+        try {
+            const fs = await import('fs');
+            const path = await import('path');
+
+            // First create target directory if it doesn't exist
+            if (!fs.existsSync(targetPath)) {
+                fs.mkdirSync(targetPath, { recursive: true });
+            }
+
+            // Try to extract using system command (cross-platform)
+            const result = await this.executeExtractionCommand(zipPath, targetPath);
+            return result;
+        } catch (error) {
+            console.error('Error extracting ZIP file:', error);
+            return false;
+        }
+    }
+
+    /**
+     * Rename files and replace placeholders in content
+     */
+    private async renameFilesAndReplaceContent(targetPath: string, newName: string, templateName: string): Promise<void> {
+        const fs = await import('fs');
+        const path = await import('path');
+
+        const newNameCapitalized = this.capitalizeWords(newName);
+        const templateNameCapitalized = this.capitalizeWords(templateName);
+
+        // Walk through the target directory and process each file
+        await this.walkAndReplace(targetPath, (filePath: string) => {
+            // Replace content in file
+            if (this.shouldProcessFile(filePath)) {
+                let content = fs.readFileSync(filePath, 'utf-8');
+
+                // Replace placeholders in content
+                content = content.replace(new RegExp(templateName.toUpperCase(), 'g'), newName.toUpperCase());
+                content = content.replace(new RegExp(templateNameCapitalized, 'g'), newNameCapitalized);
+                content = content.replace(new RegExp(templateName, 'g'), newName);
+
+                fs.writeFileSync(filePath, content, 'utf-8');
+            }
+
+            // Rename file if it contains the template name
+            const dir = path.dirname(filePath);
+            const base = path.basename(filePath);
+            if (base.includes(templateName)) {
+                const newBase = base.replace(new RegExp(templateName, 'g'), newName);
+                const newPath = path.join(dir, newBase);
+                fs.renameSync(filePath, newPath);
+            }
+        });
+    }
+
+    /**
+     * Capitalize words in a string (e.g., "add_custom" -> "AddCustom")
+     */
+    private capitalizeWords(str: string): string {
+        return str.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join('');
+    }
+
+    /**
+     * Walk through directory and apply function to each file
+     */
+    private async walkAndReplace(dir: string, fileFn: (filePath: string) => void): Promise<void> {
+        const fs = await import('fs');
+        const path = await import('path');
+
+        const dirents = await fs.promises.readdir(dir, { withFileTypes: true });
+
+        for (const dirent of dirents) {
+            const res = path.resolve(dir, dirent.name);
+            if (dirent.isDirectory()) {
+                await this.walkAndReplace(res, fileFn);
+            } else {
+                fileFn(res);
+            }
+        }
+    }
+
+    /**
+     * Check if file should be processed (not binary files like .pyc, .pyo)
+     */
+    private shouldProcessFile(filePath: string): boolean {
+        const ext = filePath.split('.').pop()!.toLowerCase();
+        const skipExtensions = ['.pyc', '.pyo', '.zip', '.exe', '.dll', '.so', '.bin'];
+        return !skipExtensions.includes('.' + ext);
+    }
+
+    /**
+     * Ensures the project directory and launch.json file exist
+     * If they don't exist, creates the project in the database and the directory structure
+     */
+    private async ensureProjectExists(projectPath: string, projectName?: string): Promise<void> {
+        const fs = await import('fs');
+        const path = await import('path');
+
+        // Check if project directory exists
+        if (!fs.existsSync(projectPath)) {
+            console.log(`Project directory does not exist: ${projectPath}, creating it...`);
+            fs.mkdirSync(projectPath, { recursive: true });
+        }
+
+        // Check if .vscode/launch.json exists
+        const vscodeDir = path.join(projectPath, '.vscode');
+        const launchJsonPath = path.join(vscodeDir, 'launch.json');
+
+        if (!fs.existsSync(vscodeDir)) {
+            fs.mkdirSync(vscodeDir, { recursive: true });
+        }
+
+        if (!fs.existsSync(launchJsonPath)) {
+            // If launch.json doesn't exist, ensure it gets created by calling ensureLaunchJsonExists
+            await this.ensureLaunchJsonExists(projectPath);
+        }
+
+        // Check if project exists in database, if not create it
+        let project = await this.database.getProjectByPath(projectPath);
+        if (!project && projectName) {
+            console.log(`Project not found in database, creating project: ${projectName}`);
+            // Create the project in the database
+            await this.database.createProject({
+                project_name: projectName,
+                project_path: projectPath,
+                ascend_env_script: undefined // Will be set later if needed
+            });
         }
     }
 
@@ -534,6 +935,68 @@ export default class OpsOption {
     }
 
     /**
+     * Update prototype JSON variables in the file
+     */
+    private async updatePrototypeJsonVariables(filePath: string, opName: string): Promise<void> {
+        const fs = await import('fs');
+
+        try {
+            // Read the JSON file
+            let content = await fs.promises.readFile(filePath, 'utf8');
+
+            // Parse as JSON to properly handle the structure
+            let jsonData;
+            try {
+                jsonData = JSON.parse(content);
+            } catch (e) {
+                console.error(`Invalid JSON in file ${filePath}:`, e);
+                // If JSON is invalid, treat as text file and do string replacements
+                content = content
+                    .replace(/\{\{OP_NAME}\}/g, opName)
+                    .replace(/\{\{OP_TYPE}\}/g, 'CustomOp')
+                    .replace(/\{\{PROJECT_PATH}\}/g, this.project_path || '')
+                    .replace(/\{\{TIMESTAMP}\}/g, new Date().toISOString())
+                    .replace(/\{\{USER}\}/g, process.env.USER || process.env.USERNAME || 'user');
+
+                await fs.promises.writeFile(filePath, content);
+                return;
+            }
+
+            // Process the JSON data to replace placeholders
+            const processedData = this.replaceJsonPlaceholders(jsonData, opName);
+
+            // Write the updated JSON back to the file
+            await fs.promises.writeFile(filePath, JSON.stringify(processedData, null, 2));
+        } catch (error) {
+            console.error(`Error updating prototype JSON variables in ${filePath}:`, error);
+            throw error;
+        }
+    }
+
+    /**
+     * Recursively replace placeholders in JSON data
+     */
+    private replaceJsonPlaceholders(data: any, opName: string): any {
+        if (typeof data === 'string') {
+            return data
+                .replace(/\{\{OP_NAME}\}/g, opName)
+                .replace(/\{\{OP_TYPE}\}/g, 'CustomOp')
+                .replace(/\{\{PROJECT_PATH}\}/g, this.project_path || '')
+                .replace(/\{\{TIMESTAMP}\}/g, new Date().toISOString())
+                .replace(/\{\{USER}\}/g, process.env.USER || process.env.USERNAME || 'user');
+        } else if (Array.isArray(data)) {
+            return data.map(item => this.replaceJsonPlaceholders(item, opName));
+        } else if (typeof data === 'object' && data !== null) {
+            const result: any = {};
+            for (const [key, value] of Object.entries(data)) {
+                result[key] = this.replaceJsonPlaceholders(value, opName);
+            }
+            return result;
+        }
+        return data;
+    }
+
+    /**
      * Update template variables in files
      */
     private async updateTemplateVariables(targetPath: string, opName: string | undefined): Promise<void> {
@@ -579,6 +1042,99 @@ export default class OpsOption {
         }
     }
 
+    // Get available prototype names
+    async getAvailablePrototype(): Promise<string[]> {
+        try {
+            const fs = await import('fs');
+            const path = await import('path');
+
+            // Path to the ops_prototype resources directory in the extension
+            const prototypeDir = path.join(this.context.extensionPath, 'resources', 'ops_prototype');
+
+            if (!fs.existsSync(prototypeDir)) {
+                console.error(`Prototype directory does not exist: ${prototypeDir}`);
+                throw new Error('Resource directory for ops_prototypes does not exist');
+            }
+
+            // Get all JSON files in the directory
+            const files = await fs.promises.readdir(prototypeDir);
+            const prototypeFiles = files.filter(file => path.extname(file) === '.json');
+            const prototypeNames = prototypeFiles.map(file => path.basename(file, '.json'));
+
+            return prototypeNames;
+        } catch (error) {
+            console.error('Error getting available prototypes:', error);
+            throw error;
+        }
+    }
+
+    // Generate ops prototype JSON file
+    async generateOpsPrototype(projectId: number, opName: string = 'add_custom', prototypeName: string = 'add_custom'): Promise<boolean> {
+        try {
+            if (!projectId || projectId <= 0) {
+                throw new Error('Valid project ID is required');
+            }
+
+            // Get the project to access its path
+            const project = await this.database.getProjectById(projectId);
+            if (!project || !project.project_path) {
+                throw new Error(`Project with ID ${projectId} not found or has no path`);
+            }
+
+            return await this.generateOpsPrototypeJson(project.project_path, opName, prototypeName);
+        } catch (error) {
+            console.error('Error generating ops prototype:', error);
+            throw error;
+        }
+    }
+
+    // Helper: Generate ops prototype JSON file in a specific project path
+    private async generateOpsPrototypeJson(projectPath: string, opName: string = 'add_custom', prototypeName: string = 'add_custom'): Promise<boolean> {
+        try {
+            const fs = await import('fs');
+            const path = await import('path');
+
+            // Define paths
+            const projectDir = path.resolve(projectPath);
+            let opsPath = path.join(projectDir, `${opName}.json`);
+            const opsPrototypeJsonPath = path.join(this.context.extensionPath, 'resources', 'ops_prototype', `${prototypeName}.json`);
+
+            // Check if the prototype template exists
+            if (!fs.existsSync(opsPrototypeJsonPath)) {
+                console.error("✗ Prototype template does not exist:", opsPrototypeJsonPath);
+                throw new Error(`Prototype template does not exist: ${prototypeName}`);
+            }
+
+            // Find an available filename (check for existing files and append a counter)
+            let counter = 1;
+            const originalOpsPath = opsPath;
+            while (fs.existsSync(opsPath)) {
+                opsPath = path.join(projectDir, `${opName}_${counter}.json`);
+                counter++;
+            }
+
+            // Read the prototype template
+            const prototypeJsonContent = await fs.promises.readFile(opsPrototypeJsonPath, 'utf-8');
+            let prototypeJson = JSON.parse(prototypeJsonContent);
+
+            // If it's an array, update the first element's op name, otherwise update the object directly
+            if (Array.isArray(prototypeJson) && prototypeJson.length > 0) {
+                prototypeJson[0].op = opName;
+            } else if (typeof prototypeJson === 'object') {
+                prototypeJson.op = opName;
+            }
+
+            // Write the modified prototype to the project directory
+            await fs.promises.writeFile(opsPath, JSON.stringify(prototypeJson, null, 4), 'utf-8');
+
+            console.log(`✓ Successfully created prototype: ${path.basename(opsPath)}`);
+            return true;
+        } catch (error) {
+            console.error(`✗ Failed to generate ops prototype:`, error);
+            throw new Error(`Failed to generate ops prototype: ${error}`);
+        }
+    }
+
     /**
      * Execute extraction command using system tools
      */
@@ -587,17 +1143,20 @@ export default class OpsOption {
         const { promisify } = await import('util');
         const execAsync = promisify(exec);
 
-        // Try to extract using system command (fallback)
-        return await execAsync(`tar -xzf "${archivePath}" -C "${targetPath}"`, {
+        // Try to extract using unzip command first (most common for zip files)
+        return await execAsync(`unzip -q "${archivePath}" -d "${targetPath}"`, {
             windowsHide: true
         }).catch(() => {
-            // If tar fails, try with unzip if available
-            return execAsync(`unzip -q "${archivePath}" -d "${targetPath}"`, {
+            // If unzip fails, try with tar (might work for some zip files)
+            return execAsync(`tar -xf "${archivePath}" -C "${targetPath}"`, {
                 windowsHide: true
             }).catch(() => {
                 // Last resort - try PowerShell Expand-Archive on Windows
                 return execAsync(`powershell -command "Expand-Archive -Path '${archivePath}' -DestinationPath '${targetPath}' -Force"`, {
                     windowsHide: true
+                }).catch((error) => {
+                    console.error('All extraction methods failed:', error);
+                    throw error;
                 });
             });
         });

@@ -156,48 +156,92 @@ class Database {
 
   // Project operations
   async createProject(project: Omit<Project, 'id' | 'create_time' | 'update_time'>): Promise<Project> {
-    const newProject: Project = {
-      ...project,
-      id: this.nextId++,
-      create_time: new Date().toISOString(),
-      update_time: new Date().toISOString()
-    };
-    this.projects.push(newProject);
-    this.saveToStorage();
-    return newProject;
+    try {
+      // Validate required fields
+      if (!project.project_path || !project.project_name) {
+        throw new Error('project_path and project_name are required');
+      }
+
+      const newProject: Project = {
+        ...project,
+        id: this.nextId++,
+        create_time: new Date().toISOString(),
+        update_time: new Date().toISOString()
+      };
+      this.projects.push(newProject);
+      this.saveToStorage();
+      return newProject;
+    } catch (error) {
+      console.error('Error creating project:', error);
+      throw error;
+    }
   }
 
   async getProjectById(id: number): Promise<Project | undefined> {
-    return this.projects.find(project => project.id === id);
+    try {
+      if (!id) {
+        throw new Error('Project ID is required');
+      }
+      return this.projects.find(project => project.id === id);
+    } catch (error) {
+      console.error('Error getting project by ID:', error);
+      throw error;
+    }
   }
 
   async getProjectByPath(path: string): Promise<Project | undefined> {
-    return this.projects.find(project => project.project_path === path);
+    try {
+      if (!path) {
+        throw new Error('Project path is required');
+      }
+      return this.projects.find(project => project.project_path === path);
+    } catch (error) {
+      console.error('Error getting project by path:', error);
+      throw error;
+    }
   }
 
   async updateProject(id: number | undefined, updates: Partial<Project>): Promise<Project | undefined> {
-    const index = this.projects.findIndex(project => project.id === id);
-    if (index !== -1) {
-      const project = this.projects[index];
-      this.projects[index] = {
-        ...project,
-        ...updates,
-        update_time: new Date().toISOString()
-      };
-      this.saveToStorage();
-      return this.projects[index];
+    try {
+      if (!id) {
+        throw new Error('Project ID is required');
+      }
+
+      const index = this.projects.findIndex(project => project.id === id);
+      if (index !== -1) {
+        const project = this.projects[index];
+        this.projects[index] = {
+          ...project,
+          ...updates,
+          update_time: new Date().toISOString()
+        };
+        this.saveToStorage();
+        return this.projects[index];
+      }
+      return undefined;
+    } catch (error) {
+      console.error('Error updating project:', error);
+      throw error;
     }
-    return undefined;
   }
 
   async deleteProject(id: number | undefined): Promise<boolean> {
-    const initialLength = this.projects.length;
-    this.projects = this.projects.filter(project => project.id !== id);
-    const deleted = this.projects.length !== initialLength;
-    if (deleted) {
-      this.saveToStorage();
+    try {
+      if (!id) {
+        throw new Error('Project ID is required');
+      }
+
+      const initialLength = this.projects.length;
+      this.projects = this.projects.filter(project => project.id !== id);
+      const deleted = this.projects.length !== initialLength;
+      if (deleted) {
+        this.saveToStorage();
+      }
+      return deleted;
+    } catch (error) {
+      console.error('Error deleting project:', error);
+      throw error;
     }
-    return deleted;
   }
 
   async getAllProjects(): Promise<Project[]> {
