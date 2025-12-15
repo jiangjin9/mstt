@@ -747,7 +747,7 @@ export default class OpsOption {
             }
 
             // Rename files and replace content placeholders
-            const finalTargetName = path.basename(prototypeFile, path.extname(prototypeFile));
+            const finalTargetName = path.basename(this.project_path || 'default_op');
             await this.renameFilesAndReplaceContent(targetPath, finalTargetName, templateName);
 
             return true;
