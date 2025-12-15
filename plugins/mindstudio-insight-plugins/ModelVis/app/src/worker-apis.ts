@@ -13,18 +13,18 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import WebWorker from "worker"
+import WebWorker from 'worker';
 
-export const workerLayoutRs = (data: NodesEdges) =>
-    WebWorker.postMessage({ type: "rust-layout", data })
+export const workerLayoutRs = (data: NodesEdges): void =>
+    WebWorker.postMessage({ type: 'rust-layout', data });
 
-type MainThreadInitPayload = Omit<InitPayload, "type" | "devicePixelRatio">
-export const workerInit = (payload: MainThreadInitPayload) => {
-    const { offscreenCanvas, hlOffscreenCanvas, width, height, theme } = payload
+type MainThreadInitPayload = Omit<InitPayload, 'type' | 'devicePixelRatio'>
+export const workerInit = (payload: MainThreadInitPayload): void => {
+    const { offscreenCanvas, hlOffscreenCanvas, width, height, theme } = payload;
 
-    return WebWorker.postMessage(
+    WebWorker.postMessage(
         {
-            type: "init",
+            type: 'init',
             offscreenCanvas,
             hlOffscreenCanvas,
             width,
@@ -33,47 +33,45 @@ export const workerInit = (payload: MainThreadInitPayload) => {
             devicePixelRatio
         },
         [offscreenCanvas, hlOffscreenCanvas]
-    )
-}
+    );
+};
 
-export const thumbnailCanvasInit = (payload: Omit<InitThumbnailCanvas, "type">) => {
-    const { thumbnailCanvas, rectCanvas } = payload
+export const thumbnailCanvasInit = (payload: Omit<InitThumbnailCanvasPayload, 'type'>): void => {
+    const { thumbnailCanvas, rectCanvas } = payload;
 
-    return WebWorker.postMessage(
+    WebWorker.postMessage(
         {
-            type: "thumbnailCanvasInit",
+            type: 'thumbnailCanvasInit',
             thumbnailCanvas,
             rectCanvas
         },
         [thumbnailCanvas, rectCanvas]
-    )
-}
+    );
+};
 
-export const drawThumbnail = () => {
-    return WebWorker.postMessage({ type: "drawThumbnail" })
-}
+export const drawThumbnail = (): void =>
+    WebWorker.postMessage({ type: 'drawThumbnail' });
 
-export const workerNewProj = (data: NodesEdges) =>
-    WebWorker.postMessage({ type: "new-proj", data })
+export const workerNewProj = (data: NodesEdges): void =>
+    WebWorker.postMessage({ type: 'new-proj', data });
 
-export const workerTransform = (translate: Translate, zoom: number) => {
-    WebWorker.postMessage({ type: "transform", translate, zoom })
-}
+export const workerTransform = (translate: Translate, zoom: number): void =>
+    WebWorker.postMessage({ type: 'transform', translate, zoom });
 
-type MainThreadResizePayload = Omit<ResizePayload, "type">
-export const workerResize = (payload: MainThreadResizePayload) => {
+type MainThreadResizePayload = Omit<ResizePayload, 'type'>
+export const workerResize = (payload: MainThreadResizePayload): void => {
     WebWorker.postMessage(
         {
-            type: "resize",
+            type: 'resize',
             width: payload.width,
             height: payload.height,
             fsgVis: payload.fsgVis
         }
-    )
-}
+    );
+};
 
-export const workerToggleTheme = (theme: Theme) =>
-    WebWorker.postMessage({ type: "toggle-theme", theme })
+export const workerToggleTheme = (theme: Theme): void =>
+    WebWorker.postMessage({ type: 'toggle-theme', theme });
 
 /**
  * ## Why
@@ -97,36 +95,32 @@ export const workerToggleTheme = (theme: Theme) =>
  * Need to explore a solution to better display the search results.
  * Users don't expect to see thousands of results for any random input.
  */
-export const workerSearch = (query: string) =>
-    WebWorker.postMessage({ type: "search", query })
+export const workerSearch = (query: string): void =>
+    WebWorker.postMessage({ type: 'search', query });
 
-export const workerHitTest = (clientX: number, clientY: number) =>
-    WebWorker.postMessage({ type: "hit-test", clientX, clientY })
+export const workerHitTest = (clientX: number, clientY: number): void =>
+    WebWorker.postMessage({ type: 'hit-test', clientX, clientY });
 
-export const workerHighlight = (target: HitTestResult[]) =>
-    WebWorker.postMessage({ type: "highlight", target })
+export const workerHighlight = (target: HitTestResult[]): void =>
+    WebWorker.postMessage({ type: 'highlight', target });
 
-export const workerToggleDynOp = (mark: boolean) =>
-    WebWorker.postMessage({ type: "toggle-dyn-op", mark })
+export const workerToggleDynOp = (mark: boolean): void =>
+    WebWorker.postMessage({ type: 'toggle-dyn-op', mark });
 
-export const workerInitFsgs = (fsgNodes: FsgTableRow['nodes'], fsgEdges: FsgTableRow['edges']) => {
-    WebWorker.postMessage({ type: "init-fsgs", fsgNodes, fsgEdges })
-}
+export const workerInitFsgs = (fsgNodes: FsgTableRow['nodes'], fsgEdges: FsgTableRow['edges']): void =>
+    WebWorker.postMessage({ type: 'init-fsgs', fsgNodes, fsgEdges });
 
-export const workerToggleFsgs = (display: boolean) =>
-    WebWorker.postMessage({ type: "toggle-fsgs", display })
+export const workerToggleFsgs = (display: boolean): void =>
+    WebWorker.postMessage({ type: 'toggle-fsgs', display });
 
-export const workerCleanUp = () =>
-    WebWorker.postMessage({ type: "destroy" })
+export const workerCleanUp = (): void =>
+    WebWorker.postMessage({ type: 'destroy' });
 
-export const workerChangeThumbnailView = (width: number, height: number) => {
-    WebWorker.postMessage({ type: "changeThumbnailView", width, height })
-}
+export const workerChangeThumbnailView = (width: number, height: number): void =>
+    WebWorker.postMessage({ type: 'changeThumbnailView', width, height });
 
-export const workerChangeThumbnailScroll = (scrollLeft: number, scrollTop: number) => {
-    WebWorker.postMessage({ type: "changeThumbnailScroll", scrollLeft, scrollTop })
-}
+export const workerChangeThumbnailScroll = (scrollLeft: number, scrollTop: number): void =>
+    WebWorker.postMessage({ type: 'changeThumbnailScroll', scrollLeft, scrollTop });
 
-export const workerMoveThumbnailRect = () => {
-    WebWorker.postMessage({ type: "moveThumbnailRect" })
-}
+export const workerMoveThumbnailRect = (): void =>
+    WebWorker.postMessage({ type: 'moveThumbnailRect' });

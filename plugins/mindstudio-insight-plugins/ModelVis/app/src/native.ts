@@ -13,8 +13,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { getCurrentWindow } from "@tauri-apps/api/window"
+import { getCurrentWindow } from '@tauri-apps/api/window';
 
-const NativeWindow = getCurrentWindow()
+const NativeWindow = getCurrentWindow();
 
-export default NativeWindow
+export default NativeWindow;

@@ -13,69 +13,69 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useI18n } from "hooks"
-import { joinCls } from "libs"
-import { useSelectionHistory } from "stores"
+import { useI18n } from 'hooks';
+import { joinCls } from 'libs';
+import { useSelectionHistory } from 'stores';
 
 type Props = {
-  edge: {
-    source: string
-    target: string
-  }
+    edge: {
+        source: string
+        target: string
+    }
 }
 
-const EdgeProperty = ({ edge: { source, target } }: Props) => {
-  const history = useSelectionHistory()
-  const t = useI18n()
+const EdgeProperty = ({ edge: { source, target } }: Props): JSX.Element => {
+    const history = useSelectionHistory();
+    const t = useI18n();
 
-  const groupCls = joinCls(
-    "group flex items-center gap-2 rounded-lg px-3 py-2.5",
-    "cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/50"
-  )
+    const groupCls = joinCls(
+        'group flex items-center gap-2 rounded-lg px-3 py-2.5',
+        'cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/50'
+    );
 
-  const nameLabelCls = "font-medium text-slate-600 text-sm dark:text-slate-400"
+    const nameLabelCls = 'font-medium text-slate-600 text-sm dark:text-slate-400';
 
-  const valueLabelCls = "max-w-[120px] truncate font-mono text-sm transition-colors"
+    const valueLabelCls = 'max-w-[120px] truncate font-mono text-sm transition-colors';
 
-  const navigateToSource = () => history.push(source)
+    const navigateToSource = (): void => history.push(source);
 
-  const navigateToTarget = () => history.push(target)
+    const navigateToTarget = (): void => history.push(target);
 
-  return <>
-    <div
-      className={"mb-2 " + groupCls}
-      onClick={navigateToSource}
-    >
-      <span
-        className={nameLabelCls}>
-        {t("panel.source")}:
-      </span>
-      <span
-        className={
-          valueLabelCls +
-          " group-hover:text-blue-500 dark:group-hover:text-blue-400"
-        }>
-        {source}
-      </span>
-    </div>
+    return <>
+        <div
+            className={joinCls('mb-2', groupCls)}
+            onClick={navigateToSource}
+        >
+            <span
+                className={nameLabelCls}>
+                {t('panel.source')}:
+            </span>
+            <span
+                className={joinCls(
+                    valueLabelCls,
+                    'group-hover:text-blue-500 dark:group-hover:text-blue-400')
+                }>
+                {source}
+            </span>
+        </div>
 
-    <div
-      className={groupCls}
-      onClick={navigateToTarget}
-    >
-      <span
-        className={nameLabelCls}>
-        {t("panel.target")}:
-      </span>
-      <span
-        className={
-          valueLabelCls +
-          " group-hover:text-emerald-500 dark:group-hover:text-emerald-400"
-        }>
-        {target}
-      </span>
-    </div>
-  </>
-}
+        <div
+            className={groupCls}
+            onClick={navigateToTarget}
+        >
+            <span
+                className={nameLabelCls}>
+                {t('panel.target')}:
+            </span>
+            <span
+                className={joinCls(
+                    valueLabelCls,
+                    'group-hover:text-emerald-500 dark:group-hover:text-emerald-400')
+                }>
+                {target}
+            </span>
+        </div>
+    </>;
+};
 
-export default EdgeProperty
+export default EdgeProperty;

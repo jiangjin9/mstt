@@ -13,12 +13,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import useWorkerMessage from "useWorkerMessage";
+import useWorkerMessage from 'useWorkerMessage';
 
-const WorkerMessage = () => {
-    useWorkerMessage()
+const WorkerMessage = (): JSX.Element => {
+    useWorkerMessage();
 
-    return <></>
-}
+    return <></>;
+};
 
-export default WorkerMessage
+export default WorkerMessage;

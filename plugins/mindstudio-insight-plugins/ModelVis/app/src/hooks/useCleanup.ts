@@ -13,36 +13,36 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useSetAtom } from "jotai"
+import { useSetAtom } from 'jotai';
 import {
     dynamicNodesAtom, dynamicVisibleAtom,
     modelDataAtom,
     modelPathAtom,
     nodesEdgesAtom,
     fsgAtom, fsgVisibleAtom, useSelectionHistory
-} from "stores"
-import { workerCleanUp } from "worker-apis"
+} from 'stores';
+import { workerCleanUp } from 'worker-apis';
 
 export const useCleanup = (): VoidFunction => {
-    const history = useSelectionHistory()
-    const setModelPath = useSetAtom(modelPathAtom)
-    const setModelData = useSetAtom(modelDataAtom)
-    const setNodesEdges = useSetAtom(nodesEdgesAtom)
-    const setDynamicNodes = useSetAtom(dynamicNodesAtom)
-    const setDynamicVisible = useSetAtom(dynamicVisibleAtom)
-    const setFsgs = useSetAtom(fsgAtom)
-    const setFsgsVisible = useSetAtom(fsgVisibleAtom)
+    const history = useSelectionHistory();
+    const setModelPath = useSetAtom(modelPathAtom);
+    const setModelData = useSetAtom(modelDataAtom);
+    const setNodesEdges = useSetAtom(nodesEdgesAtom);
+    const setDynamicNodes = useSetAtom(dynamicNodesAtom);
+    const setDynamicVisible = useSetAtom(dynamicVisibleAtom);
+    const setFsgs = useSetAtom(fsgAtom);
+    const setFsgsVisible = useSetAtom(fsgVisibleAtom);
 
     return () => {
-        workerCleanUp()
+        workerCleanUp();
 
-        history.clear()
-        setModelData(null)
-        setNodesEdges(null)
-        setModelPath(null)
-        setDynamicNodes(null)
-        setDynamicVisible(false)
-        setFsgs([])
-        setFsgsVisible(false)
-    }
-}
+        history.clear();
+        setModelData(null);
+        setNodesEdges(null);
+        setModelPath(null);
+        setDynamicNodes(null);
+        setDynamicVisible(false);
+        setFsgs([]);
+        setFsgsVisible(false);
+    };
+};

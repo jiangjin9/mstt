@@ -40,11 +40,12 @@ fi
 (
     cd "$APP_DIR" || exit 1
 
-    echo "📦 Step 2: Running npm install..."
-    npm install
+    echo "📦 Step 2: Running pnpm install..."
+    npm install pnpm
+    pnpm install
 
-    echo "⚙️ Step 3: Running npm run tauri-release..."
-    npm run tauri-release
+    echo "⚙️ Step 3: Running pnpm run tauri-release..."
+    pnpm run tauri-release
 
     echo "✅ Release build completed successfully!"
 )

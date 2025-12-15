@@ -13,9 +13,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-type Theme = "light" | "dark"
+type Theme = 'light' | 'dark'
 
-type LangCode = "en" | "zh-CN"
+type LangCode = 'en' | 'zh-CN'
 
 type Language = {
     code: LangCode

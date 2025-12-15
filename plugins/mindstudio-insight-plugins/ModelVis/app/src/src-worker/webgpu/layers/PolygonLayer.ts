@@ -2,93 +2,92 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 
-import { hexToRgba } from 'src-worker/tools/color'
-import type { PolygonProgram } from '../programs'
-import shaders from '../shaders'
-import { Layer } from './Layer'
-import { lineSegmentsFromPoints } from 'src-worker/tools/edge'
+import { hexToRgba } from 'src-worker/tools/color';
+import type { PolygonProgram } from '../programs';
+import shaders from '../shaders';
+import { Layer } from './Layer';
+import { lineSegmentsFromPoints } from 'src-worker/tools/edge';
 
 export class PolygonLayer extends Layer {
-    readonly type: string
-    private edgeWidthDefult: number = 1
-    private edgeColorDefult: string = '#000000'
-    private isDashedDefult: boolean = false
-    private gpuCapacity: number = 0
-    private cullWGSize: number = 128
-    private indexCount: number = 0
-    private uniformBindGroup: GPUBindGroup
-    private polygonDataBuffer?: GPUBuffer
-    private gpuInstanceBuffer?: GPUBuffer
-    private gpuCounterBuffer?: GPUBuffer
-    private gpuArgsBuffer?: GPUBuffer
-    private cullPipeline?: GPUComputePipeline
-    private finalizePipeline?: GPUComputePipeline
-    private cullBindGroup?: GPUBindGroup
-    private finalizeBindGroup?: GPUBindGroup
+    readonly type: string;
+    private edgeWidthDefult: number = 1;
+    private edgeColorDefult: string = '#000000';
+    private isDashedDefult: boolean = false;
+    private gpuCapacity: number = 0;
+    private cullWGSize: number = 128;
+    private indexCount: number = 0;
+    private uniformBindGroup: GPUBindGroup;
+    private polygonDataBuffer?: GPUBuffer;
+    private gpuInstanceBuffer?: GPUBuffer;
+    private gpuCounterBuffer?: GPUBuffer;
+    private gpuArgsBuffer?: GPUBuffer;
+    private cullPipeline?: GPUComputePipeline;
+    private finalizePipeline?: GPUComputePipeline;
+    private cullBindGroup?: GPUBindGroup;
+    private finalizeBindGroup?: GPUBindGroup;
     private polygonProgram: PolygonProgram;
-    private uniformBuffer: GPUBuffer
+    private uniformBuffer: GPUBuffer;
 
     constructor(device: GPUDevice, polygonProgram: PolygonProgram, uniformBuffer: GPUBuffer, polygonOption: PolygonOption) {
-        super(device)
+        super(device);
         this.type = polygonOption.type;
         this.polygonProgram = polygonProgram;
-        this.uniformBuffer = uniformBuffer
+        this.uniformBuffer = uniformBuffer;
         this.uniformBindGroup = this.device.createBindGroup({
             layout: this.polygonProgram.uniformBindGroupLayout,
             entries: [{ binding: 0, resource: { buffer: this.uniformBuffer } }]
-        })
+        });
     }
 
-    render(renderPass: GPURenderPassEncoder, data: RenderData, options: RenderOptions) {
+    render(renderPass: GPURenderPassEncoder, _data: RenderData, _options: RenderOptions): void {
         if (this.gpuInstanceBuffer && this.gpuArgsBuffer) {
             this.polygonProgram.drawIndirect({
                 renderPass,
                 instanceBuffer: this.gpuInstanceBuffer,
                 argsBuffer: this.gpuArgsBuffer,
                 uniformBindGroup: this.uniformBindGroup
-            })
+            });
         }
-        return
+
     }
 
-    prepareGPUCull(data: RenderData, style: LayerStyle, options: RenderOptions) {
+    prepareGPUCull(data: RenderData, style: LayerStyle, options: RenderOptions): void {
         const polygons = data[this.type] ?? [];
 
         const allSegments: Array<{ p0: Point; p1: Point }> = [];
         polygons.forEach((polygon: { points: Point[] }) => {
             const segments = lineSegmentsFromPoints(polygon.points);
             allSegments.push(...segments);
-        })
+        });
 
-        this.indexCount = Math.max(1, allSegments.length)
-        if (!this.gpuInstanceBuffer || this.gpuCapacity < this.indexCount)
-            this.createOrResizeGpuBuffers(this.indexCount)
-        if (!this.cullPipeline || !this.finalizePipeline) this.buildComputePipelines()
+        this.indexCount = Math.max(1, allSegments.length);
+        if (!this.gpuInstanceBuffer || this.gpuCapacity < this.indexCount) { this.createOrResizeGpuBuffers(this.indexCount); }
+        if (!this.cullPipeline || !this.finalizePipeline) { this.buildComputePipelines(); }
 
-        const edgeLightColor = style.paint['edge-color-light'] ?? style.paint['edge-color'] ?? this.edgeColorDefult
-        const edgeDarkColor = style.paint['edge-color-dark'] ?? style.paint['edge-color'] ?? this.edgeColorDefult
+        const edgeLightColor = style.paint['edge-color-light'] ?? style.paint['edge-color'] ?? this.edgeColorDefult;
+        const edgeDarkColor = style.paint['edge-color-dark'] ?? style.paint['edge-color'] ?? this.edgeColorDefult;
         const color = options.theme === 'light' ? edgeLightColor : edgeDarkColor;
-        const c = hexToRgba(color)
-        const edgeWidth = style.paint['edge-width'] ?? this.edgeWidthDefult
-        const isDashed = style.paint['is-dashed'] ?? this.isDashedDefult
+        const c = hexToRgba(color);
+        const edgeWidth = style.paint['edge-width'] ?? this.edgeWidthDefult;
+        const isDashed = style.paint['is-dashed'] ?? this.isDashedDefult;
 
-        const packed = new Float32Array(this.indexCount * 10)
+        const packed = new Float32Array(this.indexCount * 10);
         for (let i = 0; i < allSegments.length; i++) {
-            const curve = allSegments[i]
-            const o = i * 10
-            packed[o + 0] = curve.p0.x
-            packed[o + 1] = curve.p0.y
-            packed[o + 2] = curve.p1.x
-            packed[o + 3] = curve.p1.y
-            packed[o + 4] = c[0]
-            packed[o + 5] = c[1]
-            packed[o + 6] = c[2]
-            packed[o + 7] = c[3]
-            packed[o + 8] = edgeWidth
-            packed[o + 9] = isDashed ? 1 : 0
+            const curve = allSegments[i];
+            const o = i * 10;
+            packed[o + 0] = curve.p0.x;
+            packed[o + 1] = curve.p0.y;
+            packed[o + 2] = curve.p1.x;
+            packed[o + 3] = curve.p1.y;
+            packed[o + 4] = c[0];
+            packed[o + 5] = c[1];
+            packed[o + 6] = c[2];
+            packed[o + 7] = c[3];
+            packed[o + 8] = edgeWidth;
+            packed[o + 9] = isDashed ? 1 : 0;
         }
 
-        this.device.queue.writeBuffer(this.polygonDataBuffer!, 0, packed)
+        this.device.queue.writeBuffer(this.polygonDataBuffer!, 0, packed);
 
         this.cullBindGroup = this.device.createBindGroup({
             layout: this.cullPipeline!.getBindGroupLayout(0),
@@ -99,78 +98,80 @@ export class PolygonLayer extends Layer {
                 { binding: 3, resource: { buffer: this.gpuCounterBuffer! } },
                 { binding: 4, resource: { buffer: this.gpuArgsBuffer! } }
             ]
-        })
+        });
         this.finalizeBindGroup = this.device.createBindGroup({
             layout: this.finalizePipeline!.getBindGroupLayout(0),
             entries: [
                 { binding: 3, resource: { buffer: this.gpuCounterBuffer! } },
                 { binding: 4, resource: { buffer: this.gpuArgsBuffer! } }
             ]
-        })
+        });
     }
 
-    executeGPUCull(commandEncoder: GPUCommandEncoder) {
-        if (!this.cullPipeline || !this.cullBindGroup || !this.finalizePipeline) return
-        const u32 = new Uint32Array(4)
-        u32[0] = 128
-        u32[1] = 0
-        u32[2] = this.indexCount >>> 0
-        u32[3] = 0
-        this.device.queue.writeBuffer(this.gpuCounterBuffer!, 0, u32.subarray(1, 2))
-        this.device.queue.writeBuffer(this.gpuArgsBuffer!, 0, u32)
-        const pass = commandEncoder.beginComputePass()
-        pass.setPipeline(this.cullPipeline)
-        pass.setBindGroup(0, this.cullBindGroup)
-        const WG = this.cullWGSize
-        const workgroups = Math.ceil(Math.max(1, this.gpuCapacity) / WG)
-        pass.dispatchWorkgroups(workgroups)
-        pass.end()
-        const finalize = commandEncoder.beginComputePass()
-        finalize.setPipeline(this.finalizePipeline)
-        finalize.setBindGroup(0, this.finalizeBindGroup!)
-        finalize.dispatchWorkgroups(1)
-        finalize.end()
+    executeGPUCull(commandEncoder: GPUCommandEncoder): void {
+        if (!this.cullPipeline || !this.cullBindGroup || !this.finalizePipeline) {
+            return;
+        }
+        const u32 = new Uint32Array(4);
+        u32[0] = 128;
+        u32[1] = 0;
+        u32[2] = this.indexCount >>> 0;
+        u32[3] = 0;
+        this.device.queue.writeBuffer(this.gpuCounterBuffer!, 0, u32.subarray(1, 2));
+        this.device.queue.writeBuffer(this.gpuArgsBuffer!, 0, u32);
+        const pass = commandEncoder.beginComputePass();
+        pass.setPipeline(this.cullPipeline);
+        pass.setBindGroup(0, this.cullBindGroup);
+        const WG = this.cullWGSize;
+        const workgroups = Math.ceil(Math.max(1, this.gpuCapacity) / WG);
+        pass.dispatchWorkgroups(workgroups);
+        pass.end();
+        const finalize = commandEncoder.beginComputePass();
+        finalize.setPipeline(this.finalizePipeline);
+        finalize.setBindGroup(0, this.finalizeBindGroup);
+        finalize.dispatchWorkgroups(1);
+        finalize.end();
     }
 
-    private createOrResizeGpuBuffers(capacity: number) {
-        const inBytes = capacity * 10 * 4
+    private createOrResizeGpuBuffers(capacity: number): void {
+        const inBytes = capacity * 10 * 4;
         if (!this.polygonDataBuffer || this.gpuCapacity < capacity) {
-            this.polygonDataBuffer?.destroy()
+            this.polygonDataBuffer?.destroy();
             this.polygonDataBuffer = this.device.createBuffer({
                 label: 'PolygonLayer PolygonData',
                 size: inBytes,
                 usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-            })
+            });
         }
-        const instanceBytes = capacity * 10 * 4
+        const instanceBytes = capacity * 10 * 4;
         if (!this.gpuInstanceBuffer || this.gpuCapacity < capacity) {
-            this.gpuInstanceBuffer?.destroy()
+            this.gpuInstanceBuffer?.destroy();
             this.gpuInstanceBuffer = this.device.createBuffer({
                 label: 'PolygonLayer InstanceBuffer',
                 size: instanceBytes,
                 usage: GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX
-            })
+            });
         }
         if (!this.gpuCounterBuffer) {
             this.gpuCounterBuffer = this.device.createBuffer({
                 label: 'PolygonLayer Counter',
                 size: 4,
                 usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-            })
+            });
         }
         if (!this.gpuArgsBuffer) {
             this.gpuArgsBuffer = this.device.createBuffer({
                 label: 'PolygonLayer IndirectArgs',
                 size: 16,
                 usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST
-            })
+            });
         }
-        this.gpuCapacity = capacity
+        this.gpuCapacity = capacity;
     }
 
-    private buildComputePipelines() {
-        const cullWGSL = shaders.polygonCull.replace('WORKGROUP_SIZE', this.cullWGSize.toString())
-        const finalizeWGSL = shaders.polygonFinalize
+    private buildComputePipelines(): void {
+        const cullWGSL = shaders.polygonCull.replace('WORKGROUP_SIZE', this.cullWGSize.toString());
+        const finalizeWGSL = shaders.polygonFinalize;
 
         this.cullPipeline = this.device.createComputePipeline({
             label: 'PolygonLayer Cull Pipeline',
@@ -179,7 +180,7 @@ export class PolygonLayer extends Layer {
                 module: this.device.createShaderModule({ code: cullWGSL }),
                 entryPoint: 'cull'
             }
-        })
+        });
         this.finalizePipeline = this.device.createComputePipeline({
             label: 'PolygonLayer Finalize Pipeline',
             layout: 'auto',
@@ -187,7 +188,7 @@ export class PolygonLayer extends Layer {
                 module: this.device.createShaderModule({ code: finalizeWGSL }),
                 entryPoint: 'set_args'
             }
-        })
+        });
     }
 
 }

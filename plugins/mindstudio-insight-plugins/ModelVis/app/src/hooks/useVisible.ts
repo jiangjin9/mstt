@@ -13,13 +13,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useState } from "react"
+import { useState } from 'react';
 
-export const useVisible = () => {
-    const [visible, setVisible] = useState(false)
+export const useVisible = (): { visible: boolean, open: () => void, close: () => void } => {
+    const [visible, setVisible] = useState(false);
 
-    const open = () => setVisible(true)
-    const close = () => setVisible(false)
+    const open = (): void => setVisible(true);
+    const close = (): void => setVisible(false);
 
-    return { visible, open, close }
-}
+    return { visible, open, close };
+};

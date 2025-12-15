@@ -2,14 +2,14 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 
-import edgeFragmentShader from './edge.fragment.glsl'
-import edgeVertexShader from './edge.vertex.glsl'
-import nodeFragmentShader from './node.fragment.glsl'
-import nodeVertexShader from './node.vertex.glsl'
-import textFragmentShader from './text.fragment.glsl'
-import textVertexShader from './text.vertex.glsl'
-import polygonVertexShader from './polygon.vertex.glsl'
-import polygonFragmentShader from './polygon.fragment.glsl'
+import edgeFragmentShader from './edge.fragment.glsl';
+import edgeVertexShader from './edge.vertex.glsl';
+import nodeFragmentShader from './node.fragment.glsl';
+import nodeVertexShader from './node.vertex.glsl';
+import textFragmentShader from './text.fragment.glsl';
+import textVertexShader from './text.vertex.glsl';
+import polygonVertexShader from './polygon.vertex.glsl';
+import polygonFragmentShader from './polygon.fragment.glsl';
 
 const shaders = {
     node: {
@@ -28,6 +28,6 @@ const shaders = {
         vertexShader: polygonVertexShader,
         fragmentShader: polygonFragmentShader
     },
-} as const
+} as const;
 
-export default shaders
+export default shaders;

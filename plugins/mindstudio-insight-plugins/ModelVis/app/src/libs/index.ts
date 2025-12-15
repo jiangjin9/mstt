@@ -13,8 +13,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-export * from "./clsx"
-export * from "./debounce"
-export * from "./throttle"
-export * from "./ring"
-export * from "./file-dialog"
+export * from './clsx';
+export * from './debounce';
+export * from './throttle';
+export * from './ring';
+export * from './file-dialog';
