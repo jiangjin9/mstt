@@ -2,96 +2,96 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 
-import GlyphAtlas from './GlyphAtlas'
-import { EdgeProgram, NodeProgram, PolygonProgram, TextProgram } from './programs'
+import GlyphAtlas from './GlyphAtlas';
+import { EdgeProgram, NodeProgram, PolygonProgram, TextProgram } from './programs';
 
 class ProgramManager {
-    private device: GPUDevice
-    private format: GPUTextureFormat
-    private sampleCount: number
-    private uniformBindGroupLayout!: GPUBindGroupLayout
-    nodeProgram!: NodeProgram
-    edgeProgram!: EdgeProgram
-    textProgram!: TextProgram
+    private device: GPUDevice;
+    private format: GPUTextureFormat;
+    private sampleCount: number;
+    private uniformBindGroupLayout!: GPUBindGroupLayout;
+    nodeProgram!: NodeProgram;
+    edgeProgram!: EdgeProgram;
+    textProgram!: TextProgram;
     clusterProgram!: PolygonProgram;
     fsgProgram!: PolygonProgram;
-    highlightEdgeProgram!: EdgeProgram
-    highlightNodeProgram!: NodeProgram
+    highlightEdgeProgram!: EdgeProgram;
+    highlightNodeProgram!: NodeProgram;
 
     constructor(device: GPUDevice, format: GPUTextureFormat, sampleCount = 4) {
-        this.device = device
-        this.format = format
-        this.sampleCount = sampleCount
+        this.device = device;
+        this.format = format;
+        this.sampleCount = sampleCount;
     }
 
-    async initialize() {
-        this.createUniformBindGroupLayout()
+    async initialize(): Promise<void> {
+        this.createUniformBindGroupLayout();
         this.nodeProgram = new NodeProgram(
             this.device,
             this.format,
             this.uniformBindGroupLayout,
             this.sampleCount
-        )
-        await this.nodeProgram.initialize()
+        );
+        this.nodeProgram.initialize();
         this.edgeProgram = new EdgeProgram(
             this.device,
             this.format,
             this.uniformBindGroupLayout,
             this.sampleCount
-        )
-        await this.edgeProgram.initialize()
-        const atlas = await GlyphAtlas.create(this.device)
+        );
+        this.edgeProgram.initialize();
+        const atlas = await GlyphAtlas.create(this.device);
         this.textProgram = new TextProgram(
             this.device,
             this.format,
             this.uniformBindGroupLayout,
             atlas,
             this.sampleCount
-        )
-        await this.textProgram.initialize()
+        );
+        this.textProgram.initialize();
 
         this.clusterProgram = new PolygonProgram(
             this.device,
             this.format,
             this.uniformBindGroupLayout,
             this.sampleCount
-        )
-        await this.clusterProgram.initialize()
+        );
+        this.clusterProgram.initialize();
 
         this.clusterProgram = new PolygonProgram(
             this.device,
             this.format,
             this.uniformBindGroupLayout,
             this.sampleCount
-        )
-        await this.clusterProgram.initialize()
+        );
+        this.clusterProgram.initialize();
 
         this.fsgProgram = new PolygonProgram(
             this.device,
             this.format,
             this.uniformBindGroupLayout,
             this.sampleCount
-        )
-        await this.fsgProgram.initialize()
+        );
+        this.fsgProgram.initialize();
 
         this.highlightEdgeProgram = new EdgeProgram(
             this.device,
             this.format,
             this.uniformBindGroupLayout,
             this.sampleCount
-        )
-        await this.highlightEdgeProgram.initialize()
+        );
+        this.highlightEdgeProgram.initialize();
 
         this.highlightNodeProgram = new NodeProgram(
             this.device,
             this.format,
             this.uniformBindGroupLayout,
             this.sampleCount
-        )
-        await this.highlightNodeProgram.initialize()
+        );
+        this.highlightNodeProgram.initialize();
     }
 
-    private createUniformBindGroupLayout() {
+    private createUniformBindGroupLayout(): void {
         this.uniformBindGroupLayout = this.device.createBindGroupLayout({
             label: 'Uniform Bind Group Layout',
             entries: [
@@ -101,8 +101,8 @@ class ProgramManager {
                     buffer: { type: 'uniform' }
                 }
             ]
-        })
+        });
     }
 }
 
-export default ProgramManager
+export default ProgramManager;
