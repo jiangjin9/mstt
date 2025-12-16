@@ -2945,6 +2945,7 @@ dependencies = [
  "protobuf",
  "ryu",
  "serde",
+ "serde_json",
  "smartstring",
  "thiserror 2.0.16",
 ]
