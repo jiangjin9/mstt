@@ -13,11 +13,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-export * from "./useI18n"
-export * from "./useClickOutside"
-export * from "./useVisible"
-export * from "./useNewPathForLayout"
-export * from "./useAnimatedTranslate"
-export * from "./useCleanup"
-export * from "./useMessage"
-export * from "./useCopyToClipboard"
+export * from './useI18n';
+export * from './useClickOutside';
+export * from './useVisible';
+export * from './useNewPathForLayout';
+export * from './useAnimatedTranslate';
+export * from './useCleanup';
+export * from './useMessage';
+export * from './useCopyToClipboard';
