@@ -1,10 +1,10 @@
 type RustLayoutPayload = {
-    type: "rust-layout"
+    type: 'rust-layout'
     data: NodesEdges
 }
 
 type InitPayload = {
-    type: "init"
+    type: 'init'
     offscreenCanvas: OffscreenCanvas
     hlOffscreenCanvas: OffscreenCanvas
     width: number
@@ -13,91 +13,95 @@ type InitPayload = {
     devicePixelRatio: number
 }
 
-type InitThumbnailCanvas = {
-    type: "thumbnailCanvasInit"
+type InitThumbnailCanvasPayload = {
+    type: 'thumbnailCanvasInit'
     thumbnailCanvas: OffscreenCanvas
     rectCanvas: OffscreenCanvas
 }
 
 type ResizePayload = {
-    type: "resize"
+    type: 'resize'
     width: number
     height: number
     fsgVis: boolean
 }
 
 type TransformPayload = {
-    type: "transform"
+    type: 'transform'
     translate: Translate
     zoom: number
 }
 
 type ToggleThemePayload = {
-    type: "toggle-theme"
+    type: 'toggle-theme'
     theme: Theme
 }
 
 type NewProjectPayload = {
-    type: "new-proj"
+    type: 'new-proj'
     data: NodesEdges
     translate: Translate
 }
 
 type SearchPayload = {
-    type: "search"
+    type: 'search'
     query: string
 }
 
 type HitTestPayload = {
-    type: "hit-test"
+    type: 'hit-test'
     clientX: number
     clientY: number
 }
 
 type HighlightPayload = {
-    type: "highlight"
+    type: 'highlight'
     target: HitTestResult[]
 }
 
 type HitTestResult = {
-    type: "node" | "edge"
+    type: 'node' | 'edge'
     data: RenderNode | RenderEdge
 }
 
 type InitFsgsPayload = {
-    type: "init-fsgs"
+    type: 'init-fsgs'
     fsgNodes: string[][]
     fsgEdges: FsgInstance['edges'][]
 }
 
 type ToggleFsgsPayload = {
-    type: "toggle-fsgs"
+    type: 'toggle-fsgs'
     display: boolean
 }
 
 type ToggleDynOpPayload = {
-    type: "toggle-dyn-op"
+    type: 'toggle-dyn-op'
     mark: boolean
 }
 
 type ClearHighlightPayload = {
-    type: "clear-highlight"
+    type: 'clear-highlight'
 }
 
 type DestroyPayload = {
-    type: "destroy"
+    type: 'destroy'
 }
 
 type ChangeThumbnailViewPayload = {
-    type: "changeThumbnailView",
+    type: 'changeThumbnailView',
     width: number,
     height: number,
 }
 
 type ChangeThumbnailScrollPayload = {
-    type: "changeThumbnailScroll",
-    scrollLeft: number, 
+    type: 'changeThumbnailScroll',
+    scrollLeft: number,
     scrollTop: number,
+}
+
+type DrawThumbnailPayLoad = {
+    type: 'drawThumbnail'
 }
 
 type Payload =
@@ -115,8 +119,10 @@ type Payload =
     | ToggleDynOpPayload
     | ClearHighlightPayload
     | DestroyPayload
-    | thumbnailCanvasInit
+    | InitThumbnailCanvasPayload
+    | DrawThumbnailPayLoad
+    | ChangeThumbnailViewPayLoad
 
 type PayloadHandlers = {
-    [K in Payload["type"]]: (payload: Extract<Payload, { type: K }>) => void
+    [K in Payload['type']]: (payload: Extract<Payload, { type: K }>) => void
 }
