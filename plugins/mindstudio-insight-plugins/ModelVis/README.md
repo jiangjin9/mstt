@@ -132,7 +132,7 @@ cargo install cargo-tarpaulin
 在 `app/package.json` 中启动脚本
 
 ```bash
-bun run cargo-test
+pnpm run cargo-test
 ```
 
 完成后，将会生成 `reports` 文件夹记录测试覆盖率
