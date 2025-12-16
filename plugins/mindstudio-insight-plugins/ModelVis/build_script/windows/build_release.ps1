@@ -47,18 +47,19 @@ try {
     Set-Location $AppDir
 
     # 3. npm install
-    Write-Host "📦 Step 2: Running npm install..." -ForegroundColor Cyan
-    npm install
+    Write-Host "📦 Step 2: Running pnpm install..." -ForegroundColor Cyan
+    npm install pnpm
+    pnpm install
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "npm install failed!"
+        Write-Error "pnpm install failed!"
         exit 1
     }
 
     # 4. npm run tauri-release
-    Write-Host "⚙️ Step 3: Running npm run tauri-release..." -ForegroundColor Cyan
-    npm run tauri-release
+    Write-Host "⚙️ Step 3: Running pnpm run tauri-release..." -ForegroundColor Cyan
+    pnpm run tauri-release
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "npm run tauri-release failed!"
+        Write-Error "pnpm run tauri-release failed!"
         exit 1
     }
 

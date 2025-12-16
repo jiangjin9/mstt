@@ -5,17 +5,12 @@
             "DOM",
             "ESNext"
         ],
-        "types": [
-            "@rsbuild/core/types",
-            "@webgpu/types",
-            "@types/bun"
-        ],
         "module": "ESNext",
         "jsx": "react-jsx",
         "strict": true,
         "skipLibCheck": true,
         "allowSyntheticDefaultImports": true,
-        "esModuleInterop": false,
+        "esModuleInterop": true,
         "isolatedModules": true,
         "allowJs": true,
         "resolveJsonModule": true,
@@ -25,6 +20,7 @@
     },
     "include": [
         "benchmark",
-        "src/**/*"
+        "src/**/*",
+        "rsbuild.config.ts"
     ]
 }
