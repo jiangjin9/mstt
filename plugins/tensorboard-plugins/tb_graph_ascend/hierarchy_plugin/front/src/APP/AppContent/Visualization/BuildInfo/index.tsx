@@ -78,20 +78,24 @@ const BuildInfo = () => {
               layout="vertical"
               initialValues={{
                 is_print_compare_log: true,
-                npu_rank_size: 1,
-                bench_rank_size: 1,
-                npu_tp: 1,
-                bench_tp: 1,
-                npu_pp: 1,
-                bench_pp: 1,
-                npu_vpp: 1,
-                bench_vpp: 1,
-                npu_order: 'tp - cp - ep - dp - pp',
-                bench_order: 'tp - cp - ep - dp - pp',
+                npu: {
+                  rank_size: 1,
+                  tp: 1,
+                  pp: 1,
+                  vpp: 1,
+                  order: 'tp - cp - ep - dp - pp',
+                },
+                bench: {
+                  rank_size: 1,
+                  tp: 1,
+                  pp: 1,
+                  vpp: 1,
+                  order: 'tp - cp - ep - dp - pp',
+                },
               }}
               onFinish={onFinish}
             >
-              <Form.Item label="训练框架(framework)" name="framework" rules={[{ required: true }]}>
+              <Form.Item label="训练框架(framework)" name={'framework'} rules={[{ required: true }]}>
                 <Select
                   allowClear
                   options={[
@@ -129,7 +133,7 @@ const BuildInfo = () => {
                     <div className={styles.parallelMergeTitle}>调试侧</div>
                     <Form.Item
                       label="调试侧加速卡数量(rank_size)"
-                      name="npu_rank_size"
+                      name={['npu', 'rank_size']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
@@ -137,7 +141,7 @@ const BuildInfo = () => {
                     </Form.Item>
                     <Form.Item
                       label="调试侧张量运行大小(tp)"
-                      name="npu_tp"
+                      name={['npu', 'tp']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
@@ -145,7 +149,7 @@ const BuildInfo = () => {
                     </Form.Item>
                     <Form.Item
                       label="调试侧流水线并行的阶段数(pp)"
-                      name="npu_pp"
+                      name={['npu', 'pp']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
@@ -153,7 +157,7 @@ const BuildInfo = () => {
                     </Form.Item>
                     <Form.Item
                       label="调试侧虚拟流水线并行阶段数(vpp)"
-                      name="npu_vpp"
+                      name={['npu', 'vpp']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
@@ -161,7 +165,7 @@ const BuildInfo = () => {
                     </Form.Item>
                     <Form.Item
                       label="调试侧模型并行维度的排序顺序(order)"
-                      name="npu_order"
+                      name={['npu', 'order']}
                       rules={[{ required: true }]}
                       style={{ marginBottom: 0 }}
                     >
@@ -172,7 +176,7 @@ const BuildInfo = () => {
                     <div className={styles.parallelMergeTitle}>标杆侧</div>
                     <Form.Item
                       label="标杆侧加速卡数量(rank_size)"
-                      name="bench_rank_size"
+                      name={['bench', 'rank_size']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
@@ -180,7 +184,7 @@ const BuildInfo = () => {
                     </Form.Item>
                     <Form.Item
                       label="标杆侧张量运行大小(tp)"
-                      name="bench_tp"
+                      name={['bench', 'tp']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
@@ -188,7 +192,7 @@ const BuildInfo = () => {
                     </Form.Item>
                     <Form.Item
                       label="标杆侧流水线并行的阶段数(pp)"
-                      name="bench_pp"
+                      name={['bench', 'pp']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
@@ -196,7 +200,7 @@ const BuildInfo = () => {
                     </Form.Item>
                     <Form.Item
                       label="标杆侧虚拟流水线并行阶段数(vpp)"
-                      name="bench_vpp"
+                      name={['bench', 'vpp']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
@@ -204,7 +208,7 @@ const BuildInfo = () => {
                     </Form.Item>
                     <Form.Item
                       label="标杆侧模型并行维度的排序顺序(order)"
-                      name="bench_order"
+                      name={['bench', 'order']}
                       rules={[{ required: true }]}
                       style={{ width: '100%' }}
                     >
