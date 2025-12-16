@@ -13,26 +13,26 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useI18n } from "hooks"
-import GridIcon from "icons/grid.svg?react"
-import { useAtom } from "jotai"
-import { gridVisibleAtom } from "stores"
-import { Tooltip } from "ui"
+import { useI18n } from 'hooks';
+import GridIcon from 'icons/grid.svg?react';
+import { useAtom } from 'jotai';
+import { gridVisibleAtom } from 'stores';
+import { Tooltip } from 'ui';
 
-const GridControl = () => {
-  const [gridVisible, setGridVisible] = useAtom(gridVisibleAtom)
+const GridControl = (): JSX.Element => {
+    const [gridVisible, setGridVisible] = useAtom(gridVisibleAtom);
 
-  const toggleGrid = () => setGridVisible(!gridVisible)
+    const toggleGrid = (): void => setGridVisible(!gridVisible);
 
-  const t = useI18n()
+    const t = useI18n();
 
-  return <button type="button" onClick={toggleGrid}>
-    <Tooltip
-      content={t(gridVisible ? "control.hideGrid" : "control.showGrid")}
-      className="inline-flex h-full items-center">
-      <GridIcon className="h-4 w-h" />
-    </Tooltip>
-  </button>
-}
+    return <button type="button" onClick={toggleGrid}>
+        <Tooltip
+            content={t(gridVisible ? 'control.hideGrid' : 'control.showGrid')}
+            className="inline-flex h-full items-center">
+            <GridIcon className="h-4 w-h" />
+        </Tooltip>
+    </button>;
+};
 
-export default GridControl
+export default GridControl;
