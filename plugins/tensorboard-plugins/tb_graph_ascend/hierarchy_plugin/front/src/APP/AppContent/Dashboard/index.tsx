@@ -19,7 +19,7 @@ import BoardSider from './BoardSider';
 import BoardHeader from './BoardHeader';
 import BoardContent from './BoardContent';
 import useGraphStore from '../../../store/useGraphStore';
-import { use, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import styles from './index.module.less';
 import { loadGraphData } from '../../../api/board';
 import type { CurrentMetaDataType } from '../../../common/type';
@@ -78,13 +78,13 @@ const Dashboard = () => {
       }
     };
 
-    eventSourceRef.current.onerror = (e: any) => {
+    eventSourceRef.current.onerror = () => {
       eventSourceRef.current?.close();
     };
   };
 
   useEffect(() => {
-    if (!currentMetaFile || currentMetaStep == undefined || currentMetaRank === undefined) {
+    if (!currentMetaFile) {
       return;
     }
     switch (currentMetaFileType) {
@@ -97,14 +97,14 @@ const Dashboard = () => {
       default:
         break;
     }
-  }, [currentMetaFile, currentMetaStep]);
+  }, [currentMetaFile, currentMetaFileType]);
 
   useEffect(() => {
     if (!currentMetaFile || currentMetaStep == undefined || currentMetaRank === undefined) {
       return;
     }
     loadDBGraphData(false);
-  }, [currentMetaRank, currentMetaFileType]);
+  }, [currentMetaStep, currentMetaRank]);
 
   return (
     <Layout className={styles.dashboardLayout}>
@@ -136,7 +136,7 @@ const Dashboard = () => {
               </Splitter.Panel>
             </Splitter>
           </Layout>
-        </Splitter.Panel>      
+        </Splitter.Panel>
       </Splitter>
     </Layout>
   );
