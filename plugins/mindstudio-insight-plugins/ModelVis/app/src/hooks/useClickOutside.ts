@@ -13,20 +13,22 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef } from 'react';
 
-export const useClickOutside = <T extends HTMLElement>(callback: VoidFunction) => {
-    const ref = useRef<T>(null)
+export const useClickOutside = <T extends HTMLElement>(callback: VoidFunction): React.RefObject<T> => {
+    const ref = useRef<T>(null);
 
     useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            if (ref.current && !ref.current.contains(event.target as Node)) callback()
-        }
+        const handleClickOutside = (event: MouseEvent): void => {
+            if (ref.current && !ref.current.contains(event.target as Node)) {
+                callback();
+            }
+        };
 
-        document.addEventListener("mousedown", handleClickOutside)
+        document.addEventListener('mousedown', handleClickOutside);
 
-        return () => document.removeEventListener("mousedown", handleClickOutside)
-    }, [ref, callback])
+        return (): void => document.removeEventListener('mousedown', handleClickOutside);
+    }, [ref, callback]);
 
-    return ref
-}
+    return ref;
+};

@@ -13,51 +13,50 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useSetAtom } from "jotai"
+import { useSetAtom } from 'jotai';
 import {
-	dynamicNodesAtom,
-	searchResultAtom,
-	thumbnailInfoAtom,
-	useSelectionHistory,
-} from "./stores"
-import WebWorker from "./worker"
-import { useEffect } from "react";
+    dynamicNodesAtom,
+    searchResultAtom,
+    thumbnailInfoAtom,
+    useSelectionHistory,
+} from './stores';
+import WebWorker from './worker';
+import { useEffect } from 'react';
 
+const useWorkerMessage = (): void => {
+    const setSearchResult = useSetAtom(searchResultAtom);
+    const setDynamicNodes = useSetAtom(dynamicNodesAtom);
+    const setThumbnailInfo = useSetAtom(thumbnailInfoAtom);
+    const { update, clear } = useSelectionHistory();
 
-const useWorkerMessage = () => {
-	const setSearchResult = useSetAtom(searchResultAtom)
-	const setDynamicNodes = useSetAtom(dynamicNodesAtom)
-	const setThumbnailInfo = useSetAtom(thumbnailInfoAtom)
-	const { update, clear } = useSelectionHistory()
+    useEffect(() => {
+        WebWorker.onmessage = ({ data: payload }): void => {
+            switch (payload.type) {
+                case 'search/ret':
+                    setSearchResult(payload.nodes);
+                    break;
 
-	useEffect(() => {
-		WebWorker.onmessage = ({ data: payload }) => {
-			switch (payload.type) {
-				case "search/ret":
-					setSearchResult(payload.nodes)
-					break
+                case 'hit-test/ret': {
+                    const { type = null, data: hitData } = payload.data;
 
-				case "hit-test/ret": {
-					const { type = null, data: hitData } = payload.data
+                    if (type === 'node') {
+                        update(hitData.id);
+                    } else if (type === 'edge') {
+                        update({ source: hitData.source, target: hitData.target });
+                    } else { clear(); }
+                    break;
+                }
 
-					if (type === "node") {
-						update(hitData.id)
-					} else if (type === "edge") {
-						update({ source: hitData.source, target: hitData.target })
-					} else clear()
-					break
-				}
+                case 'dynamic-nodes':
+                    setDynamicNodes(payload.dynamicNodes);
+                    break;
 
-				case "dynamic-nodes":
-					setDynamicNodes(payload.dynamicNodes)
-					break
+                case 'thumbnail/info':
+                    setThumbnailInfo(payload.thumbnailInfo);
+                    break;
+            }
+        };
+    }, []);
+};
 
-				case "thumbnail/info":
-					setThumbnailInfo(payload.thumbnailInfo)
-					break
-			}
-		}
-	}, [])
-}
-
-export default useWorkerMessage
+export default useWorkerMessage;

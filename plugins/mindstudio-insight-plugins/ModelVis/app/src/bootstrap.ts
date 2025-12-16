@@ -13,35 +13,37 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { LogicalSize } from "@tauri-apps/api/dpi"
-import { currentMonitor, type Monitor } from "@tauri-apps/api/window"
-import NativeWindow from "./native"
+import { LogicalSize } from '@tauri-apps/api/dpi';
+import { currentMonitor, type Monitor } from '@tauri-apps/api/window';
+import NativeWindow from './native';
 
 document.addEventListener(
-    "wheel",
+    'wheel',
     e => (e.ctrlKey || e.metaKey) && Math.abs(e.deltaY) !== 0 && e.preventDefault(),
     { passive: false }
-)
-document.addEventListener("contextmenu", e => e.preventDefault(), { passive: false })
-document.addEventListener("keydown", e => {
-    if ((e.ctrlKey || e.metaKey) && ["c", "v"].includes(e.key.toLocaleLowerCase())) {
-        return
+);
+document.addEventListener('contextmenu', e => e.preventDefault(), { passive: false });
+document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && ['c', 'v'].includes(e.key.toLocaleLowerCase())) {
+        return;
     }
-    (e.ctrlKey || e.metaKey) && e.preventDefault()
+    if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+    }
 }, {
     passive: false
-})
+});
 
 const {
     size: { width, height },
     scaleFactor
-} = await currentMonitor() as Monitor
+} = await currentMonitor() as Monitor;
 await Promise.all([
     NativeWindow.setSize(new LogicalSize(
         Math.max(Math.round(width * 0.65 / scaleFactor), 1100),
         Math.max(Math.round(height * 0.71 / scaleFactor), 720)
     )),
     NativeWindow.center(),
-])
+]);
 await NativeWindow.maximize();
 await NativeWindow.show();
