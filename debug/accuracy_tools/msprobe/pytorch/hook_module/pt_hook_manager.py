@@ -148,9 +148,6 @@ class PytorchHookManager(BaseHookManager):
 
     def _register_param_hook(self, name, module, params_dict):
         ori_name = name.rsplit(Const.SEP, 2)[0]
-        grad_name = ori_name + Const.SEP + Const.PARAMS_GRAD
-        # 首次执行前向hook时，添加params_grad_name属性，并注册参数hook
-        setattr(module, 'params_grad_name', grad_name)
         # data_mode为forward时，不注册参数hook
         if not (Const.FORWARD in self.config.data_mode and Const.BACKWARD not in self.config.data_mode):
             for param_name, param in params_dict.items():
@@ -166,18 +163,19 @@ class PytorchHookManager(BaseHookManager):
                         BaseHookManager.hook_handle_dict[name] = handle
 
     def _build_grad_hook(self, ori_name, param_name, param):
-        def hook_fn(grad):
+        def hook_fn(*args):
             tid = threading.get_ident()
             if not self._should_execute_hook(Const.MODULE, tid):
                 return
             with ThreadSafe():
                 original_state = self.ensure_gc_enabled()
                 BaseHookManager.inner_switch[tid] = True
+                index = self._get_grad_hook_call_index(ori_name, param_name)
                 if ModuleProcesser.is_megatron_module and hasattr(param, "main_grad"):
                     grad = param.main_grad
                 else:
                     grad = param.grad
-                self.data_collector.params_data_collect(ori_name, param_name, self._pid, grad)
+                self.data_collector.params_data_collect(ori_name, param_name, self._pid, grad, str(index))
                 BaseHookManager.inner_switch[tid] = False
                 self.restore_gc_state(original_state)
             return

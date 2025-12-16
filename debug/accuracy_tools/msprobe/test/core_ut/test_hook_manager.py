@@ -123,20 +123,6 @@ class TestBaseHookManager(unittest.TestCase):
             self.assertEqual(len(BaseHookManager.hook_handle_dict), 1)
             self.assertTrue("module.param1" in BaseHookManager.hook_handle_dict)
 
-            self.assertEqual(module.params_grad_name, "module.parameters_grad")
-
-    def test_init_params_grad_info(self):
-        module = MagicMock()
-        module.params_grad_name = "grad_name"
-        params = {"param1": MagicMock(requires_grad=True)}
-
-        self.manager._init_params_grad_info(module, params)
-        self.mock_data_collector.handle_data.assert_called()
-        self.assertTrue(BaseHookManager.params_grad_info.get("grad_name"))
-
-        self.manager._init_params_grad_info(module, params)
-        self.mock_data_collector.handle_data.assert_called_once()
-
     @patch.object(BaseHookManager, "_should_execute_hook")
     def test_forward_pre_hook_behavior(self, mock_should_execute_hook):
         mock_should_execute_hook.return_value = True
