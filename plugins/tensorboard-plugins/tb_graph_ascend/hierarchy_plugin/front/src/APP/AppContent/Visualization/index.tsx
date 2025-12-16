@@ -13,13 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import styles from "./index.module.less";
+import BuildInfo from './BuildInfo';
 
 const Visualization = () => {
   return (
-    <div className={styles.container}>
-      <div className="visualization__title">Visualization</div>
-      <div className="visualization__content">Visualization</div>
+    <div style={{ height: '100vh' }}>
+      <BuildInfo />
     </div>
   );
 };
