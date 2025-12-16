@@ -257,7 +257,7 @@ const MiniMap = (props: MiniMapProps) => {
     // Wheel 事件（垂直滚动）
     const throttledWheel = throttle((e: WheelEvent) => {
       e.preventDefault();
-      const y = (transform.y += e.deltaY > 0 ? MOVE_STEP : -MOVE_STEP);
+      const y = (transform.y += e.deltaY > 0 ? -MOVE_STEP : MOVE_STEP);
       // 此处需要抽离为公方法
       changeGraphPosition(container as unknown as HTMLElement, transform.x, transform.y, transform.scale, 16);
       // 更新主图 transform（保持 scale 不变）
