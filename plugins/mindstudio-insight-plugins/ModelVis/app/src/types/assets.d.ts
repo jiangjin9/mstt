@@ -13,9 +13,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-declare module "*.lottie" {
-    const url: string
-    export default url
+declare module '*.lottie' {
+    const url: string;
+    export default url;
 }
 
 declare module '*.png' {
@@ -23,12 +23,12 @@ declare module '*.png' {
     export default src;
 }
 
-declare module "*.svg" {
-    const content: string
-    export default content
+declare module '*.svg' {
+    const content: string;
+    export default content;
 }
 
-declare module "*.svg?react" {
-    const ReactComponent: React.FunctionComponent<React.SVGProps<SVGSVGElement>>
-    export default ReactComponent
+declare module '*.svg?react' {
+    const ReactComponent: React.FunctionComponent<React.SVGProps<SVGSVGElement>>;
+    export default ReactComponent;
 }

@@ -13,29 +13,31 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { atom } from "jotai"
-import en from "locales/en.json"
-import NativeWindow from "native"
+import { atom } from 'jotai';
+import en from 'locales/en.json';
+import NativeWindow from 'native';
 
-let initTheme: Theme
-const classList = document.documentElement.classList
-const systemPreferredDark = window.matchMedia("(prefers-color-scheme: dark)").matches
-const storedTheme = localStorage.getItem("theme")
+let initTheme: Theme;
+const classList = document.documentElement.classList;
+const systemPreferredDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+const storedTheme = localStorage.getItem('theme');
 
-if (storedTheme === "dark" || systemPreferredDark) {
-    classList.add("dark")
-    await NativeWindow.setTheme("dark")
-    initTheme = "dark"
-} else initTheme = "light"
+if (storedTheme === 'dark' || systemPreferredDark) {
+    classList.add('dark');
+    await NativeWindow.setTheme('dark');
+    initTheme = 'dark';
+} else {
+    initTheme = 'light';
+}
 
-export const themeAtom = atom<Theme>(initTheme)
+export const themeAtom = atom<Theme>(initTheme);
 
-export const LangStore: Map<LangCode, LangPart> = new Map()
-LangStore.set("en", en)
+export const LangStore: Map<LangCode, LangPart> = new Map();
+LangStore.set('en', en);
 
 export const langAtom = atom<AppLanguage>({
-    code: "en",
+    code: 'en',
     content: en
-})
+});
 
-export const loadingAtom = atom<boolean>(false)
+export const loadingAtom = atom<boolean>(false);

@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useRef } from 'react'
+import { useRef } from 'react';
 
 export type ResizerType = {
     style?: React.CSSProperties
@@ -21,34 +21,34 @@ export type ResizerType = {
 }
 
 export const Resizer = ({ style, callback }: ResizerType): JSX.Element => {
-    const resizeRef = useRef<HTMLDivElement>(null)
-    let isDrag = false
-    let offsetX: number
-    let offsetY: number
+    const resizeRef = useRef<HTMLDivElement>(null);
+    let isDrag = false;
+    let offsetX: number;
+    let offsetY: number;
 
-    const handleMouseDown = (event: any) => {
-        event.preventDefault()
-        isDrag = true
-        offsetX = event.screenX
-        offsetY = event.screenY
+    const handleMouseDown = (event: any): void => {
+        event.preventDefault();
+        isDrag = true;
+        offsetX = event.screenX;
+        offsetY = event.screenY;
         document.addEventListener('mousemove', handleMouseMove);
         document.addEventListener('mouseup', handleMouseUp);
-    }
+    };
 
-    const handleMouseMove = (event: MouseEvent) => {
+    const handleMouseMove = (event: MouseEvent): void => {
         event.preventDefault();
         if (isDrag) {
-            const moveWidthLength = event.screenX - offsetX
-            const moveHeightLength = event.screenY - offsetY
-            offsetX = event.screenX
-            offsetY = event.screenY
+            const moveWidthLength = event.screenX - offsetX;
+            const moveHeightLength = event.screenY - offsetY;
+            offsetX = event.screenX;
+            offsetY = event.screenY;
             if (callback) {
                 callback(moveWidthLength, moveHeightLength);
             }
         }
-    }
+    };
 
-    const handleMouseUp = (event: MouseEvent) => {
+    const handleMouseUp = (event: MouseEvent): void => {
         if (event !== undefined) {
             event.preventDefault();
         }
@@ -66,5 +66,6 @@ export const Resizer = ({ style, callback }: ResizerType): JSX.Element => {
             ...(style?.left !== undefined ? {} : { right: -1 }),
             ...(style?.bottom !== undefined ? {} : { top: 0 }),
             ...style,
-        }} />;
+        }}
+    />;
 };

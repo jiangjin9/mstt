@@ -1,15 +1,22 @@
-import { atom, useAtom } from "jotai";
-import { useCallback, useEffect } from "react";
+import { atom, useAtom } from 'jotai';
+import { useCallback, useEffect } from 'react';
 
 const cacheAtom = atom<string[]>([]);
 
-export function useRecentProjectStorage() {
+type RecentProjectStorageType = {
+    recentProjectList: string[],
+    recentProjCacheRead: () => void,
+    recentProjCacheAdd: (value: string) => void,
+    recentProjCacheRemove: (value: string) => void,
+}
+
+export const useRecentProjectStorage = (): RecentProjectStorageType => {
     const capacity: number = 7;
     const [cache, setCache] = useAtom<string[]>(cacheAtom);
 
     // 从 localStorage 初始化 cache
     const read = useCallback(() => {
-        const str = localStorage.getItem("recentProj");
+        const str = localStorage.getItem('recentProj');
         if (str !== null) {
             const parsed = JSON.parse(str);
             if (Array.isArray(parsed)) {
@@ -28,7 +35,7 @@ export function useRecentProjectStorage() {
             }
 
             // 同步更新 localStorage
-            localStorage.setItem("recentProj", JSON.stringify(tmp));
+            localStorage.setItem('recentProj', JSON.stringify(tmp));
             return tmp;
         });
     }, []);
@@ -36,7 +43,7 @@ export function useRecentProjectStorage() {
     // 添加项目
     const add = useCallback((value: string) => {
         setCache(prev => {
-            let tmp = [...prev];
+            const tmp = [...prev];
             const index = tmp.indexOf(value);
 
             // 如果已存在，先移除
@@ -52,7 +59,7 @@ export function useRecentProjectStorage() {
             tmp.push(value);
 
             // 持久化
-            localStorage.setItem("recentProj", JSON.stringify(tmp));
+            localStorage.setItem('recentProj', JSON.stringify(tmp));
             return tmp;
         });
     }, [capacity]);
@@ -68,4 +75,4 @@ export function useRecentProjectStorage() {
         recentProjCacheAdd: add,
         recentProjCacheRemove: remove,
     };
-}
+};

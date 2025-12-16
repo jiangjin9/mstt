@@ -13,23 +13,23 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { DotLottieReact } from "@lottiefiles/dotlottie-react"
-import { useAtomValue } from "jotai"
-import { loadingAtom } from "stores"
-import LoadingAnimation from "./loading.lottie"
+import { DotLottieReact } from '@lottiefiles/dotlottie-react';
+import { useAtomValue } from 'jotai';
+import { loadingAtom } from 'stores';
+import LoadingAnimation from './loading.lottie';
 
-export const Loading = () => {
-  const visible = useAtomValue(loadingAtom)
+export const Loading = (): JSX.Element => {
+    const visible = useAtomValue(loadingAtom);
 
-  if (!visible) return <></>
+    if (!visible) { return <></>; }
 
-  return <div
-    className="fixed inset-0 z-50 flex items-center justify-center z-[10000]">
-    <DotLottieReact
-      src={LoadingAnimation}
-      loop
-      autoplay
-      className="absolute z-[100]"
-    />
-  </div>
-}
+    return <div
+        className="fixed inset-0 z-50 flex items-center justify-center z-[10000]">
+        <DotLottieReact
+            src={LoadingAnimation}
+            loop
+            autoplay
+            className="absolute z-[100]"
+        />
+    </div>;
+};
