@@ -2,14 +2,14 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 
-import type { HitTester } from './HitTester'
+import type { HitTester } from './HitTester';
 
 export interface Renderer {
     readonly canvas: OffscreenCanvas
     readonly backend: BackendType
     readonly hitTester?: HitTester
 
-    initialize(): Promise<void>
+    initialize(): Promise<void> | void
     setData(data: RenderData): this
     setStyle(style: GraphStyle): this
     requestRender(updataList?: string[]): void

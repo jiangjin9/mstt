@@ -15,7 +15,7 @@ export class FuzzySearch<T> {
         this.#threshold = options.threshold ?? FallbackThreshold;
     }
 
-    setCollection(collection: T[]) {
+    setCollection(collection: T[]): void {
         this.#collection = collection;
     }
 

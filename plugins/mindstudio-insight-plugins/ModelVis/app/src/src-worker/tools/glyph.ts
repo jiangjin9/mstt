@@ -19,19 +19,19 @@ export const loadGlyphAtlasImage = async (): Promise<ImageBitmap> => {
     const blob = await response.blob();
     const imageBitmap = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
     return imageBitmap;
-}
+};
 
 export const processGlyphMetadata = (meta: any): Map<number, GlyphInfo> => {
-    const glyphMap = new Map<number, GlyphInfo>()
-    const { glyphs, atlas } = meta
-    const { width: atlasWidth, height: atlasHeight } = atlas
+    const glyphMap = new Map<number, GlyphInfo>();
+    const { glyphs, atlas } = meta;
+    const { width: atlasWidth, height: atlasHeight } = atlas;
 
     for (const glyph of glyphs) {
-        const { unicode: code, atlasBounds, planeBounds, advance } = glyph
+        const { unicode: code, atlasBounds, planeBounds, advance } = glyph;
 
         if (!atlasBounds) {
             // code 为32是空格字符，工具生成的文件缺少一些值，需要特殊处理
-            if (code === 32)
+            if (code === 32) {
                 glyphMap.set(code, {
                     code,
                     uv: [0, 0, 0.001, 0.001],
@@ -40,9 +40,10 @@ export const processGlyphMetadata = (meta: any): Map<number, GlyphInfo> => {
                     bearingY: 0,
                     width: 1,
                     height: 1
-                })
+                });
+            }
 
-            continue
+            continue;
         }
 
         glyphMap.set(code, {
@@ -58,8 +59,8 @@ export const processGlyphMetadata = (meta: any): Map<number, GlyphInfo> => {
             bearingY: planeBounds.top,
             width: planeBounds.right - planeBounds.left,
             height: planeBounds.bottom - planeBounds.top
-        })
+        });
     }
 
-    return glyphMap
-}
+    return glyphMap;
+};
