@@ -13,12 +13,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Divider from "../Divider"
+import Divider from '../Divider';
 
-export const getInitializer = (data: Tensor[], renderList: JSX.Element[]) => {
-  if (!data) {
-    return
-  }
-  renderList.push(<Divider />, <div>Initializer</div>)
-  data.forEach((t, i) => renderList.push(<div key={i} className="copy cursor-pointer">【{t.category}】{t.repr}</div>))
-}
+export const getInitializer = (data: Tensor[], renderList: JSX.Element[]): void => {
+    if (!data) {
+        return;
+    }
+    renderList.push(<Divider />, <div>Initializer</div>);
+    data.forEach((t, i) => renderList.push(<div key={i} className="copy cursor-pointer">【{t.category}】{t.repr}</div>));
+};

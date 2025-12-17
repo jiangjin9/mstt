@@ -14,12 +14,12 @@
 // limitations under the License.
 
 type AttrMap = {
-    [K in AttrValue["type"]]: Extract<AttrValue, { type: K }>
+    [K in AttrValue['type']]: Extract<AttrValue, { type: K }>
 }
 
-type AttrProps<T extends AttrValue["type"]> = {
+type AttrProps<T extends AttrValue['type']> = {
     name: string
-    value: AttrMap[T]["value"]
+    value: AttrMap[T]['value']
 }
 
 type Props = {
@@ -27,4 +27,4 @@ type Props = {
     attr: AttrValue
 }
 
-type StringLikeProps = AttrProps<"string-like" | "tensor-val">
+type StringLikeProps = AttrProps<'string-like' | 'tensor-val'>
