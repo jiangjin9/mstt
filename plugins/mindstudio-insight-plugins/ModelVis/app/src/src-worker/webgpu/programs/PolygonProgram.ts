@@ -2,24 +2,24 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 
-import shaders from '../shaders'
-import { Program } from './Program'
-import { ALPHA_BLEND, DEPTH_STENCIL_OVERLAY } from './config'
+import shaders from '../shaders';
+import { Program } from './Program';
+import { ALPHA_BLEND, DEPTH_STENCIL_OVERLAY } from './config';
 
 export class PolygonProgram extends Program {
-    private sampleCount: number
+    private sampleCount: number;
 
     constructor(device: GPUDevice, format: GPUTextureFormat, uniformBindGroupLayout: GPUBindGroupLayout, sampleCount = 4) {
-        super(device, format, uniformBindGroupLayout)
-        this.sampleCount = sampleCount
+        super(device, format, uniformBindGroupLayout);
+        this.sampleCount = sampleCount;
     }
 
-    async initialize(): Promise<void> {
-        const shaderModule = this.createShaderModule('Polygon Shader', shaders.polygon)
+    initialize(): void {
+        const shaderModule = this.createShaderModule('Polygon Shader', shaders.polygon);
         const pipelineLayout = this.device.createPipelineLayout({
             label: 'Polygon Pipeline Layout',
             bindGroupLayouts: [this.uniformBindGroupLayout]
-        })
+        });
         this.renderPipeline = this.device.createRenderPipeline({
             label: 'Polygon Render Pipeline',
             layout: pipelineLayout,
@@ -51,6 +51,6 @@ export class PolygonProgram extends Program {
             },
             multisample: { count: this.sampleCount },
             depthStencil: DEPTH_STENCIL_OVERLAY
-        })
+        });
     }
 }

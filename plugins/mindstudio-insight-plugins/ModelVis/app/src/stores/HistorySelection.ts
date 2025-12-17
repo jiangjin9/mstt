@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { atom, useAtom, } from "jotai"
+import { atom, useAtom } from 'jotai';
 
 type NodeId = string
 type EdgeReference = {
@@ -23,46 +23,56 @@ type EdgeReference = {
 
 type SelectionTarget = NodeId | EdgeReference
 
-const historyAtom = atom<SelectionTarget[]>([])
-const indexAtom = atom(-1)
-export const selectionAtom = atom<SelectionTarget>(get => get(historyAtom)[get(indexAtom)])
+const historyAtom = atom<SelectionTarget[]>([]);
+const indexAtom = atom(-1);
+export const selectionAtom = atom<SelectionTarget>(get => get(historyAtom)[get(indexAtom)]);
 
-export const useSelectionHistory = () => {
-    const [history, setHistory] = useAtom(historyAtom)
-    const [index, setIndex] = useAtom(indexAtom)
+type SelectionHistoryType = {
+    index: number
+    history: SelectionTarget[]
+    update: (val: SelectionTarget) => void
+    push: (newVal: SelectionTarget) => void
+    clear: () => void
+    back: () => void
+    forward: () => void
+}
 
-    const update = (val: SelectionTarget) => {
-        setHistory([val])
-        setIndex(0)
-    }
+export const useSelectionHistory = (): SelectionHistoryType => {
+    const [history, setHistory] = useAtom(historyAtom);
+    const [index, setIndex] = useAtom(indexAtom);
 
-    const push = (newVal: SelectionTarget) => {
-        setHistory([...history.slice(0, index + 1), newVal])
-        setIndex(index + 1)
-    }
+    const update = (val: SelectionTarget): void => {
+        setHistory([val]);
+        setIndex(0);
+    };
 
-    const clear = () => {
+    const push = (newVal: SelectionTarget): void => {
+        setHistory([...history.slice(0, index + 1), newVal]);
+        setIndex(index + 1);
+    };
+
+    const clear = (): void => {
         setHistory(prevHistory => {
             if (prevHistory.length > 0) {
-                return []
+                return [];
             }
-            return prevHistory
+            return prevHistory;
         });
         setIndex(prevIndex => {
             if (prevIndex > -1) {
-                return -1
+                return -1;
             }
-            return prevIndex
+            return prevIndex;
         });
-    }
+    };
 
-    const back = () => {
-        setIndex(index - 1)
-    }
+    const back = (): void => {
+        setIndex(index - 1);
+    };
 
-    const forward = () => {
-        setIndex(index + 1)
-    }
+    const forward = (): void => {
+        setIndex(index + 1);
+    };
 
-    return { index, history, update, push, clear, back, forward }
-}
+    return { index, history, update, push, clear, back, forward };
+};

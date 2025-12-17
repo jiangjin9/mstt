@@ -2,24 +2,24 @@
  * Copyright (c), Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
  */
 
-import type GlyphAtlas from '../GlyphAtlas'
-import shaders from '../shaders'
-import { Program } from './Program'
-import { ALPHA_BLEND, DEPTH_STENCIL_OVERLAY } from './config'
+import type GlyphAtlas from '../GlyphAtlas';
+import shaders from '../shaders';
+import { Program } from './Program';
+import { ALPHA_BLEND, DEPTH_STENCIL_OVERLAY } from './config';
 
 export class TextProgram extends Program {
-    private textBindGroup!: GPUBindGroup
-    private textBindGroupLayout!: GPUBindGroupLayout
-    private sampleCount: number
-    atlas: GlyphAtlas
+    private textBindGroup!: GPUBindGroup;
+    private textBindGroupLayout!: GPUBindGroupLayout;
+    private sampleCount: number;
+    atlas: GlyphAtlas;
 
     constructor(device: GPUDevice, format: GPUTextureFormat, uniformBindGroupLayout: GPUBindGroupLayout, atlas: GlyphAtlas, sampleCount = 4) {
-        super(device, format, uniformBindGroupLayout)
-        this.atlas = atlas
-        this.sampleCount = sampleCount
+        super(device, format, uniformBindGroupLayout);
+        this.atlas = atlas;
+        this.sampleCount = sampleCount;
     }
 
-    async initialize(): Promise<void> {
+    initialize(): void {
         this.textBindGroupLayout = this.device.createBindGroupLayout({
             label: 'SDF Text BindGroupLayout',
             entries: [
@@ -34,9 +34,9 @@ export class TextProgram extends Program {
                     texture: { sampleType: 'float' }
                 }
             ]
-        })
+        });
 
-        const shader = this.createShaderModule('Text SDF Shader', shaders.text)
+        const shader = this.createShaderModule('Text SDF Shader', shaders.text);
         this.renderPipeline = this.device.createRenderPipeline({
             label: 'Text SDF Pipeline',
             layout: this.device.createPipelineLayout({
@@ -82,17 +82,17 @@ export class TextProgram extends Program {
             primitive: { topology: 'triangle-list' },
             multisample: { count: this.sampleCount },
             depthStencil: DEPTH_STENCIL_OVERLAY
-        })
+        });
         this.textBindGroup = this.device.createBindGroup({
             layout: this.textBindGroupLayout,
             entries: [
                 { binding: 0, resource: this.atlas.sampler },
                 { binding: 1, resource: this.atlas.texture.createView() }
             ]
-        })
+        });
     }
 
     drawIndirect(params: { renderPass: GPURenderPassEncoder, instanceBuffer: GPUBuffer, argsBuffer: GPUBuffer, uniformBindGroup: GPUBindGroup }): void {
-        super.drawIndirect({ ...params, additionalBindGroups: [this.textBindGroup] })
+        super.drawIndirect({ ...params, additionalBindGroups: [this.textBindGroup] });
     }
 }

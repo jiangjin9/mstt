@@ -3,6 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
+
     button:not(:disabled),
     [role="button"]:not(:disabled) {
         cursor: pointer;
@@ -37,7 +38,9 @@ html {
     -webkit-tap-highlight-color: transparent;
 }
 
-html, body, .root {
+html,
+body,
+.root {
     background-color: rgba(255, 255, 255, 0.35);
 }
 
@@ -63,7 +66,8 @@ input::selection {
     background-color: #31E2E1;
 }
 
-button, div {
+button,
+div {
     outline: none;
 }
 
@@ -93,7 +97,7 @@ image {
     color: #ffffff;
     opacity: 0.5;
 }
-  
+
 .dark .ant-input:hover {
     border-color: #40a9ff !important;
 }
