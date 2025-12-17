@@ -23,6 +23,8 @@ export interface RequestGraphConfigParamsType {
 
 export const loadGraphFileInfoList = <T>() => request<T>({ url: 'load_meta_dir', method: 'POST' });
 
+export const requestLoadConvertedGraphData = <T>() => request<T>({ url: 'loadConvertedGraphData', method: 'GET' });
+
 export const loadGraphData = <T>(params: CurrentMetaDataType) =>
   request<T>({ url: 'loadGraphData', method: 'GET', params: params });
 

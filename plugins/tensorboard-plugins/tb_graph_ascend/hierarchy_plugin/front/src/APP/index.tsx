@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Layout, ConfigProvider, theme } from 'antd';
+import { App as AntdApp, Layout, ConfigProvider, theme } from 'antd';
 import useTheme from './useTheme';
 import AppContent from './AppContent';
 import AppSider from './AppSider';

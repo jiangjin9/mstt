@@ -13,21 +13,28 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Button, Checkbox, Form, Input, InputNumber, Select, Steps } from 'antd';
+import { Button, Checkbox, Form, Input, InputNumber, message, Select, Steps } from 'antd';
 import styles from './index.module.less';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useVisualizedStore } from '../../../../store/useVisualizedStore';
 const options = [
   { label: 'pytorch', value: 'pytorch' },
   { label: 'mindspore', value: 'mindspore' },
 ];
 const BuildInfo = () => {
+  const { npuPathItems, benchPathItems, layerMappingItems, fetchConvertedGraphData } = useVisualizedStore();
   const [parallelMergeEnabled, setParallelMergeEnabled] = useState(false);
+  const [messageApi, contextHolder] = message.useMessage();
+  useEffect(() => {
+    fetchConvertedGraphData(messageApi);
+  }, []);
 
   const onFinish = (values: any) => {
     console.log('Success:', values);
   };
   return (
     <div className={styles.buildInfoContainer}>
+      {contextHolder}
       <div className={styles.buildWrapper}>
         <div className={styles.buildHeader}>
           <div className={styles.topContentWarning}>
@@ -107,10 +114,10 @@ const BuildInfo = () => {
               </Form.Item>
               <div className={styles.subTitle}>文件参数配置</div>
               <Form.Item label="调试侧比对路径(npu_path)" name="npu_path" rules={[{ required: true }]}>
-                <Select allowClear options={options} placeholder="请选择" />
+                <Select allowClear options={npuPathItems} placeholder="请选择" />
               </Form.Item>
               <Form.Item label="标杆侧比对路径(bench_path)" name="bench_path" rules={[{ required: true }]}>
-                <Select allowClear options={options} placeholder="请选择" />
+                <Select allowClear options={benchPathItems} placeholder="请选择" />
               </Form.Item>
               <Form.Item label="输出结果文件路径(output_path)" name="output_path">
                 <Input placeholder="请输入" />
@@ -219,12 +226,12 @@ const BuildInfo = () => {
               )}
               <div className={styles.subTitle}>更多选项</div>
               <Form.Item label="跨框架比对(layer_mapping)" name="layer_mapping">
-                <Select allowClear options={[]} placeholder="请选择" />
+                <Select allowClear options={layerMappingItems} placeholder="请选择" />
               </Form.Item>
-              <Form.Item name="overflow_check" className={styles.itemStyle}>
+              <Form.Item name="overflow_check" valuePropName="checked" className={styles.itemStyle}>
                 <Checkbox>溢出检测模式(overflow_check)</Checkbox>
               </Form.Item>
-              <Form.Item name="fuzzy_match">
+              <Form.Item name="fuzzy_match" valuePropName="checked">
                 <Checkbox>模糊匹配(fuzzy_match)</Checkbox>
               </Form.Item>
               <Form.Item>
@@ -233,6 +240,7 @@ const BuildInfo = () => {
                 </Button>
               </Form.Item>
             </Form>
+            <div style={{ height: 100 }}></div>
           </div>
         </div>
       </div>

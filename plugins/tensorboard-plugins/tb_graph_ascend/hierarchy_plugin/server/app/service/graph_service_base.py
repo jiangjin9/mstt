@@ -37,6 +37,54 @@ class GraphServiceStrategy(ABC):
         self.tag = tag
 
     @staticmethod
+    def load_converted_graph_data(logdir):
+        # 没有   db文件，data为当logdir目录下的文件，进入构建模式
+        def explore_dir(directory, depth=0, max_depth=3):
+            """
+            遍历指定目录下的文件和文件夹，直到给定的最大深度。
+            
+            :param directory: 要遍历的目录路径。
+            :param depth: 当前递归调用的深度，默认为0（初始调用）。
+            :param max_depth: 深度上限，即需要遍历的最深层级数。
+            :return: 一个包含找到的目录名和yaml文件名及其相对路径的字典。
+            """
+            dirs = []
+            yaml_files = []
+            
+            for content in os.listdir(directory):
+                content_path = os.path.join(directory, content)
+                relative_path = os.path.relpath(content_path, start=logdir)  # 获取相对于logdir的相对路径
+                
+                success, _ = GraphUtils.safe_check_load_file_path(content_path, os.path.isdir(content_path))
+                
+                if success and os.path.isdir(content_path):
+                    dirs.append(relative_path)
+                        
+                if success and content.endswith('yaml'):
+                    yaml_files.append(relative_path)
+                    
+                if depth < max_depth and os.path.isdir(content_path):
+                    # 如果是目录且未达到最大深度，则递归进入该目录
+                    sub_dirs, sub_yaml_files = explore_dir(content_path, depth + 1, max_depth)
+                    dirs.extend(sub_dirs)
+                    yaml_files.extend(sub_yaml_files)
+            return dirs, yaml_files
+        try:
+            dirs, yaml_files = explore_dir(logdir)
+            return {
+            'success': True,
+            'data':{
+                'dirs':dirs,
+                'yaml_files':yaml_files
+                }
+            }
+        except Exception as e:
+            return {
+                'success': False,
+                'error': str(e)
+            }
+    
+    @staticmethod
     def load_meta_dir():
         """
         Scan logdir for directories containing .vis(.db) files. If the directory contains .vis.db files,

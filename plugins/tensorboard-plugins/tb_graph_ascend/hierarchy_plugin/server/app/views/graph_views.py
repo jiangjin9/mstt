@@ -67,7 +67,15 @@ class GraphView:
         result = GraphServiceStrategy.load_meta_dir()
         response = http_util.Respond(request, result, "application/json")
         return response
-
+    
+    @staticmethod
+    @wrappers.Request.application
+    def load_converted_graph_data(request):
+        logdir = GraphState.get_global_value('logdir')
+        result = GraphServiceStrategy.load_converted_graph_data(logdir)  
+        response = http_util.Respond(request, result, "application/json")
+        return response
+    
     # 读取当前图数据
     @staticmethod
     @wrappers.Request.application
@@ -76,7 +84,7 @@ class GraphView:
             'run': request.args.get('run'),
             'tag': request.args.get('tag'),
             'type': request.args.get('type'),
-        }
+        }   
         lang = request.args.get('lang')
         
         GraphState.set_global_value('lang', lang)
