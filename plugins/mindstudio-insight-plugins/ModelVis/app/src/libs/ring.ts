@@ -17,31 +17,31 @@
  * The capacity will not exceed `10`. Just use `array` instead of `linked list` or `Map`
  */
 export class RingCache {
-    private cache: string[]
-    private readonly capacity: number
+    private cache: string[];
+    private readonly capacity: number;
 
     constructor(capacity: number, init: string[] = []) {
-        this.cache = init
-        this.capacity = capacity
+        this.cache = init;
+        this.capacity = capacity;
     }
 
-    add(value: string) {
-        if (this.cache.includes(value)) this.remove(value)
-        else if (this.cache.length >= this.capacity) this.cache.shift()
+    add(value: string): void {
+        if (this.cache.includes(value)) { this.remove(value); }
+        else if (this.cache.length >= this.capacity) { this.cache.shift(); }
 
-        this.cache.push(value)
+        this.cache.push(value);
     }
 
-    remove(value: string) {
-        const index = this.cache.indexOf(value)
-        if (index !== -1) this.cache.splice(index, 1)
+    remove(value: string): void {
+        const index = this.cache.indexOf(value);
+        if (index !== -1) { this.cache.splice(index, 1); }
     }
 
     get items(): string[] {
-        return this.cache.slice()
+        return this.cache.slice();
     }
 
-    [Symbol.iterator]() {
-        return this.items[Symbol.iterator]()
+    [Symbol.iterator](): Iterator<string> {
+        return this.items[Symbol.iterator]();
     }
 }

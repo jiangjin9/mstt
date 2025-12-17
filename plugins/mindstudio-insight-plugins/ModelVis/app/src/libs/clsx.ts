@@ -31,23 +31,24 @@ type ClassDictionary = Record<string, any>
 type ClassArray = ClassValue[]
 
 const toVal = (mix: ClassValue): string | number => {
-    if (typeof mix === "string" || typeof mix === "number") return mix
+    if (typeof mix === 'string' || typeof mix === 'number') { return mix; }
 
-    if (Array.isArray(mix)) return mix.map(toVal).filter(Boolean).join(" ")
+    if (Array.isArray(mix)) { return mix.map(toVal).filter(Boolean).join(' '); }
 
-    if (mix && typeof mix === "object")
+    if (mix && typeof mix === 'object') {
         return Object.entries(mix)
             .filter(([_, value]) => value)
             .map(([key]) => key)
-            .join(" ")
+            .join(' ');
+    }
 
-    return ""
-}
+    return '';
+};
 
 export const clsx = (...classes: ClassValue[]): string =>
     classes
         .flatMap(c => (c ? toVal(c) : []))
         .filter(Boolean)
-        .join(" ")
+        .join(' ');
 
-export const joinCls = (...cls: string[]) => cls.join(" ")
+export const joinCls = (...cls: string[]): string => cls.join(' ');

@@ -13,23 +13,23 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { type DialogFilter, open } from "@tauri-apps/plugin-dialog"
+import { type DialogFilter, open } from '@tauri-apps/plugin-dialog';
 
 const EntryFilter: Record<string, DialogFilter> = {
     pb: {
-        name: "pb format model",
-        extensions: ["onnx", "mindir", "geir", "pbtxt", "dot", "json"]
+        name: 'pb format model',
+        extensions: ['onnx', 'mindir', 'geir', 'pbtxt', 'dot', 'json']
     },
     csv: {
-        name: "operator csv",
-        extensions: ["csv"]
+        name: 'operator csv',
+        extensions: ['csv']
     }
-}
+};
 
-export const openDialog = (key: string = "pb") =>
+export const openDialog = (key: string = 'pb'): Promise<string | null> =>
     open({
         multiple: false,
         directory: false,
         canCreateDirectories: true,
         filters: [EntryFilter[key]]
-    })
+    });

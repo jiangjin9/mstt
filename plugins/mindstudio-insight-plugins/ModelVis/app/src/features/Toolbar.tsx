@@ -13,23 +13,23 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import LanguageSwitch from "./LanguageSwitch"
-import Project from "./Project"
-import Search from "./Search"
-import ThemeSwitch from "./ThemeSwitch"
+import LanguageSwitch from './LanguageSwitch';
+import Project from './Project';
+import Search from './Search';
+import ThemeSwitch from './ThemeSwitch';
 
-export const Toolbar = () => <div
-  className="h-12 shadow-sm dark:bg-dark-secondary dark:shadow-2xs dark:shadow-gray-500">
-  <div className="inline-flex h-full w-full items-center justify-between pr-10 pl-10 gap-x-[20px]">
-    <div className="w-[160px]">
-      <Search />
+export const Toolbar = (): JSX.Element => <div
+    className="h-12 shadow-sm dark:bg-dark-secondary dark:shadow-2xs dark:shadow-gray-500">
+    <div className="inline-flex h-full w-full items-center justify-between pr-10 pl-10 gap-x-[20px]">
+        <div className="w-[160px]">
+            <Search />
+        </div>
+        <div className="flex-1 text-center flex min-w-[200px]">
+            <Project />
+        </div>
+        <div className="inline-flex items-center space-x-6 w-[160px]">
+            <div className="flex-1 text-center"><ThemeSwitch /></div>
+            <div className="flex-1 text-center"><LanguageSwitch /></div>
+        </div>
     </div>
-    <div className="flex-1 text-center flex min-w-[200px]">
-      <Project />
-    </div>
-    <div className="inline-flex items-center space-x-6 w-[160px]">
-      <div className="flex-1 text-center"><ThemeSwitch /></div>
-      <div className="flex-1 text-center"><LanguageSwitch /></div>
-    </div>
-  </div>
-</div >
+</div >;
