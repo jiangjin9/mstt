@@ -13,26 +13,26 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { message } from 'antd'
-import { useAtomValue } from 'jotai'
-import { useCallback } from 'react'
-import { langAtom } from "stores"
+import { message } from 'antd';
+import { useAtomValue } from 'jotai';
+import { useCallback } from 'react';
+import { langAtom } from 'stores';
 
-export const useMessage = () => {
-    const language = useAtomValue(langAtom)
+export const useMessage = (): { error: (err: RequestError) => void } => {
+    const language = useAtomValue(langAtom);
     const error = useCallback((err: RequestError) => {
-        let errorInfo: ErrorItem = { message_en: '', message_cn: '', code: 0 }
+        let errorInfo: ErrorItem = { message_en: '', message_cn: '', code: 0 };
         for (const obj of Object.values(err)) {
-            errorInfo = { ...errorInfo, ...obj }
+            errorInfo = { ...errorInfo, ...obj };
         }
-        const { message_en, message_cn, backtrace } = errorInfo
-        const additionalInfo = backtrace === undefined ? '' : `: ${backtrace}`
-        const content = `${language.code === 'en' ? message_en : message_cn}${additionalInfo}`
+        const { message_en, message_cn, backtrace } = errorInfo;
+        const additionalInfo = backtrace === undefined ? '' : `: ${backtrace}`;
+        const content = `${language.code === 'en' ? message_en : message_cn}${additionalInfo}`;
 
         message.error({
             content,
             className: 'dark:text-white dark:[&_div]:!bg-dark-light',
-        })
-    }, [language.code])
-    return { error }
-}
+        });
+    }, [language.code]);
+    return { error };
+};

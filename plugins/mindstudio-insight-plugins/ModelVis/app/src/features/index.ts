@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-export * from "./Toolbar"
-export * from "./Search"
-export * from "./Responsive"
-export * from "./Grid"
+export * from './Toolbar';
+export * from './Search';
+export * from './Responsive';
+export * from './Grid';

@@ -20,6 +20,6 @@
  * a new worker may be created, causing the interaction between the main thread and the worker to fail.
  */
 
-const WebWorker = new Worker(new URL("./src-worker", import.meta.url))
+const WebWorker = new Worker(new URL('./src-worker', import.meta.url));
 
-export default WebWorker
+export default WebWorker;

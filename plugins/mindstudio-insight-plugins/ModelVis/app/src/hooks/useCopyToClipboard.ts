@@ -13,26 +13,26 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { message } from "antd"
-import { useI18n } from "./useI18n"
+import { message } from 'antd';
+import { useI18n } from './useI18n';
 
-export const useCopyToClipboard = () => {
-    const t = useI18n()
+export const useCopyToClipboard = (): { copyToClipboard: (text: string) => Promise<void> } => {
+    const t = useI18n();
 
-    const copyToClipboard = async (text: string) => {
+    const copyToClipboard = async (text: string): Promise<void> => {
         try {
-            await navigator.clipboard.writeText(typeof text === 'string' ? text : JSON.stringify(text))
+            await navigator.clipboard.writeText(typeof text === 'string' ? text : JSON.stringify(text));
             message.success({
                 content: t('copy.success'),
                 className: 'dark:text-white dark:[&_div]:!bg-dark-light',
-            })
+            });
         } catch (err) {
             message.error({
                 content: `${t('copy.error')}: ${String(err)}`,
                 className: 'dark:text-white dark:[&_div]:!bg-dark-light',
-            })
+            });
         }
-    }
+    };
 
-    return { copyToClipboard }
-}
+    return { copyToClipboard };
+};
