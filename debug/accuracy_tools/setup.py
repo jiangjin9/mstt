@@ -125,8 +125,8 @@ def _build_acl_save_extension():
     torch_npu_inc = str(torch_npu_root / "include")
     torch_npu_lib = str(torch_npu_root / "lib")
 
-    this_dir = os.path.dirname(os.path.abspath(__file__))
-    sources = [os.path.join(this_dir, "msprobe", "pytorch", "acl_save", "csrc", "acl_save.cpp")]
+    # NOTE: setuptools requires sources to be /-separated paths relative to this setup.py directory.
+    sources = ["msprobe/pytorch/acl_save/csrc/acl_save.cpp"]
 
     ext = CppExtension(
         name="msprobe.pytorch.acl_save._acl_save_ext",
