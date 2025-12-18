@@ -21,6 +21,7 @@ import subprocess
 import platform
 import sys
 import setuptools
+from pathlib import Path
 
 
 INSTALL_REQUIRED = [
@@ -60,34 +61,105 @@ if "--plat-name" in sys.argv or "--python-tag" in sys.argv:
 if platform.system() != "Linux":
     raise SystemError("MsProbe is only supported on Linux platforms.")
 
-mod_list_range = {"adump", }
-mod_list = []
-for i, arg in enumerate(sys.argv):
-    if arg.startswith("--include-mod"):
-        if "--no-check" in sys.argv:
-            os.environ["INSTALL_WITHOUT_CHECK"] = "1"
-            sys.argv.remove("--no-check")
-        if arg.startswith("--include-mod="):
-            mod_list = arg[len("--include-mod="):].split(',')
-            sys.argv.remove(arg)
-        elif i + 1 < len(sys.argv) and not sys.argv[i + 1].startswith("--"):
-            mod_list = sys.argv[i + 1].split(',')
-            sys.argv.remove(sys.argv[i + 1])
-            sys.argv.remove(arg)
-        mod_list = list(set(mod_list) & mod_list_range)
-        break
+_OPTIONAL_MODS = {"adump", "acl_save"}
 
-# 当前只有adump一个mod
+
+def _parse_optional_mods(argv):
+    mods = []
+    for i, arg in enumerate(list(argv)):
+        if not arg.startswith("--include-mod"):
+            continue
+
+        if "--no-check" in argv:
+            os.environ["INSTALL_WITHOUT_CHECK"] = "1"
+            argv.remove("--no-check")
+
+        include_str = ""
+        if arg.startswith("--include-mod="):
+            include_str = arg[len("--include-mod="):]
+            argv.remove(arg)
+        elif i + 1 < len(argv) and not argv[i + 1].startswith("--"):
+            include_str = argv[i + 1]
+            argv.remove(argv[i + 1])
+            argv.remove(arg)
+
+        if include_str:
+            # Keep user order but drop duplicates/unknowns.
+            seen = set()
+            for m in include_str.split(","):
+                m = m.strip()
+                if not m or m not in _OPTIONAL_MODS or m in seen:
+                    continue
+                mods.append(m)
+                seen.add(m)
+        break
+    return mods
+
+
+def _build_acl_save_extension():
+    try:
+        from torch.utils.cpp_extension import CppExtension, BuildExtension  # type: ignore
+    except Exception as exc:
+        raise RuntimeError(
+            "Building 'acl_save' requires PyTorch. Install torch first, then run with --include-mod=acl_save."
+        ) from exc
+
+    try:
+        import torch_npu  # noqa: F401
+    except Exception as exc:
+        raise RuntimeError(
+            "Building 'acl_save' requires torch_npu and Ascend toolkit. Install torch_npu first, "
+            "ensure ASCEND_HOME_PATH points to Ascend toolkit, then run with --include-mod=acl_save."
+        ) from exc
+
+    ascend_home = os.environ.get("ASCEND_HOME_PATH", "/usr/local/Ascend/ascend-toolkit/latest")
+    acl_inc = os.path.join(ascend_home, "include")
+    acl_lib = os.path.join(ascend_home, "lib64")
+    if not os.path.isdir(acl_inc) or not os.path.isdir(acl_lib):
+        raise RuntimeError(
+            "Invalid Ascend toolkit path for 'acl_save' build: "
+            f"ASCEND_HOME_PATH={ascend_home!r}. Expected {acl_inc!r} and {acl_lib!r} to exist."
+        )
+
+    torch_npu_root = Path(os.path.dirname(torch_npu.__file__)).resolve()
+    torch_npu_inc = str(torch_npu_root / "include")
+    torch_npu_lib = str(torch_npu_root / "lib")
+
+    # NOTE: setuptools requires sources to be /-separated paths relative to this setup.py directory.
+    sources = ["msprobe/pytorch/acl_save/csrc/acl_save.cpp"]
+
+    ext = CppExtension(
+        name="msprobe.pytorch.acl_save._acl_save_ext",
+        sources=sources,
+        include_dirs=[acl_inc, torch_npu_inc],
+        library_dirs=[acl_lib, torch_npu_lib],
+        libraries=["ascendcl", "torch_npu"],
+        extra_compile_args={"cxx": ["-O3"]},
+        extra_link_args=[f"-Wl,-rpath,{acl_lib}", f"-Wl,-rpath,{torch_npu_lib}"],
+    )
+    return [ext], {"build_ext": BuildExtension}
+
+
+mod_list = _parse_optional_mods(sys.argv)
+ext_modules = []
+cmdclass = {}
+
 if mod_list:
+    # Building optional native modules produces a platform/python-specific wheel.
     arch = platform.machine()
     sys.argv.append("--plat-name")
     sys.argv.append(f"linux_{arch}")
     sys.argv.append("--python-tag")
     sys.argv.append(f"cp{sys.version_info.major}{sys.version_info.minor}")
+
+if "adump" in mod_list:
     build_cmd = f"bash ./build.sh -j16 -a {arch} -v {sys.version_info.major}.{sys.version_info.minor}"
     p = subprocess.run(build_cmd.split(), shell=False)
     if p.returncode != 0:
         raise RuntimeError(f"Failed to build source({p.returncode})")
+
+if "acl_save" in mod_list:
+    ext_modules, cmdclass = _build_acl_save_extension()
 
 setuptools.setup(
     name="mindstudio-probe",
@@ -117,7 +189,8 @@ setuptools.setup(
     ],
     license='Apache License 2.0',
     keywords='pytorch msprobe ascend',
-    ext_modules=[],
+    ext_modules=ext_modules,
+    cmdclass=cmdclass,
     zip_safe=False,
     entry_points={
         'console_scripts': ['msprobe=msprobe.msprobe:main'],
