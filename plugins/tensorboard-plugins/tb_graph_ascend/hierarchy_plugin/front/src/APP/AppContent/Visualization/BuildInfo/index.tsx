@@ -15,40 +15,34 @@
  */
 import { Button, Checkbox, Form, Input, InputNumber, message, Select, Steps } from 'antd';
 import styles from './index.module.less';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useVisualizedStore } from '../../../../store/useVisualizedStore';
-import type { BuildInfoFormInterface } from '../type';
 import { escapeHTML } from '../../../../common/utils';
 import type { ConvertParamsType } from '../../../../store/types/useVisualizedStore';
 import { requestConvertToGraph } from '../../../../api/board';
+import { useWatch } from 'antd/es/form/Form';
 
 const BuildInfo = () => {
-  const { npuPathItems, benchPathItems, layerMappingItems, setConvertedGraphArgs, fetchConvertedGraphData } =
-    useVisualizedStore();
-  const [parallelMergeEnabled, setParallelMergeEnabled] = useState(false);
+  const {
+    npuPathItems,
+    benchPathItems,
+    layerMappingItems,
+    convertedGraphArgs,
+    setConvertedGraphArgs,
+    fetchConvertedGraphData,
+  } = useVisualizedStore();
+  const [form] = Form.useForm();
+  const benchPathValue = useWatch('bench_path', form);
+  const isParallelMerge = useWatch('is_parallel_merge', form);
   const [messageApi, contextHolder] = message.useMessage();
   useEffect(() => {
     fetchConvertedGraphData(messageApi);
   }, []);
-  const parallelMerge: ConvertParamsType['parallel_merge'] = {} as ConvertParamsType['parallel_merge'];
-  const onFinish = async (values: BuildInfoFormInterface) => {
-    if (values.parallel_merge && values.npu) {
-      values.npu.order = escapeHTML(values?.npu?.order);
-      parallelMerge['npu'] = values.npu;
-      if (values.bench) {
-        values.bench.order = escapeHTML(values?.bench?.order);
-        parallelMerge['bench'] = values.bench;
-      }
-    }
-    delete values.npu;
-    delete values.bench;
-    const convertParams: ConvertParamsType = {
-      ...values,
-      parallel_merge: parallelMerge,
-    };
-    const { success, error } = await requestConvertToGraph(convertParams);
+
+  const onFinish = async (values: ConvertParamsType) => {
+    const { success, error } = await requestConvertToGraph(values);
     if (success) {
-      setConvertedGraphArgs(convertParams);
+      setConvertedGraphArgs(values);
     } else {
       messageApi.error(error);
     }
@@ -104,25 +98,8 @@ const BuildInfo = () => {
             <Form
               name="layout-multiple-horizontal"
               layout="vertical"
-              initialValues={{
-                is_print_compare_log: true,
-                npu: {
-                  rank_size: 1,
-                  tp: 1,
-                  pp: 1,
-                  vpp: 1,
-                  order: 'tp - cp - ep - dp - pp',
-                },
-                bench: {
-                  rank_size: 1,
-                  tp: 1,
-                  pp: 1,
-                  vpp: 1,
-                  order: 'tp - cp - ep - dp - pp',
-                },
-                overflow_check: false,
-                fuzzy_match: false,
-              }}
+              form={form}
+              initialValues={convertedGraphArgs}
               onFinish={onFinish}
             >
               <Form.Item label="训练框架(framework)" name={'framework'} rules={[{ required: true }]}>
@@ -148,22 +125,16 @@ const BuildInfo = () => {
               <Form.Item name="is_print_compare_log" valuePropName="checked" className={styles.itemStyle}>
                 <Checkbox>开启单个算子的日志打屏(is_print_compare_log)</Checkbox>
               </Form.Item>
-              <Form.Item name="parallel_merge" valuePropName="checked">
-                <Checkbox
-                  onChange={(e) => {
-                    setParallelMergeEnabled(e.target.checked);
-                  }}
-                >
-                  开启不同切分策略下的图合并(parallel_merge)
-                </Checkbox>
+              <Form.Item name="is_parallel_merge" valuePropName="checked">
+                <Checkbox>开启不同切分策略下的图合并(parallel_merge)</Checkbox>
               </Form.Item>
-              {parallelMergeEnabled && (
+              {isParallelMerge && (
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <div className={styles.parallelMergeWrapper}>
                     <div className={styles.parallelMergeTitle}>调试侧</div>
                     <Form.Item
                       label="调试侧加速卡数量(rank_size)"
-                      name={['npu', 'rank_size']}
+                      name={['parallel_merge', 'npu', 'rank_size']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
@@ -171,7 +142,7 @@ const BuildInfo = () => {
                     </Form.Item>
                     <Form.Item
                       label="调试侧张量运行大小(tp)"
-                      name={['npu', 'tp']}
+                      name={['parallel_merge', 'npu', 'tp']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
@@ -179,7 +150,7 @@ const BuildInfo = () => {
                     </Form.Item>
                     <Form.Item
                       label="调试侧流水线并行的阶段数(pp)"
-                      name={['npu', 'pp']}
+                      name={['parallel_merge', 'npu', 'pp']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
@@ -187,7 +158,7 @@ const BuildInfo = () => {
                     </Form.Item>
                     <Form.Item
                       label="调试侧虚拟流水线并行阶段数(vpp)"
-                      name={['npu', 'vpp']}
+                      name={['parallel_merge', 'npu', 'vpp']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
@@ -195,56 +166,58 @@ const BuildInfo = () => {
                     </Form.Item>
                     <Form.Item
                       label="调试侧模型并行维度的排序顺序(order)"
-                      name={['npu', 'order']}
+                      name={['parallel_merge', 'npu', 'order']}
+                      normalize={(value) => escapeHTML(value)}
                       rules={[{ required: true }]}
-                      style={{ marginBottom: 0 }}
                     >
                       <Input />
                     </Form.Item>
                   </div>
-                  <div className={styles.parallelMergeWrapper}>
-                    <div className={styles.parallelMergeTitle}>标杆侧</div>
-                    <Form.Item
-                      label="标杆侧加速卡数量(rank_size)"
-                      name={['bench', 'rank_size']}
-                      rules={[{ required: true }]}
-                      className={styles.itemStyle}
-                    >
-                      <InputNumber controls min={1} style={{ width: '100%' }} />
-                    </Form.Item>
-                    <Form.Item
-                      label="标杆侧张量运行大小(tp)"
-                      name={['bench', 'tp']}
-                      rules={[{ required: true }]}
-                      className={styles.itemStyle}
-                    >
-                      <InputNumber controls min={1} style={{ width: '100%' }} />
-                    </Form.Item>
-                    <Form.Item
-                      label="标杆侧流水线并行的阶段数(pp)"
-                      name={['bench', 'pp']}
-                      rules={[{ required: true }]}
-                      className={styles.itemStyle}
-                    >
-                      <InputNumber controls min={1} style={{ width: '100%' }} />
-                    </Form.Item>
-                    <Form.Item
-                      label="标杆侧虚拟流水线并行阶段数(vpp)"
-                      name={['bench', 'vpp']}
-                      rules={[{ required: true }]}
-                      className={styles.itemStyle}
-                    >
-                      <InputNumber controls min={1} style={{ width: '100%' }} />
-                    </Form.Item>
-                    <Form.Item
-                      label="标杆侧模型并行维度的排序顺序(order)"
-                      name={['bench', 'order']}
-                      rules={[{ required: true }]}
-                      style={{ width: '100%' }}
-                    >
-                      <Input />
-                    </Form.Item>
-                  </div>
+                  {benchPathValue && (
+                    <div className={styles.parallelMergeWrapper}>
+                      <div className={styles.parallelMergeTitle}>标杆侧</div>
+                      <Form.Item
+                        label="标杆侧加速卡数量(rank_size)"
+                        name={['parallel_merge', 'bench', 'rank_size']}
+                        rules={[{ required: true }]}
+                        className={styles.itemStyle}
+                      >
+                        <InputNumber controls min={1} style={{ width: '100%' }} />
+                      </Form.Item>
+                      <Form.Item
+                        label="标杆侧张量运行大小(tp)"
+                        name={['parallel_merge', 'bench', 'tp']}
+                        rules={[{ required: true }]}
+                        className={styles.itemStyle}
+                      >
+                        <InputNumber controls min={1} style={{ width: '100%' }} />
+                      </Form.Item>
+                      <Form.Item
+                        label="标杆侧流水线并行的阶段数(pp)"
+                        name={['parallel_merge', 'bench', 'pp']}
+                        rules={[{ required: true }]}
+                        className={styles.itemStyle}
+                      >
+                        <InputNumber controls min={1} style={{ width: '100%' }} />
+                      </Form.Item>
+                      <Form.Item
+                        label="标杆侧虚拟流水线并行阶段数(vpp)"
+                        name={['parallel_merge', 'bench', 'vpp']}
+                        rules={[{ required: true }]}
+                        className={styles.itemStyle}
+                      >
+                        <InputNumber controls min={1} style={{ width: '100%' }} />
+                      </Form.Item>
+                      <Form.Item
+                        label="标杆侧模型并行维度的排序顺序(order)"
+                        name={['parallel_merge', 'bench', 'order']}
+                        rules={[{ required: true }]}
+                        normalize={(value) => escapeHTML(value)}
+                      >
+                        <Input />
+                      </Form.Item>
+                    </div>
+                  )}
                 </div>
               )}
               <div className={styles.subTitle}>更多选项</div>
