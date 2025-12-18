@@ -17,10 +17,10 @@ import { Button, Checkbox, Form, Input, InputNumber, message, Select, Steps } fr
 import styles from './index.module.less';
 import { useEffect, useState } from 'react';
 import { useVisualizedStore } from '../../../../store/useVisualizedStore';
-const options = [
-  { label: 'pytorch', value: 'pytorch' },
-  { label: 'mindspore', value: 'mindspore' },
-];
+import type { BuildInfoFormInterface } from '../type';
+import { escapeHTML } from '../../../../common/utils';
+import type { ConvertParamsType } from '../../../../store/types/useVisualizedStore';
+
 const BuildInfo = () => {
   const { npuPathItems, benchPathItems, layerMappingItems, fetchConvertedGraphData } = useVisualizedStore();
   const [parallelMergeEnabled, setParallelMergeEnabled] = useState(false);
@@ -28,9 +28,23 @@ const BuildInfo = () => {
   useEffect(() => {
     fetchConvertedGraphData(messageApi);
   }, []);
-
-  const onFinish = (values: any) => {
-    console.log('Success:', values);
+  const parallelMerge: ConvertParamsType['parallel_merge'] = {} as ConvertParamsType['parallel_merge'];
+  const onFinish = (values: BuildInfoFormInterface) => {
+    if (values.parallel_merge && values.npu) {
+      values.npu.order = escapeHTML(values?.npu?.order);
+      parallelMerge['npu'] = values.npu;
+      if (values.bench) {
+        values.bench.order = escapeHTML(values?.bench?.order);
+        parallelMerge['bench'] = values.bench;
+      }
+    }
+    delete values.npu;
+    delete values.bench;
+    const convertParams: ConvertParamsType = {
+      ...values,
+      parallel_merge: parallelMerge,
+    };
+    console.log(convertParams);
   };
   return (
     <div className={styles.buildInfoContainer}>
@@ -114,10 +128,10 @@ const BuildInfo = () => {
               </Form.Item>
               <div className={styles.subTitle}>文件参数配置</div>
               <Form.Item label="调试侧比对路径(npu_path)" name="npu_path" rules={[{ required: true }]}>
-                <Select allowClear options={npuPathItems} placeholder="请选择" />
+                <Select allowClear options={npuPathItems} showSearch placeholder="请选择" />
               </Form.Item>
-              <Form.Item label="标杆侧比对路径(bench_path)" name="bench_path" rules={[{ required: true }]}>
-                <Select allowClear options={benchPathItems} placeholder="请选择" />
+              <Form.Item label="标杆侧比对路径(bench_path)" name="bench_path">
+                <Select allowClear options={benchPathItems} showSearch placeholder="请选择" />
               </Form.Item>
               <Form.Item label="输出结果文件路径(output_path)" name="output_path">
                 <Input placeholder="请输入" />
@@ -144,7 +158,7 @@ const BuildInfo = () => {
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
-                      <InputNumber controls style={{ width: '100%' }} />
+                      <InputNumber controls min={1} style={{ width: '100%' }} />
                     </Form.Item>
                     <Form.Item
                       label="调试侧张量运行大小(tp)"
@@ -152,7 +166,7 @@ const BuildInfo = () => {
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
-                      <InputNumber controls style={{ width: '100%' }} />
+                      <InputNumber controls min={1} style={{ width: '100%' }} />
                     </Form.Item>
                     <Form.Item
                       label="调试侧流水线并行的阶段数(pp)"
@@ -160,7 +174,7 @@ const BuildInfo = () => {
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
-                      <InputNumber controls style={{ width: '100%' }} />
+                      <InputNumber controls min={1} style={{ width: '100%' }} />
                     </Form.Item>
                     <Form.Item
                       label="调试侧虚拟流水线并行阶段数(vpp)"
@@ -168,7 +182,7 @@ const BuildInfo = () => {
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
-                      <InputNumber controls style={{ width: '100%' }} />
+                      <InputNumber controls min={1} style={{ width: '100%' }} />
                     </Form.Item>
                     <Form.Item
                       label="调试侧模型并行维度的排序顺序(order)"
@@ -187,7 +201,7 @@ const BuildInfo = () => {
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
-                      <InputNumber controls style={{ width: '100%' }} />
+                      <InputNumber controls min={1} style={{ width: '100%' }} />
                     </Form.Item>
                     <Form.Item
                       label="标杆侧张量运行大小(tp)"
@@ -195,7 +209,7 @@ const BuildInfo = () => {
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
-                      <InputNumber controls style={{ width: '100%' }} />
+                      <InputNumber controls min={1} style={{ width: '100%' }} />
                     </Form.Item>
                     <Form.Item
                       label="标杆侧流水线并行的阶段数(pp)"
@@ -203,7 +217,7 @@ const BuildInfo = () => {
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
-                      <InputNumber controls style={{ width: '100%' }} />
+                      <InputNumber controls min={1} style={{ width: '100%' }} />
                     </Form.Item>
                     <Form.Item
                       label="标杆侧虚拟流水线并行阶段数(vpp)"
@@ -211,7 +225,7 @@ const BuildInfo = () => {
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
-                      <InputNumber controls style={{ width: '100%' }} />
+                      <InputNumber controls min={1} style={{ width: '100%' }} />
                     </Form.Item>
                     <Form.Item
                       label="标杆侧模型并行维度的排序顺序(order)"

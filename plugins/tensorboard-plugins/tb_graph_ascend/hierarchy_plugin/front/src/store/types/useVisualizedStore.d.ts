@@ -23,7 +23,7 @@ export interface ConvertParamsType {
   framework: string;
   npu_path: string;
   bench_path?: string;
-  is_print_compare_log: boolean;
+  is_print_compare_log?: boolean;
   parallel_merge: {
     npu: {
       rank_size: number;
