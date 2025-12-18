@@ -15,15 +15,17 @@
  */
 import { create } from 'zustand';
 import type { DefaultOptionType } from 'antd/es/select';
-import { requestLoadConvertedGraphData } from '../api/board';
+import { loadConvertedGraphData, requestConvertToGraph } from '../api/board';
 
-import type { ConvertModelDataType } from './types/useVisualizedStore';
+import type { ConvertModelDataType, ConvertParamsType } from './types/useVisualizedStore';
 import type { MessageInstance } from 'antd/es/message/interface';
 
 export interface VisualizedState {
   npuPathItems: DefaultOptionType[];
   benchPathItems: DefaultOptionType[];
   layerMappingItems: DefaultOptionType[];
+  convertedGraphArgs: ConvertParamsType;
+  setConvertedGraphArgs: (convertedGraphArgs: ConvertParamsType) => void;
   fetchConvertedGraphData: (messageApi: MessageInstance) => void;
 }
 
@@ -31,8 +33,12 @@ export const useVisualizedStore = create<VisualizedState>()((set, get) => ({
   npuPathItems: [],
   benchPathItems: [],
   layerMappingItems: [],
+  convertedGraphArgs: {} as ConvertParamsType,
+  setConvertedGraphArgs: (convertedGraphArgs: ConvertParamsType) => {
+    set({ convertedGraphArgs });
+  },
   fetchConvertedGraphData: async (messageApi) => {
-    const { success, data, error } = await requestLoadConvertedGraphData<ConvertModelDataType>();
+    const { success, data, error } = await loadConvertedGraphData<ConvertModelDataType>();
     if (success) {
       const pathOptions = data?.dirs.map((item) => ({
         label: item,

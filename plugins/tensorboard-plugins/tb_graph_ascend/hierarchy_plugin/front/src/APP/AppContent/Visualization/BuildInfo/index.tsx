@@ -20,16 +20,18 @@ import { useVisualizedStore } from '../../../../store/useVisualizedStore';
 import type { BuildInfoFormInterface } from '../type';
 import { escapeHTML } from '../../../../common/utils';
 import type { ConvertParamsType } from '../../../../store/types/useVisualizedStore';
+import { requestConvertToGraph } from '../../../../api/board';
 
 const BuildInfo = () => {
-  const { npuPathItems, benchPathItems, layerMappingItems, fetchConvertedGraphData } = useVisualizedStore();
+  const { npuPathItems, benchPathItems, layerMappingItems, setConvertedGraphArgs, fetchConvertedGraphData } =
+    useVisualizedStore();
   const [parallelMergeEnabled, setParallelMergeEnabled] = useState(false);
   const [messageApi, contextHolder] = message.useMessage();
   useEffect(() => {
     fetchConvertedGraphData(messageApi);
   }, []);
   const parallelMerge: ConvertParamsType['parallel_merge'] = {} as ConvertParamsType['parallel_merge'];
-  const onFinish = (values: BuildInfoFormInterface) => {
+  const onFinish = async (values: BuildInfoFormInterface) => {
     if (values.parallel_merge && values.npu) {
       values.npu.order = escapeHTML(values?.npu?.order);
       parallelMerge['npu'] = values.npu;
@@ -44,7 +46,12 @@ const BuildInfo = () => {
       ...values,
       parallel_merge: parallelMerge,
     };
-    console.log(convertParams);
+    const { success, error } = await requestConvertToGraph(convertParams);
+    if (success) {
+      setConvertedGraphArgs(convertParams);
+    } else {
+      messageApi.error(error);
+    }
   };
   return (
     <div className={styles.buildInfoContainer}>
@@ -113,6 +120,8 @@ const BuildInfo = () => {
                   vpp: 1,
                   order: 'tp - cp - ep - dp - pp',
                 },
+                overflow_check: false,
+                fuzzy_match: false,
               }}
               onFinish={onFinish}
             >

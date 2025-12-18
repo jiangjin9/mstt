@@ -57,6 +57,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
             '/index.html': GraphView.static_file_route,
             "/load_meta_dir": GraphView.load_meta_dir,
             '/loadConvertedGraphData': GraphView.load_converted_graph_data,
+            '/convertToGraph': GraphView.convert_to_graph,
             "/screen": GraphView.search_node,
             '/loadGraphData': GraphView.load_graph_data,
             '/loadGraphConfigInfo': GraphView.load_graph_config_info,

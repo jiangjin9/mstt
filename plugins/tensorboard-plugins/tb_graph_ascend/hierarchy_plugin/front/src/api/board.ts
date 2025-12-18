@@ -16,6 +16,7 @@
 
 import request from '../common/request';
 import type { CurrentMetaDataType } from '../common/type';
+import type { ConvertParamsType } from '../store/types/useVisualizedStore';
 
 export interface RequestGraphConfigParamsType {
   metaData: CurrentMetaDataType;
@@ -23,7 +24,10 @@ export interface RequestGraphConfigParamsType {
 
 export const loadGraphFileInfoList = <T>() => request<T>({ url: 'load_meta_dir', method: 'POST' });
 
-export const requestLoadConvertedGraphData = <T>() => request<T>({ url: 'loadConvertedGraphData', method: 'GET' });
+export const loadConvertedGraphData = <T>() => request<T>({ url: 'loadConvertedGraphData', method: 'GET' });
+
+export const requestConvertToGraph = <T>(params: ConvertParamsType) =>
+  request<T>({ url: 'convertToGraph', method: 'POST', data: params });
 
 export const loadGraphData = <T>(params: CurrentMetaDataType) =>
   request<T>({ url: 'loadGraphData', method: 'GET', params: params });

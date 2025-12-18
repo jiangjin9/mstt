@@ -83,6 +83,23 @@ class GraphServiceStrategy(ABC):
                 'success': False,
                 'error': str(e)
             }
+    @staticmethod
+    def convert_to_graph(data):
+        framework = data.get('framework')
+        npu_path = data.get('npu_path')
+        bench_path = data.get('bench_path')
+        output_path = data.get('output_path')
+        is_print_compare_log = data.get('is_print_compare_log')
+        parallel_merge = data.get('parallel_merge')
+        parallel_param_n = parallel_merge.get('parallel_param_n', None)
+        parallel_param_b = parallel_merge.get('parallel_param_b', None)
+        layer_mapping = data.get('layer_mapping')
+        overflow_check = data.get('overflow_check')
+        fuzzy_match = data.get('fuzzy_match')
+        ## TODO: 调用转换接口
+        return {
+            'success': True,
+        }
     
     @staticmethod
     def load_meta_dir():
