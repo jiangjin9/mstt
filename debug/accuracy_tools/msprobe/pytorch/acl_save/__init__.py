@@ -27,7 +27,8 @@ def acl_save(x: torch.Tensor, path: str) -> torch.Tensor:
     if current_stream not in _SUBSCRIBED_STREAMS:
         torch.npu._subscribe_report(current_stream)
         _SUBSCRIBED_STREAMS.add(current_stream)
-    path = f"{path}_Shape_{x.shape}_Dtype_{x.dtype}.bin"
+    # 拆分原始路径，将扩展名替换为带 shape 和 dtype 信息的 bin 文件名
+    path = f"{path.rsplit('.', 1)[0]}_Shape_{x.shape}_Dtype_{x.dtype}.bin"
     return torch.ops.my_ns.acl_save(x, path)
 
 
