@@ -13,12 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { BUILD_STEP } from '../../../common/constant';
+import { useVisualizedStore } from '../../../store/useVisualizedStore';
 import BuildInfo from './BuildInfo';
+import BuildProcess from './BuildProcess';
 
 const Visualization = () => {
+  const currentBuildStep = useVisualizedStore((state) => state.currentBuildStep);
   return (
     <div style={{ height: '100vh' }}>
-      <BuildInfo />
+      {currentBuildStep === BUILD_STEP.BUILD_CONFIG && <BuildInfo />}
+      {currentBuildStep === BUILD_STEP.BUILD_PROGRESS && <BuildProcess />}
     </div>
   );
 };

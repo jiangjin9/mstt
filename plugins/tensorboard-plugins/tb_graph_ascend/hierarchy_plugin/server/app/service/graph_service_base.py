@@ -90,7 +90,7 @@ class GraphServiceStrategy(ABC):
         bench_path = data.get('bench_path')
         output_path = data.get('output_path')
         is_print_compare_log = data.get('is_print_compare_log')
-        parallel_merge = data.get('parallel_merge')
+        parallel_merge = data.get('parallel_merge',{})
         parallel_param_n = parallel_merge.get('parallel_param_n', None)
         parallel_param_b = parallel_merge.get('parallel_param_b', None)
         layer_mapping = data.get('layer_mapping')

@@ -21,6 +21,7 @@ import { escapeHTML } from '../../../../common/utils';
 import type { ConvertParamsType } from '../../../../store/types/useVisualizedStore';
 import { requestConvertToGraph } from '../../../../api/board';
 import { useWatch } from 'antd/es/form/Form';
+import { BUILD_STEP } from '../../../../common/constant';
 
 const BuildInfo = () => {
   const {
@@ -29,6 +30,7 @@ const BuildInfo = () => {
     layerMappingItems,
     convertedGraphArgs,
     setConvertedGraphArgs,
+    setCurrentBuildStep,
     fetchConvertedGraphData,
   } = useVisualizedStore();
   const [form] = Form.useForm();
@@ -43,6 +45,7 @@ const BuildInfo = () => {
     const { success, error } = await requestConvertToGraph(values);
     if (success) {
       setConvertedGraphArgs(values);
+      setCurrentBuildStep(BUILD_STEP.BUILD_PROGRESS);
     } else {
       messageApi.error(error);
     }

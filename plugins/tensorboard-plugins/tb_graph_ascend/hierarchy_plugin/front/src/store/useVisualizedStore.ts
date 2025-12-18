@@ -19,13 +19,16 @@ import { loadConvertedGraphData } from '../api/board';
 
 import type { ConvertModelDataType, ConvertParamsType } from './types/useVisualizedStore';
 import type { MessageInstance } from 'antd/es/message/interface';
+import { BUILD_STEP } from '../common/constant';
 
 export interface VisualizedState {
   npuPathItems: DefaultOptionType[];
   benchPathItems: DefaultOptionType[];
   layerMappingItems: DefaultOptionType[];
   convertedGraphArgs: ConvertParamsType;
+  currentBuildStep: BUILD_STEP;
   setConvertedGraphArgs: (convertedGraphArgs: ConvertParamsType) => void;
+  setCurrentBuildStep: (currentBuildStep: BUILD_STEP) => void;
   fetchConvertedGraphData: (messageApi: MessageInstance) => void;
 }
 
@@ -33,6 +36,7 @@ export const useVisualizedStore = create<VisualizedState>()((set, get) => ({
   npuPathItems: [],
   benchPathItems: [],
   layerMappingItems: [],
+  currentBuildStep: BUILD_STEP.BUILD_CONFIG,
   convertedGraphArgs: {
     is_print_compare_log: true,
     parallel_merge: {
@@ -56,6 +60,9 @@ export const useVisualizedStore = create<VisualizedState>()((set, get) => ({
   } as ConvertParamsType,
   setConvertedGraphArgs: (convertedGraphArgs: ConvertParamsType) => {
     set({ convertedGraphArgs });
+  },
+  setCurrentBuildStep: (currentBuildStep: BUILD_STEP) => {
+    set({ currentBuildStep });
   },
   fetchConvertedGraphData: async (messageApi) => {
     const { success, data, error } = await loadConvertedGraphData<ConvertModelDataType>();
