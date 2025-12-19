@@ -100,6 +100,26 @@ class GraphServiceStrategy(ABC):
         return {
             'success': True,
         }
+        
+    @staticmethod
+    def get_convert_progress():
+        # print(f'process_running: {ProcessInfo.process_running}%')
+        # print(f'Current progress: {ProcessInfo.current_progress:.2f}%')
+        # while ProcessInfo.process_running:
+        #     print(f'Current progress: {ProcessInfo.current_progress:.2f}%')
+        #     process_info = {
+        #         'progress': ProcessInfo.current_progress,
+        #         'status': 'reading',
+        #     }
+        #     yield f"data: {json.dumps(process_info)}\n\n"
+        #     time.sleep(0.1)
+        # process_info = {
+        #     'progress': ProcessInfo.current_progress,
+        #     'status': 'done',
+        # }
+        # print(process_info)
+        # yield f"data: {json.dumps(process_info)}\n\n"
+        pass
     
     @staticmethod
     def load_meta_dir():

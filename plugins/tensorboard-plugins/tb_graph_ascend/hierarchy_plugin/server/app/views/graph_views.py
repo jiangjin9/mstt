@@ -160,6 +160,18 @@ class GraphView:
         response = http_util.Respond(request, result, "application/json")
         return response
     
+    @staticmethod
+    @wrappers.Request.application
+    def get_convert_progress(request):
+        return Response(
+            GraphServiceStrategy.get_convert_progress(),
+            mimetype='text/event-stream',
+            headers={
+                'Cache-Control': 'no-cache',
+                'Connection': 'close',  # TCP链接不复用，请求结束释放资源
+                "X-Content-Type-Options": "nosniff",
+            }
+        )
     # 读取当前图数据
     @staticmethod
     @wrappers.Request.application
