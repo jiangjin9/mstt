@@ -14,9 +14,8 @@
  * limitations under the License.
  */
 import { Typography } from 'antd';
-import { CheckCircleOutlined, CloseCircleOutlined, SmileFilled, SmileOutlined } from '@ant-design/icons';
-import { autoType } from 'd3';
-const { Paragraph, Text } = Typography;
+import { CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
+const { Paragraph } = Typography;
 const BuildResult = () => {
   return (
     <div style={{ display: 'flex', justifyContent: 'center', marginTop: 300 }}>
