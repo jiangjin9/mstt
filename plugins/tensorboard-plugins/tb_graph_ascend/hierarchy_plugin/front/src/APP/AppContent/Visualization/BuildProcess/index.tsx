@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Button, Progress } from 'antd';
+import { Button, Modal, Progress } from 'antd';
 import styles from './index.module.less';
 import { useVisualizedStore } from '../../../../store/useVisualizedStore';
 import { safeJSONParse } from '../../../../common/utils';
@@ -22,14 +22,23 @@ import { useEffect, useRef, useState } from 'react';
 import { BUILD_STEP } from '../../../../common/constant';
 const BuildProcess = () => {
   const eventSourceRef = useRef<any>(null);
+  const [modal, contextHolder] = Modal.useModal();
   const convertedGraphArgs = useVisualizedStore((state) => state.convertedGraphArgs);
   const setCurrentBuildStep = useVisualizedStore((state) => state.setCurrentBuildStep);
 
   const [progressValue, setProgressValue] = useState(0);
 
   const handleCancel = () => {
-    eventSourceRef.current?.close();
-    setCurrentBuildStep(BUILD_STEP.BUILD_CONFIG);
+    modal.confirm({
+      title: '取消构建',
+      content: '取消后，构建进度将无法保留，您确定要取消吗？',
+      cancelText: '取消',
+      okText: '确定',
+      onOk() {
+        eventSourceRef.current?.close();
+        setCurrentBuildStep(BUILD_STEP.BUILD_CONFIG);
+      },
+    });
   };
 
   useEffect(() => {
@@ -63,6 +72,7 @@ const BuildProcess = () => {
 
   return (
     <div className={styles.buildInfoContainer}>
+      {contextHolder}
       <div className={styles.buildWrapper}>
         <p className={styles.progressTitle}>正在构建图结构文件...</p>
         <Progress percent={progressValue} />

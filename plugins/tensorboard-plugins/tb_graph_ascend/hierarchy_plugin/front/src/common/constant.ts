@@ -36,8 +36,7 @@ export enum CURRENT_BOARD_SIDER {
 export enum BUILD_STEP {
   BUILD_CONFIG = 1, // 构建配置
   BUILD_PROGRESS = 2, // 构建图
-  BUILD_SUCCESS = 3, // 构建成功
-  BUILD_FAILED = 4, // 构建失败
+  BUILD_RESULT = 3, // 构建成功
 }
 
 export enum ControlButton {
