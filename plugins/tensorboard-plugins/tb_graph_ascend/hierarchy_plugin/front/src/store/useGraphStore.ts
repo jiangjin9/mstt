@@ -17,7 +17,7 @@ import { create } from 'zustand';
 import { loadGraphConfig, loadGraphFileInfoList } from '../api/board';
 
 import type { ApiResponse } from '../common/type';
-import type { GraphConfigType, FileInfoListType } from './types/useGraphStore';
+import type { GraphConfigType, FileInfoListType, FileErrorListType } from './types/useGraphStore';
 import type { DefaultOptionType } from 'antd/es/select';
 import type { CurrentMetaDataType } from '../common/type';
 import { GRAPH_TYPE } from '../common/constant';
@@ -40,6 +40,7 @@ export interface GraphStoreType {
   };
 
   fileInfoList: ApiResponse<FileInfoListType>;
+  fileErrorList: FileErrorListType;
   metaDirOptions: DefaultOptionType[];
   metaFileOptions: DefaultOptionType[];
 
@@ -106,6 +107,7 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
   fileInfoList: {} as ApiResponse<FileInfoListType>,
   metaDirOptions: [] as DefaultOptionType[],
   metaFileOptions: [] as DefaultOptionType[],
+  fileErrorList: [] as unknown as FileErrorListType,
 
   colors: {},
   tooltips: '',
@@ -184,6 +186,9 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
       };
     });
     set({ fileInfoList: result });
+    set({
+      fileErrorList: [] as unknown as FileErrorListType,
+    });
     set({ metaDirOptions: metaDirOptions });
     if (metaDirOptions.length > 0) {
       set({ currentMetaDir: metaDirOptions[0].value });

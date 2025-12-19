@@ -14,24 +14,31 @@
  * limitations under the License.
  */
 
-import type { PrecisionColorType } from "../../APP/AppContent/Dashboard/type";
+import type { PrecisionColorType } from '../../APP/AppContent/Dashboard/type';
 
 export interface FileInfoListType {
-    [key: string]: {
-        type: string;
-        tags: string[];
-    };
+  [key: string]: {
+    type: string;
+    tags: string[];
+  };
 }
 
+export type FileErrorListType = [
+  {
+    run: string;
+    tag: string;
+    info: string;
+  },
+];
 
 export interface GraphConfigType {
-    tooltips: string;
-    colors: PrecisionColorType;
-    overflowCheck: boolean;
-    microSteps: number;
-    isSingleGraph: boolean;
-    matchedConfigFiles: string[];
-    task: string;
-    ranks: number[];
-    steps: number[];
+  tooltips: string;
+  colors: PrecisionColorType;
+  overflowCheck: boolean;
+  microSteps: number;
+  isSingleGraph: boolean;
+  matchedConfigFiles: string[];
+  task: string;
+  ranks: number[];
+  steps: number[];
 }

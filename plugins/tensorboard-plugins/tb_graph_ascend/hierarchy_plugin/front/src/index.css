@@ -19,6 +19,8 @@ html, body, #root {
   height: 100%;
   margin: 0;
   overflow: hidden; 
+  scrollbar-width: 2px;
+  scrollbar-color: #4f5467 transparent;
 }
 
 .ant-dropdown-menu-item {

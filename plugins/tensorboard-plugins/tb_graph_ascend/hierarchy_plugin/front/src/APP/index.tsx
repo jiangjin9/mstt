@@ -14,24 +14,41 @@
  * limitations under the License.
  */
 
-import { App as AntdApp, Layout, ConfigProvider, theme } from 'antd';
+import { Layout, ConfigProvider, theme, Modal } from 'antd';
 import useTheme from './useTheme';
 import AppContent from './AppContent';
 import AppSider from './AppSider';
 import { useEffect } from 'react';
 import useGraphStore from '../store/useGraphStore';
 import styles from './index.module.less';
+import BorderSafeModal from '../components/BorderSafeModal';
 
 const { defaultAlgorithm, darkAlgorithm } = theme;
 const { Sider, Content } = Layout;
 
 const App = () => {
+  const [modal, contextHolder] = Modal.useModal();
   const { themeType, themeToken, toggleTheme } = useTheme();
-  const { fetchFileInfoList } = useGraphStore();
 
+  const fetchFileInfoList = useGraphStore((store) => store.fetchFileInfoList);
+  const fileErrorList = useGraphStore((store) => store.fileErrorList);
   useEffect(() => {
     fetchFileInfoList(); // fetch metadata when the app is mounted
   }, []);
+
+  useEffect(() => {
+    if (fileErrorList.length > 0) {
+      modal.warning({
+        title: '请知悉以下风险：',
+        content: <BorderSafeModal fileErrorList={fileErrorList} />,
+        style: {
+          width: 600,
+        },
+        width: 600,
+        okText: '我已知晓',
+      });
+    }
+  }, [fileErrorList]);
 
   return (
     <ConfigProvider
@@ -41,6 +58,7 @@ const App = () => {
         cssVar: true,
       }}
     >
+      {contextHolder}
       <Layout>
         <Sider width={44} className={styles.sider}>
           <AppSider toggleTheme={toggleTheme} />
