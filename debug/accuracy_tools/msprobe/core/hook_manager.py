@@ -50,6 +50,7 @@ class BaseHookManager(ABC):
     def __init__(self, data_collector, config):
         self.data_collector = data_collector
         self.config = config
+        self.parent_pid = os.getpid()
 
     @property
     def _pid(self):
@@ -137,6 +138,8 @@ class BaseHookManager(ABC):
 
     def _should_execute_hook(self, hook_type, tid, is_forward=True):
         is_api_hook = hook_type == Const.API
+        if self.parent_pid != self._pid:
+            return False
         if BaseHookManager.inner_switch[tid]:
             return False
         if not is_api_hook and not Runtime.is_running:
