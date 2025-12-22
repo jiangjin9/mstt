@@ -40,6 +40,7 @@ const App = () => {
 
   const fetchFileInfoList = useGraphStore((store) => store.fetchFileInfoList);
   const fileErrorList = useGraphStore((store) => store.fileErrorList);
+  const setCurrentLang = useGraphStore((store) => store.setCurrentLang);
 
   // 同步 dayjs 语言（用于 DatePicker 等组件）
   useEffect(() => {
@@ -56,6 +57,7 @@ const App = () => {
   const toggleLanguage = () => {
     const newLang = i18n.language === 'zh' ? 'en' : 'zh';
     i18n.changeLanguage(newLang);
+    setCurrentLang(newLang);
   };
   useEffect(() => {
     fetchFileInfoList(); // fetch metadata when the app is mounted

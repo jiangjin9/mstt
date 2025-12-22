@@ -198,6 +198,7 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
   fetchGraphConfig: async () => {
     const messageApi = get().messageApi;
     const selection = get().getCurrentMetaData();
+    const currentLang = get().currentLang;
     const { success, data, error } = await loadGraphConfig<GraphConfigType>({ metaData: selection });
     if (success) {
       set({ colors: data?.colors });
@@ -213,7 +214,7 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
       });
       matchedConfigFilesOptions?.unshift({
         value: '',
-        label: '未选择',
+        label: currentLang === 'zh' ? '未选择' : 'Not selected',
       });
       set({ matchedConfigFilesOptions: matchedConfigFilesOptions });
       if (Number(data?.microSteps)) {

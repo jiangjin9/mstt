@@ -20,10 +20,10 @@ import { useVisualizedStore } from '../../../../store/useVisualizedStore';
 import { safeJSONParse } from '../../../../common/utils';
 import { useEffect, useRef, useState } from 'react';
 import { BUILD_STEP } from '../../../../common/constant';
-import { useTranslation } from 'react-i18next'; // 👈 引入 useTranslation
+import { useTranslation } from 'react-i18next';
 
 const BuildProcess = () => {
-  const { t } = useTranslation(); // 👈 使用翻译 Hook
+  const { t } = useTranslation();
   const eventSourceRef = useRef<EventSource | null>(null);
   const [modal, contextHolder] = Modal.useModal();
   const convertedGraphArgs = useVisualizedStore((state) => state.convertedGraphArgs);
@@ -84,12 +84,8 @@ const BuildProcess = () => {
       <div className={styles.buildWrapper}>
         <p className={styles.progressTitle}>{t('building_graph_files')}</p>
         <Progress percent={progressValue} />
-
         <div className={styles.processItem} style={{ fontWeight: 700 }}>
           {t('config_info')}
-        </div>
-        <div className={styles.processItem}>
-          {t('training_framework')}：<span>{convertedGraphArgs.framework}</span>
         </div>
         <div className={styles.processItem}>
           {t('debug_side_path')}：<span>{convertedGraphArgs.npu_path}</span>
