@@ -55,7 +55,6 @@ const App = () => {
 
   const toggleLanguage = () => {
     const newLang = i18n.language === 'zh' ? 'en' : 'zh';
-    console.log(i18n.language, 'toggleLanguage', newLang);
     i18n.changeLanguage(newLang);
   };
   useEffect(() => {

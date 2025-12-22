@@ -20,8 +20,11 @@ import { useVisualizedStore } from '../../../../store/useVisualizedStore';
 import { safeJSONParse } from '../../../../common/utils';
 import { useEffect, useRef, useState } from 'react';
 import { BUILD_STEP } from '../../../../common/constant';
+import { useTranslation } from 'react-i18next'; // 👈 引入 useTranslation
+
 const BuildProcess = () => {
-  const eventSourceRef = useRef<any>(null);
+  const { t } = useTranslation(); // 👈 使用翻译 Hook
+  const eventSourceRef = useRef<EventSource | null>(null);
   const [modal, contextHolder] = Modal.useModal();
   const convertedGraphArgs = useVisualizedStore((state) => state.convertedGraphArgs);
   const setCurrentBuildStep = useVisualizedStore((state) => state.setCurrentBuildStep);
@@ -30,10 +33,10 @@ const BuildProcess = () => {
 
   const handleCancel = () => {
     modal.confirm({
-      title: '取消构建',
-      content: '取消后，构建进度将无法保留，您确定要取消吗？',
-      cancelText: '取消',
-      okText: '确定',
+      title: t('cancel_build_title'),
+      content: t('cancel_build_content'),
+      cancelText: t('cancel'),
+      okText: t('confirm'),
       onOk() {
         eventSourceRef.current?.close();
         setCurrentBuildStep(BUILD_STEP.BUILD_CONFIG);
@@ -43,16 +46,20 @@ const BuildProcess = () => {
 
   useEffect(() => {
     requestGetConvertProgress();
+    return () => {
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+      }
+    };
   }, []);
 
   const requestGetConvertProgress = () => {
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
-      eventSourceRef.current = null;
     }
 
     eventSourceRef.current = new EventSource(`getConvertProgress`);
-    eventSourceRef.current.onmessage = async (e: any) => {
+    eventSourceRef.current.onmessage = (e: MessageEvent) => {
       const data = safeJSONParse(e.data);
 
       if (data?.status === 'loading') {
@@ -67,6 +74,7 @@ const BuildProcess = () => {
 
     eventSourceRef.current.onerror = () => {
       eventSourceRef.current?.close();
+      eventSourceRef.current = null;
     };
   };
 
@@ -74,41 +82,43 @@ const BuildProcess = () => {
     <div className={styles.buildInfoContainer}>
       {contextHolder}
       <div className={styles.buildWrapper}>
-        <p className={styles.progressTitle}>正在构建图结构文件...</p>
+        <p className={styles.progressTitle}>{t('building_graph_files')}</p>
         <Progress percent={progressValue} />
+
         <div className={styles.processItem} style={{ fontWeight: 700 }}>
-          配置信息
+          {t('config_info')}
         </div>
         <div className={styles.processItem}>
-          训练框架：<span>{convertedGraphArgs.framework}</span>
+          {t('training_framework')}：<span>{convertedGraphArgs.framework}</span>
         </div>
         <div className={styles.processItem}>
-          调试测比对路径：<span>{convertedGraphArgs.npu_path}</span>
+          {t('debug_side_path')}：<span>{convertedGraphArgs.npu_path}</span>
         </div>
         <div className={styles.processItem}>
-          标杆侧比对路径：<span>{convertedGraphArgs.bench_path}</span>
+          {t('benchmark_side_path')}：<span>{convertedGraphArgs.bench_path}</span>
         </div>
         <div className={styles.processItem}>
-          输出路径：<span>{convertedGraphArgs.output_path}</span>
+          {t('output_path')}：<span>{convertedGraphArgs.output_path}</span>
         </div>
         <div className={styles.processItem}>
-          单个算子的日志打屏：<span>{convertedGraphArgs.is_print_compare_log ? '已开启' : '未开启'}</span>
+          {t('operator_log_printing')}：
+          <span>{convertedGraphArgs.is_print_compare_log ? t('enabled') : t('disabled')}</span>
         </div>
         <div className={styles.processItem}>
-          不同切分策略下的图合并：<span>{convertedGraphArgs.parallel_merge ? '已开启' : '未开启'}</span>
+          {t('graph_merge_strategy')}：<span>{convertedGraphArgs.parallel_merge ? t('enabled') : t('disabled')}</span>
         </div>
         <div className={styles.processItem}>
-          跨框架比对：<span>{convertedGraphArgs.layer_mapping ?? '未开启'}</span>
+          {t('cross_framework_mapping')}：<span>{convertedGraphArgs.layer_mapping ?? t('not_enabled')}</span>
         </div>
         <div className={styles.processItem}>
-          溢出检测模式：<span>{convertedGraphArgs.overflow_check ? '已开启' : '未开启'}</span>
+          {t('overflow_detection')}：<span>{convertedGraphArgs.overflow_check ? t('enabled') : t('disabled')}</span>
         </div>
         <div className={styles.processItem}>
-          模糊匹配：<span>{convertedGraphArgs.fuzzy_match ? '已开启' : '未开启'}</span>
+          {t('fuzzy_matching')}：<span>{convertedGraphArgs.fuzzy_match ? t('enabled') : t('disabled')}</span>
         </div>
 
         <Button block type="primary" onClick={handleCancel}>
-          取消转换
+          {t('cancel_conversion')}
         </Button>
       </div>
     </div>

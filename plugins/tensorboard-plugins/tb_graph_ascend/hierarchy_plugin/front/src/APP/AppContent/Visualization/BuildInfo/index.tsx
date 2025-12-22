@@ -22,7 +22,7 @@ import type { ConvertParamsType } from '../../../../store/types/useVisualizedSto
 import { requestConvertToGraph } from '../../../../api/board';
 import { useWatch } from 'antd/es/form/Form';
 import { BUILD_STEP } from '../../../../common/constant';
-import i18next from 'i18next';
+import { useTranslation } from 'react-i18next';
 
 const BuildInfo = () => {
   const {
@@ -35,6 +35,7 @@ const BuildInfo = () => {
     fetchConvertedGraphData,
   } = useVisualizedStore();
   const [form] = Form.useForm();
+  const { t } = useTranslation();
   const benchPathValue = useWatch('bench_path', form);
   const isParallelMerge = useWatch('is_parallel_merge', form);
   const [messageApi, contextHolder] = message.useMessage();
@@ -57,45 +58,47 @@ const BuildInfo = () => {
       <div className={styles.buildWrapper}>
         <div className={styles.buildHeader}>
           <div className={styles.topContentWarning}>
-            <span className={styles.topContentWarningImportant}>{i18next.t('build_info_desc_1')}(.vis.db/.vis)</span>
-            <span>, {i18next.t('build_info_desc_2')}</span>
+            <span className={styles.topContentWarningImportant}>{t('build_info_desc_1')} (.vis.db/.vis)</span>
+            <span>, {t('build_info_desc_2')}</span>
           </div>
-          <div className={styles.topContentCenterTitle}>{i18next.t('build_info_desc_3')}:</div>
+          <p className={styles.topContentCenterTitle}>{t('build_info_desc_3')}:</p>
           <Steps
             progressDot
             direction="vertical"
             current={2}
             items={[
               {
-                title: 'Step1: 采集模型数据文件',
+                title: t('step1_title'),
                 description: (
                   <div>
-                    msprobe工具主要通过在训练脚本内添加dump接口、启动训练的方式采集精度数据。
+                    {t('step1_desc')}
                     <a
                       href="https://gitcode.com/Ascend/mstt/blob/master/debug/accuracy_tools/msprobe/docs/21.visualization_PyTorch.md"
                       target="_blank"
+                      rel="noopener noreferrer"
                     >
-                      pytorch场景的数据采集指南
+                      {t('step1_link_text')}
                     </a>
                   </div>
                 ),
               },
               {
-                title: 'Step 2: 构建图结构文件(.vis.db)',
-                description: '若您已拥有模型数据文件，可通过下方构建工具，构建图结构文件。',
+                title: t('step2_title'),
+                description: t('step2_desc'),
               },
             ]}
           />
         </div>
         <div className="buildContent">
-          <div className={styles.mainTitle}>构建图结构文件</div>
+          <div className={styles.mainTitle}>{t('build_info_main_title')}</div>
           <div className={styles.mainTitleDesc}>
-            将模型数据文件构建图结构文件。
+            {t('build_info_sub_title')}
             <a
               href="https://gitcode.com/sun-cha/mstt/blob/master/debug/accuracy_tools/msprobe/README.md#3-%E5%88%86%E7%BA%A7%E5%8F%AF%E8%A7%86%E5%8C%96%E6%9E%84%E5%9B%BE%E6%AF%94%E5%AF%B9"
               target="_blank"
+              rel="noopener noreferrer"
             >
-              查看指南
+              {t('build_info_sub_title_link_text')}
             </a>
           </div>
           <div className={styles.mainContent}>
@@ -106,38 +109,29 @@ const BuildInfo = () => {
               initialValues={convertedGraphArgs}
               onFinish={onFinish}
             >
-              <Form.Item label="训练框架(framework)" name={'framework'} rules={[{ required: true }]}>
-                <Select
-                  allowClear
-                  options={[
-                    { label: 'pytorch', value: 'pytorch' },
-                    { label: 'mindspore', value: 'mindspore' },
-                  ]}
-                  placeholder="请选择"
-                />
+              <div className={styles.subTitle}>{t('file_param_config')}</div>
+              <Form.Item label={t('label_npu_path')} name="npu_path" rules={[{ required: true }]}>
+                <Select allowClear options={npuPathItems} showSearch placeholder={t('placeholder_select')} />
               </Form.Item>
-              <div className={styles.subTitle}>文件参数配置</div>
-              <Form.Item label="调试侧比对路径(npu_path)" name="npu_path" rules={[{ required: true }]}>
-                <Select allowClear options={npuPathItems} showSearch placeholder="请选择" />
+              <Form.Item label={t('label_bench_path')} name="bench_path">
+                <Select allowClear options={benchPathItems} showSearch placeholder={t('placeholder_select')} />
               </Form.Item>
-              <Form.Item label="标杆侧比对路径(bench_path)" name="bench_path">
-                <Select allowClear options={benchPathItems} showSearch placeholder="请选择" />
-              </Form.Item>
-              <Form.Item label="输出结果文件路径(output_path)" name="output_path">
-                <Input placeholder="请输入" />
+              <Form.Item label={t('label_output_path')} name="output_path">
+                <Input placeholder={t('placeholder_input')} />
               </Form.Item>
               <Form.Item name="is_print_compare_log" valuePropName="checked" className={styles.itemStyle}>
-                <Checkbox>开启单个算子的日志打屏(is_print_compare_log)</Checkbox>
+                <Checkbox>{t('checkbox_print_log')}</Checkbox>
               </Form.Item>
               <Form.Item name="is_parallel_merge" valuePropName="checked">
-                <Checkbox>开启不同切分策略下的图合并(parallel_merge)</Checkbox>
+                <Checkbox>{t('checkbox_parallel_merge')}</Checkbox>
               </Form.Item>
+
               {isParallelMerge && (
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <div className={styles.parallelMergeWrapper}>
-                    <div className={styles.parallelMergeTitle}>调试侧</div>
+                    <div className={styles.parallelMergeTitle}>{t('debug_side')}</div>
                     <Form.Item
-                      label="调试侧加速卡数量(rank_size)"
+                      label={t('label_rank_size_npu')}
                       name={['parallel_merge', 'npu', 'rank_size']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
@@ -145,7 +139,7 @@ const BuildInfo = () => {
                       <InputNumber controls min={1} style={{ width: '100%' }} />
                     </Form.Item>
                     <Form.Item
-                      label="调试侧张量运行大小(tp)"
+                      label={t('label_tp_npu')}
                       name={['parallel_merge', 'npu', 'tp']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
@@ -153,7 +147,7 @@ const BuildInfo = () => {
                       <InputNumber controls min={1} style={{ width: '100%' }} />
                     </Form.Item>
                     <Form.Item
-                      label="调试侧流水线并行的阶段数(pp)"
+                      label={t('label_pp_npu')}
                       name={['parallel_merge', 'npu', 'pp']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
@@ -161,7 +155,7 @@ const BuildInfo = () => {
                       <InputNumber controls min={1} style={{ width: '100%' }} />
                     </Form.Item>
                     <Form.Item
-                      label="调试侧虚拟流水线并行阶段数(vpp)"
+                      label={t('label_vpp_npu')}
                       name={['parallel_merge', 'npu', 'vpp']}
                       rules={[{ required: true }]}
                       className={styles.itemStyle}
@@ -169,19 +163,20 @@ const BuildInfo = () => {
                       <InputNumber controls min={1} style={{ width: '100%' }} />
                     </Form.Item>
                     <Form.Item
-                      label="调试侧模型并行维度的排序顺序(order)"
+                      label={t('label_order_npu')}
                       name={['parallel_merge', 'npu', 'order']}
                       normalize={(value) => escapeHTML(value)}
                       rules={[{ required: true }]}
                     >
-                      <Input />
+                      <Input placeholder={t('placeholder_input')} />
                     </Form.Item>
                   </div>
+
                   {benchPathValue && (
                     <div className={styles.parallelMergeWrapper}>
-                      <div className={styles.parallelMergeTitle}>标杆侧</div>
+                      <div className={styles.parallelMergeTitle}>{t('benchmark_side')}</div>
                       <Form.Item
-                        label="标杆侧加速卡数量(rank_size)"
+                        label={t('label_rank_size_bench')}
                         name={['parallel_merge', 'bench', 'rank_size']}
                         rules={[{ required: true }]}
                         className={styles.itemStyle}
@@ -189,7 +184,7 @@ const BuildInfo = () => {
                         <InputNumber controls min={1} style={{ width: '100%' }} />
                       </Form.Item>
                       <Form.Item
-                        label="标杆侧张量运行大小(tp)"
+                        label={t('label_tp_bench')}
                         name={['parallel_merge', 'bench', 'tp']}
                         rules={[{ required: true }]}
                         className={styles.itemStyle}
@@ -197,7 +192,7 @@ const BuildInfo = () => {
                         <InputNumber controls min={1} style={{ width: '100%' }} />
                       </Form.Item>
                       <Form.Item
-                        label="标杆侧流水线并行的阶段数(pp)"
+                        label={t('label_pp_bench')}
                         name={['parallel_merge', 'bench', 'pp']}
                         rules={[{ required: true }]}
                         className={styles.itemStyle}
@@ -205,7 +200,7 @@ const BuildInfo = () => {
                         <InputNumber controls min={1} style={{ width: '100%' }} />
                       </Form.Item>
                       <Form.Item
-                        label="标杆侧虚拟流水线并行阶段数(vpp)"
+                        label={t('label_vpp_bench')}
                         name={['parallel_merge', 'bench', 'vpp']}
                         rules={[{ required: true }]}
                         className={styles.itemStyle}
@@ -213,30 +208,31 @@ const BuildInfo = () => {
                         <InputNumber controls min={1} style={{ width: '100%' }} />
                       </Form.Item>
                       <Form.Item
-                        label="标杆侧模型并行维度的排序顺序(order)"
+                        label={t('label_order_bench')}
                         name={['parallel_merge', 'bench', 'order']}
                         rules={[{ required: true }]}
                         normalize={(value) => escapeHTML(value)}
                       >
-                        <Input />
+                        <Input placeholder={t('placeholder_input')} />
                       </Form.Item>
                     </div>
                   )}
                 </div>
               )}
-              <div className={styles.subTitle}>更多选项</div>
-              <Form.Item label="跨框架比对(layer_mapping)" name="layer_mapping">
-                <Select allowClear options={layerMappingItems} placeholder="请选择" />
+
+              <div className={styles.subTitle}>{t('more_options')}</div>
+              <Form.Item label={t('label_layer_mapping')} name="layer_mapping">
+                <Select allowClear options={layerMappingItems} placeholder={t('placeholder_select')} />
               </Form.Item>
               <Form.Item name="overflow_check" valuePropName="checked" className={styles.itemStyle}>
-                <Checkbox>溢出检测模式(overflow_check)</Checkbox>
+                <Checkbox>{t('checkbox_overflow_check')}</Checkbox>
               </Form.Item>
               <Form.Item name="fuzzy_match" valuePropName="checked">
-                <Checkbox>模糊匹配(fuzzy_match)</Checkbox>
+                <Checkbox>{t('checkbox_fuzzy_match')}</Checkbox>
               </Form.Item>
               <Form.Item>
                 <Button block type="primary" htmlType="submit">
-                  开始转换
+                  {t('button_start_conversion')}
                 </Button>
               </Form.Item>
             </Form>
