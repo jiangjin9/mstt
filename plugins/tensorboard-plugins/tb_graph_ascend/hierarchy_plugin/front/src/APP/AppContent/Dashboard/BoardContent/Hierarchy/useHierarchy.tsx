@@ -836,7 +836,7 @@ export const useHierarchyGraph = ({
       cleanEventListener.current?.();
       if (containerRef.current && graphRef.current) {
         setSelectedNode(''); // 初始化时，清空选中节点
-        containerRef.current.innerHTML = '';
+        containerRef.current.innerHTML = '';        
         cleanEventListener.current = bindEventListener(containerRef.current, graphRef.current);
         rootNameRef.current = Object.keys(data)[0];
       }

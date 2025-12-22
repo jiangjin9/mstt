@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
-import { Layout, Splitter } from 'antd';
+import { Layout, Spin, Splitter, message } from 'antd';
 import BoardSider from './BoardSider';
 import BoardHeader from './BoardHeader';
 import BoardContent from './BoardContent';
 import useGraphStore from '../../../store/useGraphStore';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from './index.module.less';
 import { loadGraphData } from '../../../api/board';
 import type { CurrentMetaDataType } from '../../../common/type';
-import { safeJSONParse } from '../../../common/utils';
+import { formatBytes, safeJSONParse } from '../../../common/utils';
 
 const { Header, Sider, Content, Footer } = Layout;
 
@@ -35,14 +35,21 @@ const Dashboard = () => {
   const getCurrentMetaData = useGraphStore((state) => state.getCurrentMetaData);
   const fetchGraphConfig = useGraphStore((state) => state.fetchGraphConfig);
   //局部变量
+  const [messageApi, contextHolder] = message.useMessage();
   const eventSourceRef = useRef<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadingTip, setLoadingTip] = useState('Loading');
   //加载DB图数据
   const loadDBGraphData = async (isLoadConfig = true) => {
     const currentMetaData: CurrentMetaDataType = await getCurrentMetaData();
+    setLoading(true);
+    setLoadingTip('正在加载图数据，请稍后......');
     await loadGraphData(currentMetaData);
     if (isLoadConfig) {
+      setLoadingTip('正在加载图配置，请稍后......');
       await fetchGraphConfig();
     }
+    setLoading(false);
   };
   //加载JSON图数据
   const loadJSONGraphData = async () => {
@@ -58,27 +65,46 @@ const Dashboard = () => {
     eventSourceRef.current.onmessage = async (e: any) => {
       const data = safeJSONParse(e.data);
       if (data?.error) {
-        console.log(data.error);
+        messageApi.error({
+          content: data.error,
+          key: 'error',
+        });
+        setLoading(false);
+        eventSourceRef.current?.close();
+        eventSourceRef.current = null;
       }
       if (data?.status === 'reading') {
-        console.log(data);
+        data.progressValue = data.done ? 1 : data.progress / 100.0;
+        data.size = formatBytes(data.size);
+        data.read = formatBytes(data.read);
+        const info = `文件大小: ${data.size}, 已读取: ${data.read},当前进度：${data.progressValue * 100}%`;
+        setLoadingTip(info);
       }
       if (data?.status === 'loading') {
         if (data.done) {
           eventSourceRef.current?.close();
           eventSourceRef.current = null;
           try {
+            setLoading(false);
             fetchGraphConfig();
           } catch (error) {
-            console.log(error);
+            messageApi.error({
+              content: '加载图配置失败',
+              key: 'error',
+            });
           }
         } else {
-          console.log(data);
+          setLoadingTip('正在加载图数据，请稍后......');
         }
       }
     };
 
     eventSourceRef.current.onerror = () => {
+      messageApi.error({
+        content: '加载图数据失败',
+        key: 'error',
+      });
+      setLoading(false);
       eventSourceRef.current?.close();
     };
   };
@@ -107,38 +133,41 @@ const Dashboard = () => {
   }, [currentMetaStep, currentMetaRank]);
 
   return (
-    <Layout className={styles.dashboardLayout}>
-      <Splitter>
-        <Splitter.Panel
-          collapsible={{ start: true, end: true, showCollapsibleIcon: true }}
-          defaultSize="15%"
-          min="10%"
-          max="50%"
-          className={styles.controlSiderPanel}
-        >
-          <Sider width={'100%'} className={styles.controlSider}>
-            <BoardSider />
-          </Sider>
-        </Splitter.Panel>
-        <Splitter.Panel className={styles.contentPanel}>
-          <Layout className={styles.contentLayout}>
-            <Header className={styles.header}>
-              <BoardHeader />
-            </Header>
-            <Splitter layout="vertical">
-              <Splitter.Panel defaultSize="70%" min="5%" max="90%">
-                <Content className={styles.content}>
-                  <BoardContent />
-                </Content>
-              </Splitter.Panel>
-              <Splitter.Panel collapsible={{ start: true, end: true, showCollapsibleIcon: true }}>
-                <Footer className={styles.footer}>Footer</Footer>
-              </Splitter.Panel>
-            </Splitter>
-          </Layout>
-        </Splitter.Panel>
-      </Splitter>
-    </Layout>
+    <Spin spinning={loading} tip={loadingTip}>
+      {contextHolder}
+      <Layout className={styles.dashboardLayout}>
+        <Splitter>
+          <Splitter.Panel
+            collapsible={{ start: true, end: true, showCollapsibleIcon: true }}
+            defaultSize="15%"
+            min="10%"
+            max="50%"
+            className={styles.controlSiderPanel}
+          >
+            <Sider width={'100%'} className={styles.controlSider}>
+              <BoardSider />
+            </Sider>
+          </Splitter.Panel>
+          <Splitter.Panel className={styles.contentPanel}>
+            <Layout className={styles.contentLayout}>
+              <Header className={styles.header}>
+                <BoardHeader />
+              </Header>
+              <Splitter layout="vertical">
+                <Splitter.Panel defaultSize="70%" min="5%" max="90%">
+                  <Content className={styles.content}>
+                    <BoardContent />
+                  </Content>
+                </Splitter.Panel>
+                <Splitter.Panel collapsible={{ start: true, end: true, showCollapsibleIcon: true }}>
+                  <Footer className={styles.footer}>Footer</Footer>
+                </Splitter.Panel>
+              </Splitter>
+            </Layout>
+          </Splitter.Panel>
+        </Splitter>
+      </Layout>
+    </Spin>
   );
 };
 

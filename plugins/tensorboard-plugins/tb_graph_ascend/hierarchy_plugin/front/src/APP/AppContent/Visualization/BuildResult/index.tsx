@@ -51,7 +51,7 @@ const BuildResult = () => {
           mon_vis failed. Exception: 'MonVis' object has no attribute 'monvis_controller' Serving TensorBoard on
           localhost; to expose to the network, use a proxy or pass --bind_all TensorBoard 2.20.0 at
           http://localhost:6006/ (Press CTRL+C to quit)
-        </Paragraph>
+        </Paragraph>    
       </div>
     </div>
   );

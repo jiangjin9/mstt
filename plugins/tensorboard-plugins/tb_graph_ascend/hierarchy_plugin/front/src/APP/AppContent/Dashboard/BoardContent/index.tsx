@@ -22,7 +22,6 @@ import styles from './index.module.less';
 
 const BoardContent = () => {
   const setMessageApi = useGraphStore((state) => state.setMessageApi);
-
   const [messageApi, contextHolder] = message.useMessage();
   useEffect(() => {
     setMessageApi(messageApi);
