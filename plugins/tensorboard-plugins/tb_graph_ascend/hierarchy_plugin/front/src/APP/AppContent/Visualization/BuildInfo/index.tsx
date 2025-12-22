@@ -22,6 +22,7 @@ import type { ConvertParamsType } from '../../../../store/types/useVisualizedSto
 import { requestConvertToGraph } from '../../../../api/board';
 import { useWatch } from 'antd/es/form/Form';
 import { BUILD_STEP } from '../../../../common/constant';
+import i18next from 'i18next';
 
 const BuildInfo = () => {
   const {
@@ -56,10 +57,10 @@ const BuildInfo = () => {
       <div className={styles.buildWrapper}>
         <div className={styles.buildHeader}>
           <div className={styles.topContentWarning}>
-            <span className={styles.topContentWarningImportant}>当前目录下未找到图结构文件(.vis.db/.vis)</span>
-            <span>，本工具需要使用图结构文件进行可视化</span>
+            <span className={styles.topContentWarningImportant}>{i18next.t('build_info_desc_1')}(.vis.db/.vis)</span>
+            <span>, {i18next.t('build_info_desc_2')}</span>
           </div>
-          <div className={styles.topContentCenterTitle}>如何开始：</div>
+          <div className={styles.topContentCenterTitle}>{i18next.t('build_info_desc_3')}:</div>
           <Steps
             progressDot
             direction="vertical"

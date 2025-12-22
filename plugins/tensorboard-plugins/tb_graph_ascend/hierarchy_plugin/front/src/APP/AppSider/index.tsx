@@ -14,43 +14,41 @@
  * limitations under the License.
  */
 
-import { Button, Popover } from "antd";
+import { Button, Popover } from 'antd';
 import {
   FileOutlined,
   AppstoreOutlined,
   NodeIndexOutlined,
   SearchOutlined,
   ApartmentOutlined,
-} from "@ant-design/icons";
+  SunOutlined,
+  TranslationOutlined,
+} from '@ant-design/icons';
 
-import MetaContent from "./MetaContent";
-import styles from "./index.module.less";
-import useGlobalStore from "../../store/useGlobalStore";
-import { CURRENT_PAGE, CURRENT_TAB } from "../../common/constant";
+import MetaContent from './MetaContent';
+import styles from './index.module.less';
+import useGlobalStore from '../../store/useGlobalStore';
+import { CURRENT_PAGE, CURRENT_TAB } from '../../common/constant';
 
-const AppSider = (params: any) => {
-  const { toggleTheme } = params;
+interface AppSiderProps {
+  toggleTheme: () => void;
+  toggleLanguage: () => void;
+}
+const AppSider = (params: AppSiderProps) => {
+  const { toggleTheme, toggleLanguage } = params;
   const { currentTab, setCurrentTab, setCurrentPage } = useGlobalStore();
 
   return (
     <div className={styles.siderContainer}>
       <Popover placement="left" content={MetaContent} trigger="click">
         <Button
-          className={
-            styles.siderButton +
-            " " +
-            (currentTab === CURRENT_TAB.FILE_TAB ? styles.activeTab : "")
-          }
+          className={styles.siderButton + ' ' + (currentTab === CURRENT_TAB.FILE_TAB ? styles.activeTab : '')}
           icon={<FileOutlined />}
           variant="text"
         />
       </Popover>
       <Button
-        className={
-          styles.siderButton +
-          " " +
-          (currentTab === CURRENT_TAB.PRECISION_TAB ? styles.activeTab : "")
-        }
+        className={styles.siderButton + ' ' + (currentTab === CURRENT_TAB.PRECISION_TAB ? styles.activeTab : '')}
         icon={<AppstoreOutlined />}
         variant="text"
         onClick={() => {
@@ -59,11 +57,7 @@ const AppSider = (params: any) => {
         }}
       />
       <Button
-        className={
-          styles.siderButton +
-          " " +
-          (currentTab === CURRENT_TAB.MATCH_TAB ? styles.activeTab : "")
-        }
+        className={styles.siderButton + ' ' + (currentTab === CURRENT_TAB.MATCH_TAB ? styles.activeTab : '')}
         icon={<NodeIndexOutlined />}
         variant="text"
         onClick={() => {
@@ -73,11 +67,7 @@ const AppSider = (params: any) => {
       />
 
       <Button
-        className={
-          styles.siderButton +
-          " " +
-          (currentTab === CURRENT_TAB.SEARCH_TAB ? styles.activeTab : "")
-        }
+        className={styles.siderButton + ' ' + (currentTab === CURRENT_TAB.SEARCH_TAB ? styles.activeTab : '')}
         icon={<SearchOutlined />}
         variant="text"
         onClick={() => {
@@ -86,11 +76,7 @@ const AppSider = (params: any) => {
         }}
       />
       <Button
-        className={
-          styles.siderButton +
-          " " +
-          (currentTab === CURRENT_TAB.VISUALIZED_TAB ? styles.activeTab : "")
-        }
+        className={styles.siderButton + ' ' + (currentTab === CURRENT_TAB.VISUALIZED_TAB ? styles.activeTab : '')}
         icon={<ApartmentOutlined />}
         variant="text"
         onClick={() => {
@@ -106,7 +92,17 @@ const AppSider = (params: any) => {
         }}
         variant="text"
       >
-        A
+        <SunOutlined />
+      </Button>
+      <Button
+        className={styles.siderButton}
+        shape="circle"
+        onClick={() => {
+          toggleLanguage();
+        }}
+        variant="text"
+      >
+        <TranslationOutlined />
       </Button>
     </div>
   );

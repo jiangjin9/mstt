@@ -36,7 +36,7 @@ export const useVisualizedStore = create<VisualizedState>()((set, get) => ({
   npuPathItems: [],
   benchPathItems: [],
   layerMappingItems: [],
-  currentBuildStep: BUILD_STEP.BUILD_RESULT,
+  currentBuildStep: BUILD_STEP.BUILD_CONFIG,
   convertedGraphArgs: {
     is_print_compare_log: true,
     parallel_merge: {

@@ -32,7 +32,7 @@ export interface GraphStoreType {
   currentMetaStep: number;
   currentMetaRank: number;
   currentMetaMicroStep: number;
-  currentLang: 'zh-CN' | 'en';
+  currentLang: 'zh' | 'en';
 
   selectedNode: string;
   hightLightMatchedNode: {
@@ -69,7 +69,7 @@ export interface GraphStoreType {
   setCurrentMetaStep: (step: number) => void;
   setCurrentMetaRank: (rank: number) => void;
   setCurrentMetaMicroStep: (microStep: number) => void;
-  setCurrentLang: (lang: 'zh-CN' | 'en') => void;
+  setCurrentLang: (lang: 'zh' | 'en') => void;
 
   setSelectedNode: (node: string) => void;
   setHightLightMatchedNode: (node: {
@@ -99,7 +99,7 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
   currentMetaStep: 0,
   currentMetaRank: 0,
   currentMetaMicroStep: -1,
-  currentLang: 'zh-CN',
+  currentLang: 'zh',
 
   selectedNode: '',
   hightLightMatchedNode: {},
@@ -146,7 +146,7 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
   setCurrentMetaStep: (step: number) => set({ currentMetaStep: step }),
   setCurrentMetaRank: (rank: number) => set({ currentMetaRank: rank }),
   setCurrentMetaMicroStep: (microStep: number) => set({ currentMetaMicroStep: microStep }),
-  setCurrentLang: (lang: 'zh-CN' | 'en') => set({ currentLang: lang }),
+  setCurrentLang: (lang: 'zh' | 'en') => set({ currentLang: lang }),
 
   setSelectedNode: (node: string) => set({ selectedNode: node }),
   setHightLightMatchedNode: (hightLightMatchedNode: {

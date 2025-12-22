@@ -24,7 +24,7 @@ export interface CurrentMetaDataType {
   run: string;
   tag: string;
   type: 'json' | 'db';
-  lang: 'zh-CN' | 'en';
+  lang: 'zh' | 'en';
   microStep?: number;
   step?: number;
   rank?: number;

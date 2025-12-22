@@ -15,19 +15,18 @@
  */
 
 import { Card } from 'antd';
+import i18next from 'i18next';
+
 import type { FileErrorListType } from '../../store/types/useGraphStore';
 
 const BorderSafeModal = ({ fileErrorList }: { fileErrorList: FileErrorListType }) => {
   return (
     <div>
-      <div>
-        非授权路径访问可能存在信息泄露和文件内容篡改。
-        文件过大或格式异常，可能导致性能问题或服务中断。路径中存在软链接或权限不当，可能存在越权访问和数据篡改风险。
-      </div>
-      <p>继续操作将由您自行承担相关后果。如非明确知晓风险，请取消操作并联系管理员处理。</p>
+      <p>{i18next.t('risk_info')}</p>
+      <p>{i18next.t('risk_warning_info')}</p>
       <Card
         size="small"
-        title="错误信息"
+        title={i18next.t('error_title')}
         style={{
           maxHeight: 260,
           padding: 6,

@@ -15,10 +15,10 @@
 # ==============================================================================
 
 # 语言切换
-ZH_CN = "zh-CN"
+ZH = "zh"
 EN = "en"
 language = {
-    ZH_CN: {
+    ZH: {
         'typeError': '文件类型错误',
         'searchTypeError': '搜索类型错误',
         'nodeInfoError': '查询参数nodeInfo及其子项必须存在且必须为字典',
