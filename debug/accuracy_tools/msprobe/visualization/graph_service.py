@@ -32,7 +32,7 @@ from msprobe.core.compare.utils import check_and_return_dir_contents
 from msprobe.core.common.utils import detect_framework_by_dump_json
 from msprobe.visualization.graph.distributed_analyzer import DistributedAnalyzer
 from msprobe.visualization.builder.graph_merger import GraphMerger
-from msprobe.visualization.db_utils import post_process_db
+from msprobe.visualization.db_utils import post_process_db, merge_temp_dbs, TB_TABLES
 
 current_time = time.strftime("%Y%m%d%H%M%S")
 build_output_db_name = f'build_{current_time}.vis.db'
@@ -169,18 +169,19 @@ def _export_build_graph_result(args, result):
     graph = result.graph
     micro_steps = result.micro_steps
     overflow_check = args.overflow_check
-    logger.info(f'Start exporting graph for {build_output_db_name}...')
-    output_db_path = os.path.join(out_path, build_output_db_name)
+    db_name = f'{result.step}_{result.rank}_{build_output_db_name}'
+    logger.info(f'Start exporting graph for {db_name}...')
+    output_db_path = os.path.join(out_path, db_name)
     config = GraphExportConfig(graph, micro_steps=micro_steps, overflow_check=overflow_check, rank=result.rank,
                                step=result.step, rank_list=args.rank_list if hasattr(args, 'rank_list') else [0],
                                step_list=args.step_list if hasattr(args, 'step_list') else [0])
     try:
         GraphBuilder.to_db(output_db_path, config)
         logger.info(f'Model graph exported successfully, the result file is saved in {output_db_path}')
-        return None
     except RuntimeError as e:
-        logger.error(f'Failed to export model graph, file: {build_output_db_name}, error: {e}')
-        return build_output_db_name
+        logger.error(f'Failed to export model graph, file: {db_name}, error: {e}')
+        raise e
+    return output_db_path
 
 
 def is_real_data_compare(input_param, npu_ranks, bench_ranks):
@@ -346,11 +347,7 @@ def _build_graph_ranks(dump_ranks_path, args, step=None):
                                                              args=(serializable_args, result),
                                                              error_callback=err_call))
         export_build_graph_result = [task.get() for task in export_build_graph_tasks]
-        if any(export_build_graph_result):
-            failed_names = list(filter(lambda x: x, export_build_graph_result))
-            logger.error(f'Unable to export build graph results: {failed_names}.')
-        else:
-            logger.info(f'Successfully exported build graph results.')
+        merge_temp_dbs(export_build_graph_result, os.path.join(args.output_path, build_output_db_name), TB_TABLES)
 
 
 def _build_graph_steps(dump_steps_path, args):

@@ -28,6 +28,7 @@ TEXT_NOT_NULL = 'TEXT NOT NULL'
 INTEGER_NOT_NULL = 'INTEGER NOT NULL'
 TEXT = 'TEXT'
 INTEGER = 'INTEGER'
+TB_TABLES = ['tb_nodes', 'tb_config', 'tb_stack']
 
 node_columns = {
     'id': TEXT_PRIMARY_KEY,
@@ -250,3 +251,86 @@ def get_node_unique_id(graph, node):
 
 def get_stack_unique_id(graph, stack_dict):
     return f'{get_graph_unique_id(graph)}_{len(stack_dict)}'
+
+
+def merge_temp_dbs(
+        temp_db_paths,
+        main_db_path,
+        merge_table_names: list,
+        replace_duplicate: bool = True
+):
+    """
+    优化版：合并多个临时SQLite DB到主DB
+    :param temp_db_paths: 临时DB文件路径列表
+    :param main_db_path: 最终的主DB路径
+    :param merge_table_names: 需要合并的表名列表（所有临时DB的这些表都会合并到主DB）
+    :param replace_duplicate: 主键冲突时是否替换（True=INSERT OR REPLACE，False=INSERT OR IGNORE）
+    """
+    # 入参校验
+    if not temp_db_paths:
+        logger.warning("No temporary DBs to merge")
+        return
+
+    conflict_action = "REPLACE" if replace_duplicate else "IGNORE"
+    attached_aliases = []
+    main_conn = None
+
+    try:
+        main_conn = sqlite3.connect(main_db_path)
+        main_conn.execute("PRAGMA journal_mode=WAL")
+        main_conn.execute("PRAGMA synchronous = NORMAL")
+        main_conn.execute("BEGIN TRANSACTION")
+        main_conn.execute(create_table_sql_from_dict('tb_nodes', node_columns))
+        main_conn.execute(create_table_sql_from_dict('tb_stack', stack_columns))
+        main_conn.execute(create_table_sql_from_dict('tb_config', config_columns))
+        if merge_table_names:
+            for idx, temp_path in enumerate(temp_db_paths):
+                if not os.path.exists(temp_path):
+                    logger.debug(f"Temporary DB {temp_path} not exists, skip merge")
+                    continue
+
+                temp_db_alias = f"temp_db_{idx}"
+                attached_aliases.append(temp_db_alias)
+
+                attach_sql = f"ATTACH DATABASE '{temp_path}' AS {temp_db_alias}"
+                main_conn.execute(attach_sql)
+
+                for table in merge_table_names:
+                    check_sql = f"""
+                        SELECT name FROM {temp_db_alias}.sqlite_master WHERE type='table' AND name=?
+                    """
+                    if not main_conn.execute(check_sql, (table,)).fetchone():
+                        logger.debug(f"Table {table} not exists in temp DB {temp_path}, skip")
+                        continue
+
+                    merge_sql = f"""
+                        INSERT OR {conflict_action} INTO main.{table} 
+                        SELECT * FROM {temp_db_alias}.{table}
+                    """
+                    main_conn.execute(merge_sql)
+                    logger.debug(f"Merged table {table} from {temp_path} (alias: {temp_db_alias}) to main DB")
+
+
+        main_conn.commit()
+        logger.info(f"All tables merged successfully to main DB: {main_db_path}")
+
+        for alias in attached_aliases:
+            main_conn.execute(f"DETACH DATABASE {alias}")
+
+    except Exception as e:
+        if main_conn:
+            main_conn.rollback()
+            logger.error(f"Merge temporary DBs failed, rolled back: {e}", exc_info=True)
+        else:
+            logger.error(f"Merge temporary DBs failed, An sqlite3 error occurred: {e}")
+        raise
+    finally:
+        if main_conn:
+            main_conn.close()
+        for temp_path in temp_db_paths:
+            if os.path.exists(temp_path):
+                try:
+                    os.remove(temp_path)
+                    logger.debug(f"Cleaned temporary DB file: {temp_path}")
+                except OSError as e:
+                    logger.error(f"Failed to delete temp DB {temp_path}: {e}", exc_info=True)
