@@ -13,15 +13,61 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Typography } from "antd";
+import { Spin } from 'antd';
+import NodeListPanel from './NodeListPanel';
+import FilterPanel from './FilterPanel';
+import { useState } from 'react';
+import { filterNodes, type FilterNodesRequestParams } from '../../../../../api/board';
+import useGraphStore from '../../../../../store/useGraphStore';
+import type { NodeWithColor, NodeWithStatus } from '../../type';
+import { OVERFLOW_COLOR, PRECISION_ERROR_COLOR } from '../../../../../common/constant';
 
-const Text = Typography.Text;
+const PrecisionSider = (): React.JSX.Element => {
+  const getCurrentMetaData = useGraphStore((state) => state.getCurrentMetaData);
+  const isOverflowMode = useGraphStore((state) => state.isOverflowMode);
+  const messageApi = useGraphStore((state) => state.messageApi);
+  const [nodes, setNodes] = useState<NodeWithColor[]>([]);
+  const [spinning, setSpin] = useState<boolean>(false);
 
-const PrecisionSider = () => {
+  const changeFilteredNodes = async (values: Array<string | number>) => {
+    if (values.length === 0) {
+      setNodes([]);
+      return;
+    }
+    const metaData = getCurrentMetaData();
+    const params: FilterNodesRequestParams = {
+      metaData,
+      type: isOverflowMode ? 'overflow' : 'precision',
+      values,
+    };
+    setSpin(true);
+    const { success, data, error } = await filterNodes<NodeWithStatus[]>(params).finally(() => setSpin(false));
+    if (success) {
+      if (data) {
+        setNodes(
+          data.map((item) => {
+            return {
+              name: item.name,
+              color: isOverflowMode
+                ? OVERFLOW_COLOR[item.status as keyof typeof OVERFLOW_COLOR] ?? OVERFLOW_COLOR.default
+                : PRECISION_ERROR_COLOR[item.status as keyof typeof PRECISION_ERROR_COLOR] ??
+                  PRECISION_ERROR_COLOR.unmatched,
+            };
+          }),
+        );
+      }
+    } else {
+      messageApi.error(error);
+    }
+  };
+
   return (
-    <>
-      <Text> PRECISION_SIDER</Text>
-    </>
+    <div>
+      <Spin spinning={spinning} tip="Loading...">
+        <FilterPanel onFilterNodes={changeFilteredNodes} />
+        <NodeListPanel nodeList={nodes} />
+      </Spin>
+    </div>
   );
 };
 

@@ -358,6 +358,9 @@ export const useHierarchyGraph = ({
     // 高亮匹配的节点
     if (graphType !== 'Single') {
       const matchedNodes = hierarchyObject[nodeName]?.matchedNodeLink;
+      if (!matchedNodes) {
+        return;
+      }
       const matchedNodesName = matchedNodes[matchedNodes.length - 1];
       setHightLightMatchedNode({
         [graphType]: selectedNode,

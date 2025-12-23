@@ -27,11 +27,20 @@ export interface FileInfoListType {
 export interface GraphConfigType {
     tooltips: string;
     colors: PrecisionColorType;
-    overflowCheck: boolean;
+    hasOverflow: boolean;
     microSteps: number;
     isSingleGraph: boolean;
     matchedConfigFiles: string[];
     task: string;
     ranks: number[];
     steps: number[];
+}
+
+export interface GraphAllNodeType {
+    npuNodeList: string[];
+    benchNodeList: string[];
+    npuUnMatchNodes: string[];
+    benchUnMatchNodes: string[];
+    npuMatchNodes: string[];
+    benchMatchNodes: string[];
 }

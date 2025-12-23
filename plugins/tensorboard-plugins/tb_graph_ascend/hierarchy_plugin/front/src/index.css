@@ -13,13 +13,28 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
- 
-html, body, #root {
+
+html,
+body,
+#root {
   width: 100%;
   height: 100%;
   margin: 0;
-  overflow: hidden; 
+  overflow: hidden;
+  font-size: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: #eaeaea transparent;
 }
 
+.ant-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+}
 
+.ant-tabs-nav::before {
+  border-bottom: none !important;
+}
 
+.ant-tabs-content-holder {
+  overflow: auto;
+}
