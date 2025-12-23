@@ -80,6 +80,7 @@ const useTheme = (): ParentThemeResult => {
           colorListHover: '#1d1d1d',
           colorListSelected: '#15325b',
           colorListSelectedHover: '#15417e',
+          colorPanelBorder: '#ffffff',
         }
       : {
           colorBgContainer: '#ffffff',
@@ -87,6 +88,7 @@ const useTheme = (): ParentThemeResult => {
           colorListHover: '#fafafa',
           colorListSelected: '#e6f4ff',
           colorListSelectedHover: '#bae0ff',
+          colorPanelBorder: '#c5c3c3ff',
         };
 
   return { themeType, themeToken, toggleTheme };

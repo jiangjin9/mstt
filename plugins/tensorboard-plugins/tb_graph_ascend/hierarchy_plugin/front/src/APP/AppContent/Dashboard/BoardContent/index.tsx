@@ -15,26 +15,35 @@
  */
 import Hierarchy from './Hierarchy';
 import { GRAPH_TYPE } from '../../../../common/constant';
-import { message } from 'antd';
+import { message, Splitter, type SplitterProps } from 'antd';
 import useGraphStore from '../../../../store/useGraphStore';
 import { useEffect } from 'react';
 import styles from './index.module.less';
+
 const BoardContent = () => {
   const setMessageApi = useGraphStore((state) => state.setMessageApi);
-  const [messageApi, contextHolder] = message.useMessage(); // antd
+  const [messageApi, contextHolder] = message.useMessage();
   useEffect(() => {
     setMessageApi(messageApi);
   }, []);
+  const stylesObject: SplitterProps['style'] = {
+    height: '100%',
+    boxShadow: '0 0 10px rgba(0, 0, 0, 0.1)',
+  };
 
   return (
     <div className={styles.boardContentWrapper}>
       {contextHolder}
-      <div className={styles.boardContent}>
-        <Hierarchy graphType={GRAPH_TYPE.NPU} />
-        <div className={styles.splitter}></div>
-        <Hierarchy graphType={GRAPH_TYPE.BENCH} />
-      </div>
+      <Splitter style={stylesObject}>
+        <Splitter.Panel style={{ overflow: 'hidden' }} defaultSize="50%" min="20%" max="90%">
+          <Hierarchy graphType={GRAPH_TYPE.NPU} />
+        </Splitter.Panel>
+        <Splitter.Panel collapsible style={{ overflow: 'hidden' }}>
+          <Hierarchy graphType={GRAPH_TYPE.BENCH} />
+        </Splitter.Panel>
+      </Splitter>
     </div>
   );
 };
+
 export default BoardContent;

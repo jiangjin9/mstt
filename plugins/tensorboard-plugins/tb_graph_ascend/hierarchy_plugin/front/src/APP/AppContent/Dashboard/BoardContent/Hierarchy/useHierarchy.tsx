@@ -17,14 +17,19 @@
 // hooks/useHierarchyGraph.ts
 import { useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
-import { isEmpty, set, throttle } from 'lodash';
+import { isEmpty, throttle } from 'lodash';
 import {
   BASE_NODE_COLOR,
   BENCH_NODE_COLOR,
   BENCH_PREFIX,
   BENCH_STROKE_COLOR,
+  DATA_COMMUNICATION,
+  DATA_COMMUNICATION_TYPE,
   DURATION_TIME,
+  EXPAND_MATCHED_NODE,
   GRAPH_TYPE,
+  MAX_SCALE,
+  MIN_SCALE,
   MOVE_STEP,
   NO_MATCHED_NODE_COLOR,
   NODE_TYPE,
@@ -32,6 +37,7 @@ import {
   NPU_PREFIX,
   OVERFLOW_COLOR,
   PREFIX_MAP,
+  SCALE_STEP,
   SELECTED_STROKE_COLOR,
   SELECTED_STROKE_WIDTH,
   STROKE_WIDTH,
@@ -44,37 +50,65 @@ import type {
   PreProcessDataConfigType,
   PreProcessDataType,
   UseGraphType,
-} from '../../type'; // 注意路径根据你的项目调整
-import { changeGraphPosition, darkenColor, maybeTruncateString, parseTransform } from '../../..//../../common/utils';
+} from '../../type';
+import type { GraphStoreType } from '../../../../../store/useGraphStore';
+import {
+  changeGraphPosition,
+  darkenColor,
+  getContainerTransform,
+  maybeTruncateString,
+  parseTransform,
+} from '../../..//../../common/utils';
 import { requestChangeNodeExpandState } from '../../..//../../api/board';
+import useGraphStore from '../../../../../store/useGraphStore';
+import { Button, Menu, Tag, type MenuProps } from 'antd';
+import { AimOutlined, NodeExpandOutlined, ShareAltOutlined, NodeCollapseOutlined } from '@ant-design/icons';
 
 interface UseHierarchyGraphProps {
   graphType: GRAPH_TYPE;
+
   currentMetaDir: string | null;
   currentMetaFile: string | null;
+  metaFileOptions: GraphStoreType['metaFileOptions'];
+  currentMetaFileType: GraphStoreType['currentMetaFileType'];
   messageApi: any;
   colors: PrecisionColorType;
   selectedNode: string;
   hightLightMatchedNode: {
     [key: string]: string;
   };
-
+  transform: { x: number; y: number; scale: number };
+  setTransform: GraphStoreType['setTransform'];
   getCurrentSelection: () => any;
-  setSelectedNode: (node: string) => void;
+  setCurrentMetaFile: GraphStoreType['setCurrentMetaFile'];
+  setContextMenuItems: (Items: MenuProps['items']) => void;
+  setSelectedNode: GraphStoreType['setSelectedNode'];
+  setCurrentMetaRank: GraphStoreType['setCurrentMetaRank'];
   setHightLightMatchedNode: (hightLightMatchedNode: {
     [key in GraphType]?: string;
   }) => void;
 }
 
+const DATA_COMMUNICATION_ICON = {
+  send: <NodeExpandOutlined />,
+  receive: <NodeCollapseOutlined />,
+  send_receive: <ShareAltOutlined />,
+};
+
 export const useHierarchyGraph = ({
-  graphType,
-  currentMetaDir,
-  currentMetaFile,
-  hightLightMatchedNode,
-  messageApi,
   colors,
+  graphType,
+  transform,
+  messageApi,
   selectedNode,
+  metaFileOptions,
+  currentMetaFileType,
+  hightLightMatchedNode,
+  setTransform,
   setSelectedNode,
+  setCurrentMetaFile,
+  setCurrentMetaRank,
+  setContextMenuItems,
   getCurrentSelection,
   setHightLightMatchedNode,
 }: UseHierarchyGraphProps) => {
@@ -302,18 +336,10 @@ export const useHierarchyGraph = ({
     texts.order();
   };
 
-  const getContainerTransform = () => {
-    if (containerRef.current) {
-      const str = containerRef.current.getAttribute('transform') || '';
-      return parseTransform(str);
-    }
-    return { x: 36, y: 72, scale: 1.8 };
-  };
-
   const renderGraph = (
     hierarchyObject: HierarchyObjectType,
     selectedNode: string,
-    transform = getContainerTransform(),
+    transform = getContainerTransform(containerRef.current),
   ) => {
     if (!containerRef.current) return;
     const prefix = PREFIX_MAP[graphType];
@@ -367,7 +393,6 @@ export const useHierarchyGraph = ({
         [graphType === GRAPH_TYPE.NPU ? GRAPH_TYPE.BENCH : GRAPH_TYPE.NPU]: matchedNodesName,
       });
     }
-    //this.set('hightLightNodeName', selectedNode); // 设置高亮节点
   };
 
   const changeNodeExpandState = async (nodeInfo: { nodeName: string; nodeType: GraphType }) => {
@@ -395,13 +420,13 @@ export const useHierarchyGraph = ({
    */
   const changeNodeCenter = (nodeName: string) => {
     if (!nodeName) {
-      return getContainerTransform();
+      return getContainerTransform(containerRef.current);
     }
     const hierarchyObject = hierarchyObjectRef.current;
     const nodeNameReal = nodeName?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), ''); // 去掉前缀
     const selectedNode = hierarchyObject[nodeNameReal]; // 获取当前节点
     if (!selectedNode) {
-      return getContainerTransform();
+      return getContainerTransform(containerRef.current);
     }
     const transformStr = containerRef.current?.getAttribute('transform') || '';
     const initialTransform = parseTransform(transformStr); // 保存初始位置
@@ -410,10 +435,42 @@ export const useHierarchyGraph = ({
     const root = hierarchyObject[rootNameRef.current];
     const newX = clientWidth / 2 - (root?.width * initialTransform.scale) / 2;
     const newY = clientHeight / 2 - (selectedNode?.y * initialTransform.scale + 7.5) - 100;
-    changeGraphPosition(containerRef.current as unknown as HTMLElement, newX, newY, initialTransform.scale, 350);
-    // const newTransform = d3.zoomIdentity.translate(newX, newY).scale(initialTransform.scale);
-    // this.minimap?.zoom(newTransform);
+    updateTransform(
+      containerRef.current as unknown as HTMLElement,
+      {
+        x: newX,
+        y: newY,
+        scale: initialTransform.scale,
+      },
+      16,
+    );
     return { x: newX, y: newY, scale: initialTransform.scale };
+  };
+
+  const updateTransform = (
+    container: HTMLElement,
+    transform: { x: number; y: number; scale: number },
+    duration = 16,
+  ) => {
+    setTransform(transform);
+    changeGraphPosition(container, transform.x, transform.y, transform.scale, duration);
+  };
+  const findMatchedNodeName = (tempSelectedNode: string) => {
+    let nodeName = tempSelectedNode?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '');
+    const hierarchyObject = hierarchyObjectRef.current;
+    let selectedNode = hierarchyObject[nodeName];
+    while (isEmpty(selectedNode?.matchedNodeLink) && selectedNode?.parentNode) {
+      nodeName = selectedNode.parentNode?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '');
+      selectedNode = hierarchyObject[nodeName];
+    }
+    if (!isEmpty(selectedNode?.matchedNodeLink)) {
+      let matchedNodeName = selectedNode.matchedNodeLink[selectedNode.matchedNodeLink.length - 1];
+      const matchedPrefix = graphType === 'NPU' ? BENCH_PREFIX : NPU_PREFIX;
+      matchedNodeName = matchedNodeName.startsWith(matchedPrefix) ? matchedNodeName : matchedPrefix + matchedNodeName; // 加上前缀
+      return { matchedNodeName, selectedNode };
+    } else {
+      return { matchedNodeName: '', selectedNode: {} as HierarchyNodeType };
+    }
   };
 
   // ======================
@@ -421,15 +478,24 @@ export const useHierarchyGraph = ({
   // ======================
   // 总绑定事件方法，管理所有事件的绑定和解绑
   const bindEventListener = (container: SVGGElement, graph: SVGSVGElement) => {
-    const cleanSelectedNodeEvent = bindSelectedNodeEvent(container);
-    const cleanChangeNodeExpandStateEvent = bindChangeNodeExpandStateEvent(container, graph);
+    const cleanDragEvent = bindDragEvent(container, graph);
     const cleanWheelEvent = bindWheelEvent(container, graph);
+    const cleanFitScreenEvent = bindFitScreenEvent(container);
+    const cleanContextMenuEvent = bindContextMenuEvent(graph);
+    const cleanSelectedNodeEvent = bindSelectedNodeEvent(container);
+    const cleanBindKeyboardEvent = bindKeyboardEvent(container, graph);
+    const cleanChangeNodeExpandStateEvent = bindChangeNodeExpandStateEvent(container, graph);
     return () => {
+      cleanDragEvent();
       cleanWheelEvent();
+      cleanFitScreenEvent();
+      cleanContextMenuEvent();
       cleanSelectedNodeEvent();
+      cleanBindKeyboardEvent();
       cleanChangeNodeExpandStateEvent();
     };
   };
+
   const bindSelectedNodeEvent = (container: SVGGElement) => {
     const onSelectNodeEvent = (event: any) => {
       event.preventDefault();
@@ -444,6 +510,17 @@ export const useHierarchyGraph = ({
     container.addEventListener('click', throttleSelectNodeEvent);
     return () => {
       container.removeEventListener('click', throttleSelectNodeEvent);
+    };
+  };
+
+  const bindFitScreenEvent = (container: SVGGElement) => {
+    const onFitScreenEvent = (event: any) => {
+      event.preventDefault();
+      updateTransform(container as unknown as HTMLElement, { x: 0, y: 1, scale: 1 });
+    };
+    document.addEventListener('fitScreen', onFitScreenEvent);
+    return () => {
+      document.removeEventListener('fitScreen', onFitScreenEvent);
     };
   };
 
@@ -481,22 +558,21 @@ export const useHierarchyGraph = ({
       await changeNodeExpandState(nodeInfo);
       needChangeNodeCenter.current = true;
       // 如果是点击展开，触发同步展开事件，通知展开对应节点
-      //   if (isClickGraph && this.isSyncExpand && this.graphType !== 'Single') {
-      //     const findRes = this.findMatchedNodeName(nodeName);
-      //     const changeMatchNodeExpandState = new CustomEvent('changeMatchNodeExpandState', {
-      //       detail: {
-      //         nodeName: findRes.matchedNodeName, // 通知通信图展开对应节点
-      //         nodeExpandState: findRes?.selectedNode?.expand,
-      //         graphType: this.graphType,
-      //       },
-      //       bubbles: true, // 允许事件冒泡
-      //       composed: true, // 允许跨 Shadow DOM 边界
-      //     });
-      //     this.dispatchEvent(changeMatchNodeExpandState);
-      //   }
-      //   const transform = this.changeNodeCenter(nodeName);
-
-      // };
+      const { isSyncExpand } = useGraphStore.getState();
+      if (isClickGraph && isSyncExpand && graphType !== 'Single') {
+        const findRes = findMatchedNodeName(nodeName);
+        const changeMatchNodeExpandState = new CustomEvent('changeMatchNodeExpandState', {
+          detail: {
+            nodeName: findRes.matchedNodeName, // 通知通信图展开对应节点
+            nodeExpandState: findRes?.selectedNode?.expand,
+            graphType: graphType,
+          },
+          bubbles: true, // 允许事件冒泡
+          composed: true, // 允许跨 Shadow DOM 边界
+        });
+        container.dispatchEvent(changeMatchNodeExpandState);
+      }
+      changeNodeCenter(nodeName);
     };
     const onDoubleClickGraphEvent = (event: any) => {
       event.preventDefault();
@@ -518,14 +594,239 @@ export const useHierarchyGraph = ({
       const transform = parseTransform(transformStr);
       const delta = event.deltaY > 0 ? -MOVE_STEP : MOVE_STEP;
       transform.y = transform.y + delta;
-      changeGraphPosition(container as unknown as HTMLElement, transform.x, transform.y, transform.scale);
-      // const newTransform = d3.zoomIdentity.translate(transform.x, transform.y).scale(transform.scale);
-      // this.minimap?.zoom(newTransform);
+      updateTransform(container as unknown as HTMLElement, transform);
     };
     const throttleWheelEvent = throttle(onwheelEvent, 16);
     graph?.addEventListener('wheel', throttleWheelEvent);
     return () => {
       graph?.removeEventListener('wheel', throttleWheelEvent);
+    };
+  };
+  const bindDragEvent = (container: SVGGElement, graph: SVGSVGElement) => {
+    let isDragging = false; // 是否正在拖拽
+    let startX = 0; // 鼠标按下时的初始 X 坐标
+    let startY = 0; // 鼠标按下时的初始 Y 坐标
+    let initialTransform = { x: 0, y: 0, scale: 1.8 }; // 初始平移值
+    const handleMouseDown = (event: any) => {
+      event.preventDefault();
+      isDragging = true;
+      startX = event.clientX;
+      startY = event.clientY;
+      const transformStr = container.getAttribute('transform') || '';
+      initialTransform = parseTransform(transformStr);
+    };
+    const handleMouseMove = (event: any) => {
+      if (isDragging) {
+        const dx = event.clientX - startX;
+        const dy = event.clientY - startY;
+        let newX = initialTransform.x + dx;
+        let newY = initialTransform.y + dy;
+        const scale = initialTransform.scale;
+        updateTransform(container as unknown as HTMLElement, { x: newX, y: newY, scale });
+      }
+    };
+    const handleMouseUp = () => {
+      if (isDragging) {
+        isDragging = false;
+      }
+    };
+    const throttledMouseMove = throttle(handleMouseMove, 16);
+    graph?.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('mousemove', throttledMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+    // 返回清理函数
+    return () => {
+      graph?.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('mousemove', throttledMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  };
+
+  const bindKeyboardEvent = (container: SVGGElement, graph: SVGSVGElement) => {
+    let isMouseInside = false;
+    const handleMouseEnter = () => {
+      isMouseInside = true;
+    };
+
+    const handleMouseLeave = () => {
+      isMouseInside = false;
+    };
+    const handleKeyDown = (event: any) => {
+      if (!isMouseInside) {
+        return;
+      }
+
+      const transformStr = container.getAttribute('transform') || '';
+      const transform = parseTransform(transformStr);
+
+      switch (event.key) {
+        case 'w':
+        case 'W': // 放大
+          transform.scale += SCALE_STEP;
+          if (transform.scale > MAX_SCALE) {
+            return;
+          }
+          break;
+        case 's':
+        case 'S': // 缩小
+          transform.scale -= SCALE_STEP;
+          if (transform.scale < MIN_SCALE) {
+            return;
+          }
+          break;
+        case 'a':
+        case 'A': // 左移
+          transform.x -= MOVE_STEP;
+          break;
+        case 'd':
+        case 'D': // 右移
+          transform.x += MOVE_STEP;
+          break;
+        default: {
+          return;
+        } // 如果不是指定键，则退出
+      }
+
+      // 更新图形位置
+      updateTransform(container as unknown as HTMLElement, transform);
+    };
+
+    // 使用 throttle 包装键盘事件处理函数
+    const throttledHandleKeyDown = throttle(handleKeyDown, 16);
+
+    graph?.addEventListener('mouseenter', handleMouseEnter);
+    graph?.addEventListener('mouseleave', handleMouseLeave);
+    document.addEventListener('keydown', throttledHandleKeyDown);
+
+    // 返回清理函数
+    return () => {
+      graph?.removeEventListener('mouseenter', handleMouseEnter);
+      graph?.removeEventListener('mouseleave', handleMouseLeave);
+      document.removeEventListener('keydown', throttledHandleKeyDown);
+    };
+  };
+
+  const bindContextMenuEvent = (graph: SVGSVGElement) => {
+    const onExpandMatchedNode = (selectedNode: string | undefined) => {
+      const { matchedNodeName } = findMatchedNodeName(selectedNode || '');
+      const matchedNodeType = graphType == GRAPH_TYPE.NPU ? GRAPH_TYPE.BENCH : GRAPH_TYPE.NPU;
+      const hightLightMatchedNode = {
+        [graphType]: selectedNode || undefined,
+        [matchedNodeType]: matchedNodeName,
+      };
+      setHightLightMatchedNode(hightLightMatchedNode);
+      setSelectedNode(matchedNodeName || '');
+    };
+
+    const onCommunicateNodeSelected: MenuProps['onSelect'] = (event) => {
+      console.log('onCommunicateNodeSelected', event);
+      const { key } = event;
+      const keyInfo = key.split('-');
+      const rankId = Number(keyInfo[0]);
+      const nodeName = keyInfo[1];
+      switch (currentMetaFileType) {
+        case 'db':
+          if (rankId !== undefined) {
+            setCurrentMetaRank(rankId);
+          } else {
+            messageApi.error('rankId错误');
+          }
+          break;
+        case 'json':
+          const newMetaFile = metaFileOptions[rankId]?.value;
+          console.log('newMetaFile', newMetaFile);
+          if (newMetaFile) {
+            setCurrentMetaFile(String(newMetaFile));
+          } else {
+            console.log('rankId', rankId);
+            messageApi.error('rankId错误');
+          }
+          break;
+      }
+      //ToDO：待优化： 等待图加载完成之后再触发，可能会存在问题
+      setTimeout(() => {
+        setSelectedNode(nodeName);
+      }, 1000);
+    };
+
+    const onContextmenuEvent = (event: any) => {
+      event.preventDefault();
+      const target = event.target as HTMLElement;
+      // 图外点击，不显示右键菜单
+      if (target.tagName.toLowerCase() !== 'rect' && target.tagName.toLowerCase() !== 'text') {
+        event.stopPropagation();
+      } else {
+        const contextMenuItems: MenuProps['items'] = [];
+        const selectedNode = target.getAttribute('name') || '';
+        if (graphType !== 'Single') {
+          contextMenuItems.push({
+            label: (
+              <Button
+                type="text"
+                onClick={() => {
+                  onExpandMatchedNode(selectedNode);
+                }}
+                icon={<AimOutlined />}
+              >
+                定位对应侧节点
+              </Button>
+            ),
+            key: EXPAND_MATCHED_NODE,
+          });
+        }
+
+        const nodeName = selectedNode?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '') ?? '';
+        const hierarchyObject = hierarchyObjectRef.current;
+        const nodeData = hierarchyObject[nodeName];
+        if (!isEmpty(nodeData?.matchedDistributed)) {
+          const matchedDistributed = nodeData?.matchedDistributed;
+          const communicationsType = matchedDistributed?.communications_type || 'send';
+          const nodeInfo = matchedDistributed?.nodes_info || {};
+          const rankIds = Object.keys(nodeInfo);
+          // const rankIds = [1, 2, 3, 4, 5, 6, 7, 8];
+          const children = rankIds.map((rankId) => {
+            const communicateNode = nodeInfo[Number(rankId)];
+            const precision_index = Number(communicateNode?.[0]) || 0;
+            const communicateNodeName = communicateNode?.[1]; // 通信节点名称
+            const prefix = PREFIX_MAP[graphType];
+            const communicateNodeLabel = `${prefix}${communicateNodeName}`;
+            const { colors } = useGraphStore.getState(); // 从事不要用外层的color，闭包会导致拿不到最新的数据
+            const communicateNodePrecisionColor = calcColorByPrecision(precision_index, colors);
+            return {
+              key: `${rankId}-${communicateNodeLabel}`,
+              label: (
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <Tag key={rankId} color={communicateNodePrecisionColor} style={{ width: 30, height: 15 }}></Tag>
+                  {`rank${rankId}`}
+                </div>
+              ),
+            };
+          });
+          const options: Required<MenuProps>['items'] = [
+            {
+              key: communicationsType,
+              icon: DATA_COMMUNICATION_ICON[communicationsType],
+              label: DATA_COMMUNICATION_TYPE[communicationsType],
+              children,
+            },
+          ];
+
+          const menuItem = {
+            label: <Menu items={options} onSelect={onCommunicateNodeSelected} />,
+            key: DATA_COMMUNICATION,
+          };
+          contextMenuItems.push(menuItem);
+        }
+
+        setContextMenuItems(contextMenuItems);
+        setSelectedNode(selectedNode || '');
+        needChangeNodeCenter.current = false; // 点击不需要改变中心节点
+      }
+    };
+    const throttleContextMenuEvent = throttle(onContextmenuEvent, 16);
+    graph?.addEventListener('contextmenu', throttleContextMenuEvent);
+    return () => {
+      graph?.removeEventListener('contextmenu', throttleContextMenuEvent);
     };
   };
 
@@ -538,36 +839,32 @@ export const useHierarchyGraph = ({
       cleanEventListener.current?.();
       if (containerRef.current && graphRef.current) {
         setSelectedNode(''); // 初始化时，清空选中节点
-        containerRef.current.innerHTML = '';
+        containerRef.current.innerHTML = '';        
         cleanEventListener.current = bindEventListener(containerRef.current, graphRef.current);
         rootNameRef.current = Object.keys(data)[0];
       }
     }
   };
 
-  // 自动初始化
-  useEffect(() => {
-    if (!currentMetaDir || !currentMetaFile) return;
-    initHierarchy(getCurrentSelection());
-  }, [currentMetaFile]);
-
   // 自动重绘
   useEffect(() => {
     const hierarchyObject = hierarchyObjectRef.current;
     if (!isEmpty(hierarchyObject)) {
       changeSelectNode(selectedNode);
-      renderGraph(hierarchyObject, selectedNode);
+      renderGraph(hierarchyObject, selectedNode, transform);
     }
   }, [hierarchyObjectRef.current, colors, selectedNode]);
 
   useEffect(() => {
     const hightLightNodeName = hightLightMatchedNode[graphType];
-    renderGraph(hierarchyObjectRef.current, hightLightNodeName);
-  }, [hightLightMatchedNode]);
+    renderGraph(hierarchyObjectRef.current, hightLightNodeName, transform);
+  }, [hightLightMatchedNode, transform]);
 
   return {
     expanding,
     graphRef,
     containerRef,
+    hierarchyObjectRef,
+    initHierarchy,
   };
 };

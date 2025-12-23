@@ -17,18 +17,17 @@ import { create } from 'zustand';
 import { CURRENT_PAGE, CURRENT_TAB } from '../common/constant';
 
 interface GlobalStateType {
-    currentTab: CURRENT_TAB
-    currentPage: CURRENT_PAGE;
-    setCurrentTab: (tab: GlobalStateType['currentTab']) => void;
-    setCurrentPage: (page: GlobalStateType['currentPage']) => void;
+  currentTab: CURRENT_TAB;
+  currentPage: CURRENT_PAGE;
+  setCurrentTab: (tab: GlobalStateType['currentTab']) => void;
+  setCurrentPage: (page: GlobalStateType['currentPage']) => void;
 }
 
 const useGlobalStore = create<GlobalStateType>()((set) => ({
-    currentTab: CURRENT_TAB.PRECISION_TAB,
-    currentPage: CURRENT_PAGE.DASHBOARD,
-    setCurrentTab: (tab: GlobalStateType['currentTab']) => set({ currentTab: tab }),
-    setCurrentPage: (page: GlobalStateType['currentPage']) => set({ currentPage: page }),
-
-}))
+  currentTab: CURRENT_TAB.PRECISION_TAB,
+  currentPage: CURRENT_PAGE.DASHBOARD,
+  setCurrentTab: (tab: GlobalStateType['currentTab']) => set({ currentTab: tab }),
+  setCurrentPage: (page: GlobalStateType['currentPage']) => set({ currentPage: page }),
+}));
 
 export default useGlobalStore;

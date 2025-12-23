@@ -13,13 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import styles from "./index.module.less";
+import { BUILD_STEP } from '../../../common/constant';
+import { useVisualizedStore } from '../../../store/useVisualizedStore';
+import BuildInfo from './BuildInfo';
+import BuildProcess from './BuildProcess';
+import BuildResult from './BuildResult';
 
 const Visualization = () => {
+  const currentBuildStep = useVisualizedStore((state) => state.currentBuildStep);
   return (
-    <div className={styles.container}>
-      <div className="visualization__title">Visualization</div>
-      <div className="visualization__content">Visualization</div>
+    <div style={{ height: '100vh' }}>
+      {currentBuildStep === BUILD_STEP.BUILD_CONFIG && <BuildInfo />}
+      {currentBuildStep === BUILD_STEP.BUILD_PROGRESS && <BuildProcess />}
+      {currentBuildStep === BUILD_STEP.BUILD_RESULT && <BuildResult />}
     </div>
   );
 };

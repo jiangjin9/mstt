@@ -40,7 +40,7 @@ class GraphsPlugin(base_plugin.TBPlugin):
     plugin_name = PLUGIN_NAME
 
     def __init__(self, context):
-        """Instantiates GraphsPlugin via TensorBoard core.
+        """Instantiates GraphsPlugin via TensorBoard core.·
 
         Args:
           context: A base_plugin.TBContext instance.
@@ -57,6 +57,10 @@ class GraphsPlugin(base_plugin.TBPlugin):
             '/index.html': GraphView.static_file_route,
             "/load_meta_dir": GraphView.load_meta_dir,
             "/filterNodes": GraphView.search_node,
+            '/loadConvertedGraphData': GraphView.load_converted_graph_data,
+            '/convertToGraph': GraphView.convert_to_graph,
+            '/getConvertProgress':GraphView.get_convert_progress,
+            "/screen": GraphView.search_node,
             '/loadGraphData': GraphView.load_graph_data,
             '/loadGraphConfigInfo': GraphView.load_graph_config_info,
             '/loadGraphAllNodeList': GraphView.load_graph_all_node_list,

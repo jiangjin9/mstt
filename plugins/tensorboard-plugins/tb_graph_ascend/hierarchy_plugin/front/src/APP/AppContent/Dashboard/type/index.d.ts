@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { SelectionType } from '../../graph_ascend/type';
+import { SelectionType } from "../../graph_ascend/type";
 export interface HierarchyNodeType {
   x: number;
   y: number;
@@ -68,65 +68,23 @@ export interface ContextMenuItem {
 }
 
 export interface UseGraphType {
-  bindInnerRect: (container: any, data: any) => void;
-  bindOuterRect: (container: any, data: any) => void;
-  bindText: (container: any, data: any) => void;
-  preProcessData: (
-    hierarchyObject: { [key: string]: HierarchyNodeType },
-    data: any[],
-    selectedNode: string,
-    config: PreProcessDataConfigType,
-    transform: { x: number; y: number; scale: number },
-  ) => Array<any>;
-  changeNodeExpandState: (nodeInfo: any, metaData: SelectionType) => Promise<any>;
-  createComponent: (text, precision, colors: PreProcessDataConfigType['colors']) => any;
-  updateHierarchyData: (graphType: string, metaData: SelectionType) => Promise<any>;
+    bindInnerRect: (container: any, data: any) => void;
+    bindOuterRect: (container: any, data: any) => void;
+    bindText: (container: any, data: any) => void;
+    preProcessData: (
+        hierarchyObject: { [key: string]: HierarchyNodeType },
+        data: any[],
+        selectedNode: string,
+        config: PreProcessDataConfigType,
+        transform: { x: number; y: number; scale: number },
+    ) => Array<any>;
+    changeNodeExpandState: (nodeInfo: any, metaData: SelectionType) => Promise<any>;
+    createComponent: (text, precision, colors: PreProcessDataConfigType['colors']) => any;
+    updateHierarchyData: (graphType: string, metaData: SelectionType) => Promise<any>;
 }
 
 export interface TransformType {
-  x: number;
-  y: number;
-  scale: number;
-}
-
-export interface NodeWithStatus {
-  name: string;
-  status: string;
-}
-
-export interface NodeWithColor {
-  name: string;
-  color?: string;
-}
-
-interface NodeInfoDetail {
-  id: string;
-  input_data: Record<string, Record<string, unknown> | string>;
-  output_data: Record<string, Record<string, unknown> | string>;
-  stack_info: string[];
-  parallel_merge_info: string[];
-}
-
-/**
- * 后端接口直接返回
- */
-export interface NodeInfoResult {
-  npu?: NodeInfoDetail;
-  bench?: NodeInfoDetail;
-}
-
-interface ConvertedNodeInfoDetail {
-  name: string;
-  inputData: Record<string, Record<string, unknown> | string>;
-  outputData: Record<string, Record<string, unknown> | string>;
-  stackData: string;
-  parallelMergeInfo: string;
-}
-
-/**
- * 转换为前端可用数据结构
- */
-export interface NodeInfoType {
-  npu?: ConvertedNodeInfoDetail;
-  bench?: ConvertedNodeInfoDetail;
-}
+    x: number;
+    y: number;
+    scale: number;
+};

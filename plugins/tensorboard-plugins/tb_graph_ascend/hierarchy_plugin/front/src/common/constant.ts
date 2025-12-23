@@ -35,9 +35,16 @@ export enum CURRENT_BOARD_SIDER {
 
 export enum BUILD_STEP {
   BUILD_CONFIG = 1, // 构建配置
-  BUILD_GRAPH = 2, // 构建图
-  BUILD_SUCCESS = 3, // 构建成功
-  BUILD_FAILED = 4, // 构建失败
+  BUILD_PROGRESS = 2, // 构建图
+  BUILD_RESULT = 3, // 构建成功
+}
+
+export enum ControlButton {
+  NPU_MAP = 'NPU_MAP',
+  Bench_MAP = 'Bench_MAP',
+  MATCH_SYNC = 'MATCH_SYNC',
+  PROFILE = 'PROFILE',
+  EXPAND = 'EXPAND',
 }
 
 export const NPU_PREFIX = 'N___';
@@ -50,6 +57,20 @@ export const JSON_TYPE = 'json';
 export const DB_TYPE = 'db';
 
 export const MIN_GRAPH_WIDTH = 200;
+
+export const EXPAND_MATCHED_NODE = 1;
+export const DATA_COMMUNICATION = 2;
+export const DATA_COMMUNICATION_TYPE = {
+  send: '数据发送',
+  receive: '数据接收',
+  send_receive: '数据发送接收',
+};
+
+export const DATA_COMMUNICATION_ICON = {
+  send: 'send',
+  receive: 'receive',
+  send_receive: 'send_receive',
+};
 
 export const defaultColorSetting = [
   { key: '#FFFCF3', values: [0, 0.2] },

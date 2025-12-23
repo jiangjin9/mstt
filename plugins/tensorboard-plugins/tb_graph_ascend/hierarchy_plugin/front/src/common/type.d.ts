@@ -15,18 +15,17 @@
  */
 
 export interface ApiResponse<T = any> {
-    success: boolean; // 是否成功
-    data?: T; // 响应数据
-    error?: string; // 错误信息
+  success: boolean; // 是否成功
+  data?: T; // 响应数据
+  error?: string; // 错误信息
 }
 
-
 export interface CurrentMetaDataType {
-    run: string;
-    tag: string;
-    type: 'json' | 'db';
-    lang: 'zh-CN' | 'en';
-    microStep?: number;
-    step?: number;
-    rank?: number;
+  run: string;
+  tag: string;
+  type: 'json' | 'db';
+  lang: 'zh' | 'en';
+  microStep?: number;
+  step?: number;
+  rank?: number;
 }
