@@ -14,18 +14,21 @@
  * limitations under the License.
  */
 
-import { Layout } from 'antd';
+import { Layout, Splitter } from 'antd';
 import BoardSider from './BoardSider';
 import BoardContent from './BoardContent';
 import useGraphStore from '../../../store/useGraphStore';
 import { useEffect } from 'react';
 import styles from './index.module.less';
+import BorderFooter from './BoardFooter';
 
 const { Header, Sider, Content, Footer } = Layout;
 
 const Dashboard = () => {
   const currentMetaFile = useGraphStore((state) => state.currentMetaFile);
   const fetchGraphConfig = useGraphStore((state) => state.fetchGraphConfig);
+  const currentMetaData = useGraphStore((state) => state.getCurrentMetaData)();
+  const fetchAllNodeList = useGraphStore((state) => state.fetchAllNodeList);
 
   useEffect(() => {
     if (currentMetaFile) {
@@ -33,18 +36,40 @@ const Dashboard = () => {
     }
   }, [currentMetaFile]);
 
+  useEffect(() => {
+    if (currentMetaData.tag && currentMetaData.run) {
+      fetchAllNodeList();
+    }
+  }, [JSON.stringify(currentMetaData)]);
+
   return (
     <Layout className={styles.dashboardLayout}>
-      <Sider width={400} className={styles.controlSider}>
-        <BoardSider />
-      </Sider>
-      <Layout>
-        <Header className={styles.header}>Header</Header>
-        <Content className={styles.content}>
-          <BoardContent />
-        </Content>
-        <Footer className={styles.footer}>Footer</Footer>
-      </Layout>
+      <Splitter>
+        <Splitter.Panel collapsible defaultSize="20%" min="10%" max="30%" className={styles.controlSiderPanel}>
+          <Sider width={'100%'} className={styles.controlSider}>
+            <BoardSider />
+          </Sider>
+        </Splitter.Panel>
+        <Splitter.Panel className={styles.contentPanel}>
+          <Layout className={styles.contentLayout}>
+            <Header className={styles.header}>
+              <div>Header</div>
+            </Header>
+            <Splitter layout="vertical">
+              <Splitter.Panel collapsible defaultSize="70%" min="5%" max="90%">
+                <Content className={styles.content}>
+                  <BoardContent />
+                </Content>
+              </Splitter.Panel>
+              <Splitter.Panel collapsible>
+                <Footer className={styles.footer}>
+                  <BorderFooter />
+                </Footer>
+              </Splitter.Panel>
+            </Splitter>
+          </Layout>
+        </Splitter.Panel>
+      </Splitter>
     </Layout>
   );
 };

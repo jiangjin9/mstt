@@ -13,15 +13,71 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Typography } from "antd";
+import { Radio, Input, type RadioChangeEvent } from 'antd';
+import useGraphStore from '../../../../../store/useGraphStore';
+import type { CheckboxGroupProps } from 'antd/es/checkbox';
+import { useEffect, useState } from 'react';
+import VirtualNodeList from '../components/VirtualNodeList';
+import PanelHeader from '../components/PanelHeader';
+import styles from './index.module.less';
+import { BENCH_PREFIX, NPU_PREFIX } from '../../../../../common/constant';
 
-const Text = Typography.Text;
+const { Search } = Input;
 
 const SearchSider = () => {
+  const isSingleGraph = useGraphStore((state) => state.isSingleGraph);
+  const { npuNodeList, benchNodeList } = useGraphStore((state) => state.graphNodeList);
+
+  const options: CheckboxGroupProps<string>['options'] = [
+    { label: '调试侧', value: NPU_PREFIX },
+    { label: '标杆侧', value: BENCH_PREFIX, disabled: isSingleGraph },
+  ];
+
+  const [searchName, setSearchName] = useState<string>('');
+  const [nodeList, setNodeList] = useState<string[]>(npuNodeList);
+  // 节点名称筛选之后的列表
+  const [searchedNodes, setSearchedNodes] = useState<string[]>(nodeList);
+  // 查询哪一侧节点
+  const [currentSide, setCurrentSide] = useState<string>(NPU_PREFIX);
+
+  const onRadioChange = (e: RadioChangeEvent): void => {
+    setCurrentSide(e.target.value);
+    setNodeList(e.target.value === NPU_PREFIX ? npuNodeList : benchNodeList);
+  };
+
+  const onInputChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    setSearchName(e.target.value);
+  };
+
+  const onSearch = (value: string): void => {
+    setSearchName(value);
+  };
+
+  useEffect(() => {
+    setSearchedNodes(nodeList.filter((node) => node.includes(searchName)));
+  }, [nodeList, searchName]);
+
   return (
-    <>
-      <Text> SearchSider</Text>
-    </>
+    <div className={styles.searchSider}>
+      <Radio.Group options={options} onChange={onRadioChange} value={currentSide} />
+      <Search
+        className={styles.search}
+        placeholder="请输入名称搜索"
+        onSearch={onSearch}
+        onChange={onInputChange}
+        maxLength={200}
+      />
+      <PanelHeader nodes={searchedNodes} prefix={isSingleGraph ? '' : currentSide} />
+      <VirtualNodeList
+        nodes={searchedNodes.map((node) => {
+          return { name: node };
+        })}
+        query={searchName}
+        height={'calc(100vh - 150px)'}
+        prefix={isSingleGraph ? '' : currentSide}
+        visibleItems={40}
+      />
+    </div>
   );
 };
 

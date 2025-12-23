@@ -18,12 +18,51 @@ import request from '../common/request';
 import type { CurrentMetaDataType } from '../common/type';
 
 export interface RequestGraphConfigParamsType {
-    metaData: CurrentMetaDataType;
+  metaData: CurrentMetaDataType;
+}
+
+export interface FilterNodesRequestParams {
+  metaData: CurrentMetaDataType;
+  type: string;
+  values: Array<string | number | number[]>;
+}
+
+export interface GetNodeInfoRequestParams {
+  metaData: CurrentMetaDataType;
+  nodeInfo: {
+    nodeName: string;
+    nodeType: string;
+  };
 }
 
 export const loadGraphFileInfoList = <T>() => request<T>({ url: 'load_meta_dir', method: 'POST' });
 
-export const loadGraphConfig = <T>(params: RequestGraphConfigParamsType) => request<T>({ url: 'loadGraphConfigInfo', method: 'POST', data: params });
+export const loadGraphConfig = <T>(params: RequestGraphConfigParamsType) =>
+  request<T>({ url: 'loadGraphConfigInfo', method: 'POST', data: params });
 
-export const requestChangeNodeExpandState = <T>(params: any) => request<T>({ url: 'changeNodeExpandState', method: 'POST', data: params });
+export const requestChangeNodeExpandState = <T>(params: any) =>
+  request<T>({ url: 'changeNodeExpandState', method: 'POST', data: params });
 
+/**
+ * 筛选节点列表
+ * @param params
+ * @returns
+ */
+export const filterNodes = <T>(params: FilterNodesRequestParams) =>
+  request<T>({ url: 'filterNodes', method: 'POST', data: params });
+
+/**
+ * 获取全量节点列表
+ * @param params
+ * @returns
+ */
+export const loadGraphAllNodeList = <T>(params: RequestGraphConfigParamsType) =>
+  request<T>({ url: 'loadGraphAllNodeList', method: 'POST', data: params });
+
+/**
+ * 获取选中节点信息
+ * @param params
+ * @returns
+ */
+export const getNodeInfo = <T>(params: GetNodeInfoRequestParams) =>
+  request<T>({ url: 'getNodeInfo', method: 'POST', data: params });

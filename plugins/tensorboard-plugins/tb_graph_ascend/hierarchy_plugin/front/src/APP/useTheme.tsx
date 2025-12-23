@@ -77,10 +77,16 @@ const useTheme = (): ParentThemeResult => {
       ? {
           colorBgContainer: '#1a1a1a',
           colorBgLayout: '#0f0f0f',
+          colorListHover: '#1d1d1d',
+          colorListSelected: '#15325b',
+          colorListSelectedHover: '#15417e',
         }
       : {
           colorBgContainer: '#ffffff',
           colorBgLayout: '#ffffff',
+          colorListHover: '#fafafa',
+          colorListSelected: '#e6f4ff',
+          colorListSelectedHover: '#bae0ff',
         };
 
   return { themeType, themeToken, toggleTheme };

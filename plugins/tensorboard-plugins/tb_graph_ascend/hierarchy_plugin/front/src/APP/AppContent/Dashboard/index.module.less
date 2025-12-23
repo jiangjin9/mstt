@@ -17,17 +17,26 @@
 .dashboardLayout {
     height: 100vh;
     overflow: hidden;
+}
+
+.contentLayout {
+    height: 100%;
     overflow: hidden;
+}
 
-
+.controlSiderPanel {
+    background: var(--color-bg-container);
+    border-right: 1px solid var(--ant-color-panel-border);
+    flex-grow: 1;
 }
 
 .controlSider {
     background: var(--color-bg-container);
-    color: white;
-    border-right: 1px solid #e6e6e6;
 }
 
+.contentPanel {
+    flex-grow: 1 !important;
+}
 
 .header {
     height: 40px;
@@ -36,20 +45,19 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    border-bottom: 1px solid #e6e6e6;
+    border-bottom: 1px solid var(--ant-color-panel-border);
 }
 
 .content {
-    height: 900px;
+    height: 100%;
     padding: 0;
     background: var(--color-bg-container);
-    border-bottom: 1px solid #e6e6e6;
+    border-bottom: 1px solid var(--ant-color-panel-border);
 }
 
 
 .footer {
-    height: 375px;
+    height: 100%;
     padding: 0;
     background: var(--color-bg-container);
-
 }

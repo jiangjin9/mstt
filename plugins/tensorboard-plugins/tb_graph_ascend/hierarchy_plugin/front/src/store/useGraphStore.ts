@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 import { create } from 'zustand';
-import { loadGraphConfig, loadGraphFileInfoList } from '../api/board';
+import { loadGraphAllNodeList, loadGraphConfig, loadGraphFileInfoList } from '../api/board';
 
 import type { ApiResponse } from '../common/type';
-import type { GraphConfigType, FileInfoListType } from './types/useGraphStore';
+import type { GraphConfigType, FileInfoListType, GraphAllNodeType } from './types/useGraphStore';
 import type { DefaultOptionType } from 'antd/es/select';
 import type { CurrentMetaDataType } from '../common/type';
 import { GRAPH_TYPE } from '../common/constant';
@@ -33,6 +33,8 @@ interface GraphStorType {
     currentMetaRank: number;
     currentMetaMicroStep: number;
     currentLang: 'zh-CN' | 'en';
+    // 当前是否为精度溢出模式
+    isOverflowMode: boolean;
 
     selectedNode: string;
     hightLightMatchedNode: {
@@ -45,7 +47,8 @@ interface GraphStorType {
 
     colors: GraphConfigType['colors'];
     tooltips: GraphConfigType['tooltips'];
-    overflowCheck: GraphConfigType['overflowCheck'];
+    // 当前数据是否有精度溢出数据
+    hasOverflow: GraphConfigType['hasOverflow'];
     isSingleGraph: GraphConfigType['isSingleGraph'];
     task: GraphConfigType['task'];
 
@@ -54,6 +57,7 @@ interface GraphStorType {
     stepOptions: DefaultOptionType[];
     rankOptions: DefaultOptionType[];
 
+    graphNodeList: GraphAllNodeType;
 
     setMessageApi: (messageApi: any) => void;
 
@@ -69,6 +73,7 @@ interface GraphStorType {
     setHightLightMatchedNode: (node: {
         [key in GRAPH_TYPE]?: string;
     }) => void;
+    setOverflowMode: (isOverflow: boolean) => void;
 
     updateCurrentMetaFileByDir: (dir: string) => void;
 
@@ -78,6 +83,7 @@ interface GraphStorType {
 
     fetchGraphConfig: () => Promise<void>;
 
+    fetchAllNodeList: () => Promise<void>;
 }
 
 const useGraphStore = create<GraphStorType>()((set, get) => ({
@@ -89,6 +95,7 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
     currentMetaRank: 0,
     currentMetaMicroStep: -1,
     currentLang: "zh-CN",
+    isOverflowMode: false,
 
     selectedNode: "",
     hightLightMatchedNode: {},
@@ -99,7 +106,7 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
 
     colors: {},
     tooltips: '',
-    overflowCheck: false,
+    hasOverflow: false,
     isSingleGraph: false,
     task: '',
     matchedConfigFilesOptions: [],
@@ -107,6 +114,15 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
     stepOptions: [],
     rankOptions: [],
     microStepOptions: [],
+
+    graphNodeList: {
+        npuNodeList: [],
+        benchNodeList: [],
+        npuUnMatchNodes: [],
+        benchUnMatchNodes: [],
+        npuMatchNodes: [],
+        benchMatchNodes: []
+    },
 
     getCurrentMetaData: () => {
         const currentMetaData = {
@@ -136,6 +152,7 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
     setHightLightMatchedNode: (hightLightMatchedNode: {
         [key in GraphType]?: string;
     }) => set({ hightLightMatchedNode }),
+    setOverflowMode: (isOverflow: boolean) => set({ isOverflowMode: isOverflow }),
 
     updateCurrentMetaFileByDir: (dir: string) => {
         const type = get().fileInfoList?.data?.[dir]?.type as GraphStorType['currentMetaFileType'];
@@ -176,7 +193,7 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
         if (success) {
             set({ colors: data?.colors });
             set({ tooltips: data?.tooltips });
-            set({ overflowCheck: data?.overflowCheck });
+            set({ hasOverflow: data?.hasOverflow });
             set({ isSingleGraph: data?.isSingleGraph });
             set({ task: data?.task });
             const matchedConfigFilesOptions = data?.matchedConfigFiles.map((item) => {
@@ -223,8 +240,20 @@ const useGraphStore = create<GraphStorType>()((set, get) => ({
             messageApi.error(error);
         }
 
-    }
+    },
 
+    fetchAllNodeList: async () => {
+        const messageApi = get().messageApi;
+        const selection = get().getCurrentMetaData();
+        const { success, data, error } = await loadGraphAllNodeList<GraphAllNodeType>({ metaData: selection });
+        if (success) {
+            if (data) {
+                set({ graphNodeList: data });
+            }
+        } else {
+            messageApi.error(error);
+        }
+    }
 
 }))
 
