@@ -25,7 +25,7 @@ document.addEventListener(
 document.addEventListener('contextmenu', e => e.preventDefault(), { passive: false });
 document.addEventListener('keydown', e => {
     // 检查目标元素是否在允许更多快捷键的容器内
-    const isInsideAllowShortcuts = (e.target as HTMLElement).closest('[data-allow-shortcuts]');
+    const isInsideAllowShortcuts = (e.target as HTMLElement)?.closest('[data-allow-shortcuts]');
 
     if (e.ctrlKey || e.metaKey) {
         if (isInsideAllowShortcuts && ['a', 'x'].includes(e.key.toLowerCase())) {
