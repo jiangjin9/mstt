@@ -40,3 +40,4 @@ csv_parser = { path = "../../rust/csv_parser" }
 parser = { path = "../../rust/parser" }
 fsg = { path = "../../rust/fsg" }
 build_errors = { path = "../../rust/build_errors" }
+sysinfo = "0.30.0"
