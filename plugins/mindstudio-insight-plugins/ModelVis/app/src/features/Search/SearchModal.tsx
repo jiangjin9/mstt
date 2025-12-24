@@ -101,12 +101,19 @@ export const SearchModal = (): JSX.Element => {
 
     useEffect(() => {
         if (visible) {
-            inputRef.current?.focus();
+            const input = inputRef.current;
+            if (input) {
+                input.focus();
+                // 将光标移动到文本末尾，清除任何已有的选择
+                const len = input.value.length;
+                input.setSelectionRange(len, len);
+            }
         }
     }, [visible]);
 
     return <div
         ref={ref}
+        data-allow-shortcuts="true"
         className={joinCls(
             '-translate-x-1/2 fixed top-28 left-1/2 z-50 flex h-[55%]',
             'w-full max-w-2xl flex-col rounded-lg py-8 pr-3',
