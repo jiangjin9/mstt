@@ -444,6 +444,13 @@ export class MIBase extends EventEmitter {
 					}
 					this.log("console", logContent);
 				}
+
+				if (miOutput.response.startsWith('@')) {
+					let logContent = miOutput.response
+					logContent = logContent.replace(/\\\\n/g, '\r\n').replace(/\"$/, '').replace(/^@\"/, '');
+					this.log("stdout", JSON.stringify(logContent).replace(/\"$/, '').replace(/^\"/, ''));
+				}
+
 				if (!this.userInputCmdTokens.has(miOutput.getToken()) && this.printMiOutput) {
 					this.log("console", `MI Output: ${JSON.stringify(miOutput)}`);
 				}
