@@ -101,7 +101,13 @@ export const SearchModal = (): JSX.Element => {
 
     useEffect(() => {
         if (visible) {
-            inputRef.current?.focus();
+            const input = inputRef.current;
+            if (input) {
+                input.focus();
+                // 将光标移动到文本末尾，清除任何已有的选择
+                const len = input.value.length;
+                input.setSelectionRange(len, len);
+            }
         }
     }, [visible]);
 
