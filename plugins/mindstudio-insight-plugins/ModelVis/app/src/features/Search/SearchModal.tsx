@@ -107,6 +107,7 @@ export const SearchModal = (): JSX.Element => {
 
     return <div
         ref={ref}
+        data-allow-shortcuts="true"
         className={joinCls(
             '-translate-x-1/2 fixed top-28 left-1/2 z-50 flex h-[55%]',
             'w-full max-w-2xl flex-col rounded-lg py-8 pr-3',

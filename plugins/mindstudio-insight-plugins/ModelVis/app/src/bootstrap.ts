@@ -24,10 +24,18 @@ document.addEventListener(
 );
 document.addEventListener('contextmenu', e => e.preventDefault(), { passive: false });
 document.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && ['c', 'v'].includes(e.key.toLocaleLowerCase())) {
-        return;
-    }
+    // 检查目标元素是否在允许更多快捷键的容器内
+    const isInsideAllowShortcuts = (e.target as HTMLElement).closest('[data-allow-shortcuts]');
+
     if (e.ctrlKey || e.metaKey) {
+        if (isInsideAllowShortcuts && ['a', 'x'].includes(e.key.toLowerCase())) {
+            return;
+        } else {
+            // 在普通元素上，只允许基本的复制粘贴
+            if (['c', 'v'].includes(e.key.toLowerCase())) {
+                return;
+            }
+        }
         e.preventDefault();
     }
 }, {
