@@ -22,8 +22,14 @@ import { useEffect, useRef, useState } from 'react';
 import { BUILD_STEP } from '../../../../common/constant';
 import { useTranslation } from 'react-i18next';
 
-const BuildProcess = () => {
+interface BuildProcessProps {
+  setResultStatus: (buildStatus: boolean) => void;
+  setResultLog: (resultLog: string) => void;
+}
+
+const BuildProcess = (props: BuildProcessProps) => {
   const { t } = useTranslation();
+  const { setResultStatus, setResultLog } = props;
   const eventSourceRef = useRef<EventSource | null>(null);
   const [modal, contextHolder] = Modal.useModal();
   const convertedGraphArgs = useVisualizedStore((state) => state.convertedGraphArgs);
@@ -62,10 +68,11 @@ const BuildProcess = () => {
     eventSourceRef.current.onmessage = (e: MessageEvent) => {
       const data = safeJSONParse(e.data);
 
-      if (data?.status === 'loading') {
+      if (data?.status === 'reading') {
         if (data.done) {
           eventSourceRef.current?.close();
           eventSourceRef.current = null;
+          setResultStatus(true);
         } else {
           setProgressValue(data.progress);
         }
@@ -75,6 +82,8 @@ const BuildProcess = () => {
     eventSourceRef.current.onerror = () => {
       eventSourceRef.current?.close();
       eventSourceRef.current = null;
+      setResultStatus(false);
+      setResultLog(t('build_error'));
     };
   };
 

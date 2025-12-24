@@ -41,7 +41,7 @@ export enum BUILD_STEP {
 
 export enum ControlButton {
   NPU_MAP = 'NPU_MAP',
-  Bench_MAP = 'Bench_MAP',
+  BENCH_MAP = 'BENCH_MAP',
   MATCH_SYNC = 'MATCH_SYNC',
   PROFILE = 'PROFILE',
   EXPAND = 'EXPAND',

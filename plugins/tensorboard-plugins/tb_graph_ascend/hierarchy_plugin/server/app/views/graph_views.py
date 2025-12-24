@@ -117,7 +117,7 @@ class GraphView:
             # npu_parallel_merge必须存在pp rank_size  tp vpp
             if npu_parallel_merge:
                 if not isinstance(npu_parallel_merge, dict):
-                    result = {'success': False, 'error':f'parallel_merge {GraphUtils.t("convertParamsError")}'}
+                    result = {'success': False, 'error':f'parallel_merge {GraphUtils.t("convertParamsError")}'} 
                 required_keys = {'pp', 'rank_size', 'tp', 'vpp'}
                 missing_keys = required_keys - set(npu_parallel_merge.keys())
                 if missing_keys:
@@ -130,7 +130,7 @@ class GraphView:
             
             if bench_parallel_merge:
                 if not isinstance(bench_parallel_merge, dict):
-                    result = {'success': False, 'error':f'parallel_merge {GraphUtils.t("convertParamsError")}'}
+                    result = {'success': False, 'error':f'parallel_merge {GraphUtils.t("convertParamsError")}'} 
                 required_keys = {'pp', 'rank_size', 'tp', 'vpp'}
                 missing_keys = required_keys - set(bench_parallel_merge.keys())
                 if missing_keys:

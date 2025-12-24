@@ -14,12 +14,17 @@
 # limitations under the License.
 # ==============================================================================
 import os
+import json
+import time
+import threading
+import subprocess
 from abc import ABC, abstractmethod
-
 from tensorboard.util import tb_logging
 from ..utils.graph_utils import GraphUtils
 from ..utils.global_state import GraphState
 from ..utils.constant import Extension, DataType
+from msprobe.core.common.file_utils import remove_path
+from msprobe.visualization.utils import ProgressInfo,update_progress_info
 
 logger = tb_logging.get_logger()
 DB_EXT = Extension.DB.value
@@ -96,30 +101,58 @@ class GraphServiceStrategy(ABC):
         layer_mapping = data.get('layer_mapping')
         overflow_check = data.get('overflow_check')
         fuzzy_match = data.get('fuzzy_match')
-        ## TODO: 调用转换接口
+        remove_path(output_path)
+        def call_path_api():
+            ProgressInfo.reset()
+            run_list=['msprobe','graph_visualize','tp',npu_path,'-gp',bench_path,'-o',output_path,'-progress-log']
+            proc=subprocess.Popen(run_list)
+            update_progress_info(proc,ProgressInfo)
+            
+        thread= threading.Thread(target=call_path_api)
+        thread.start()
         return {
             'success': True,
         }
         
     @staticmethod
     def get_convert_progress():
-        # print(f'process_running: {ProcessInfo.process_running}%')
-        # print(f'Current progress: {ProcessInfo.current_progress:.2f}%')
-        # while ProcessInfo.process_running:
-        #     print(f'Current progress: {ProcessInfo.current_progress:.2f}%')
-        #     process_info = {
-        #         'progress': ProcessInfo.current_progress,
-        #         'status': 'reading',
-        #     }
-        #     yield f"data: {json.dumps(process_info)}\n\n"
-        #     time.sleep(0.1)
-        # process_info = {
-        #     'progress': ProcessInfo.current_progress,
-        #     'status': 'done',
-        # }
-        # print(process_info)
-        # yield f"data: {json.dumps(process_info)}\n\n"
-        pass
+        try:
+            print(f'process_running: {ProgressInfo.process_running}%')
+            print(f'Current progress: {ProgressInfo.current_progress:.2f}%')
+
+            while ProgressInfo.process_running:
+                print(f'Current progress: {ProgressInfo.current_progress:.2f}%')
+                if len(ProgressInfo.error_msg) > 0:
+                    process_info = {
+                        'status': 'error',
+                        'progress': ProgressInfo.current_progress,
+                        'error': ProgressInfo.error_msg
+                    }
+                else:
+                    process_info = {
+                        'progress': ProgressInfo.current_progress,
+                        'status': 'writing',
+                    }
+                yield f"data: {json.dumps(process_info)}\n\n"
+                time.sleep(0.1)
+
+            # 正常完成
+            process_info = {
+                'progress': ProgressInfo.current_progress,
+                'status': 'done',
+            }
+            print(process_info)
+            yield f"data: {json.dumps(process_info)}\n\n"
+            
+        except Exception as e:
+            error_info = {
+                'status': 'error',
+                'error': str(e),  # 或者更详细的：traceback.format_exc()
+                'progress': getattr(ProgressInfo, 'current_progress', 0),
+            }
+            print("Error occurred:", error_info)
+            yield f"data: {json.dumps(error_info)}\n\n"
+
     
     @staticmethod
     def load_meta_dir():

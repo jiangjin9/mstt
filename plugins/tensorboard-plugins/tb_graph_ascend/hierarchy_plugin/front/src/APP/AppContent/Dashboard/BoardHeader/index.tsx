@@ -29,7 +29,7 @@ const BoardHeader = () => {
   // 使用枚举作为 key 的状态对象
   const [activeButtons, setActiveButtons] = useState<Record<ControlButton, boolean>>({
     [ControlButton.NPU_MAP]: true,
-    [ControlButton.Bench_MAP]: true,
+    [ControlButton.BENCH_MAP]: true,
     [ControlButton.MATCH_SYNC]: true,
     [ControlButton.PROFILE]: false,
     [ControlButton.EXPAND]: false,
@@ -90,7 +90,7 @@ const BoardHeader = () => {
         setIsShowNpuMiniMap(newActive);
         break;
 
-      case ControlButton.Bench_MAP:
+      case ControlButton.BENCH_MAP:
         setIsShowBenchMiniMap(newActive);
         break;
 
@@ -133,11 +133,11 @@ const BoardHeader = () => {
           onClick={() => toggleActive(ControlButton.NPU_MAP)}
         />
         <Button
-          key={ControlButton.Bench_MAP}
+          key={ControlButton.BENCH_MAP}
           type="text"
-          className={`${styles.controlItem} ${activeButtons[ControlButton.Bench_MAP] ? styles.activeControlItem : ''}`}
+          className={`${styles.controlItem} ${activeButtons[ControlButton.BENCH_MAP] ? styles.activeControlItem : ''}`}
           icon={<PicRightOutlined />}
-          onClick={() => toggleActive(ControlButton.Bench_MAP)}
+          onClick={() => toggleActive(ControlButton.BENCH_MAP)}
         />
         <Button
           key={ControlButton.MATCH_SYNC}
