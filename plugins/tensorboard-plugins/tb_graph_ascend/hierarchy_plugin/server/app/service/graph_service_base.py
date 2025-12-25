@@ -90,21 +90,52 @@ class GraphServiceStrategy(ABC):
             }
     @staticmethod
     def convert_to_graph(data):
-        framework = data.get('framework')
         npu_path = data.get('npu_path')
         bench_path = data.get('bench_path')
         output_path = data.get('output_path')
-        is_print_compare_log = data.get('is_print_compare_log')
-        parallel_merge = data.get('parallel_merge',{})
-        parallel_param_n = parallel_merge.get('parallel_param_n', None)
-        parallel_param_b = parallel_merge.get('parallel_param_b', None)
         layer_mapping = data.get('layer_mapping')
         overflow_check = data.get('overflow_check')
         fuzzy_match = data.get('fuzzy_match')
+        is_print_compare_log = data.get('is_print_compare_log')
+        parallel_merge = data.get('parallel_merge',{})
+        parallel_param_n = parallel_merge.get('parallel_param_n', {})
+        parallel_param_b = parallel_merge.get('parallel_param_b', {})
+        rank_size =f'{parallel_param_n.get("rank_size","")} {parallel_param_n.get("rank_size","")}'
+        tp=f'{parallel_param_b.get("tp","")} {parallel_param_b.get("tp","")}'
+        pp=f'{parallel_param_b.get("pp","")} {parallel_param_b.get("pp","")}'
+        vpp=f'{parallel_param_b.get("vpp","")} {parallel_param_b.get("vpp","")}'
+        order=f'{parallel_param_b.get("order","")} {parallel_param_b.get("order","")}'
+
         remove_path(output_path)
+        
         def call_path_api():
             ProgressInfo.reset()
             run_list=['msprobe','graph_visualize','tp',npu_path,'-gp',bench_path,'-o',output_path,'-progress-log']
+            if layer_mapping:
+                run_list.append('-lm')
+                run_list.append(layer_mapping)
+            if overflow_check:
+                run_list.append('-oc')
+            if fuzzy_match:
+                run_list.append('-fm')
+            if is_print_compare_log:
+                run_list.append('-pc')
+            if rank_size != " ":
+                run_list.append('-rank_size')
+                run_list.append(rank_size)
+            if tp!= " ":
+                run_list.append('-tp')
+                run_list.append(tp)
+            if pp!= " ":
+                run_list.append('-pp')
+                run_list.append(pp)
+            if vpp!= " ":
+                run_list.append('-vpp')
+                run_list.append(vpp)
+            if order!= " ":
+                run_list.append('-order')
+                run_list.append(order)
+            print(run_list)
             proc=subprocess.Popen(run_list)
             update_progress_info(proc,ProgressInfo)
             

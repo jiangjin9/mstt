@@ -20,8 +20,9 @@ import type { ApiResponse } from '../common/type';
 import type { GraphConfigType, FileInfoListType, FileErrorListType } from './types/useGraphStore';
 import type { DefaultOptionType } from 'antd/es/select';
 import type { CurrentMetaDataType } from '../common/type';
-import { GRAPH_TYPE } from '../common/constant';
+import { CURRENT_PAGE, CURRENT_TAB, GRAPH_TYPE } from '../common/constant';
 import type { GraphType } from '../APP/AppContent/Dashboard/type';
+import useGlobalStore from './useGlobalStore';
 
 export interface GraphStoreType {
   messageApi: any;
@@ -192,6 +193,11 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
     set({ metaDirOptions: metaDirOptions });
     if (metaDirOptions.length > 0) {
       set({ currentMetaDir: metaDirOptions[0].value });
+    } else {
+      const setCurrentPage = useGlobalStore.getState().setCurrentPage;
+      const setCurrentTab = useGlobalStore.getState().setCurrentTab;
+      setCurrentPage(CURRENT_PAGE.VISUALIZATION);
+      setCurrentTab(CURRENT_TAB.VISUALIZED_TAB);
     }
   },
 

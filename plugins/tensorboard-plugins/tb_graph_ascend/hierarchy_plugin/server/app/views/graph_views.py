@@ -80,7 +80,6 @@ class GraphView:
     @wrappers.Request.application
     def convert_to_graph(request):
         data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
-        framework = data.get('framework')
         npu_path = data.get('npu_path')
         bench_path = data.get('bench_path')
         is_print_compare_log = data.get('is_print_compare_log')
@@ -91,9 +90,6 @@ class GraphView:
         # ## 入参校验
         result = {'success': True}
         logdir = GraphState.get_global_value('logdir')
-        # framework 必须存在且必须为'pytorch' 或 'mindspore'
-        if framework not in ['pytorch', 'mindspore']:
-            result = {'success': False, 'error': GraphUtils.t('convertParamsError')}
         # npu_path必须存在，且必须通过安全路径校验
         abs_npu_path = os.path.join(logdir, npu_path)
         npu_path_success, _ = GraphUtils.safe_check_load_file_path(abs_npu_path, True)
