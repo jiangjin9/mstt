@@ -85,7 +85,7 @@ function replaceEnvVariable(envs: Map<string, string>[], retMap: Map<string, str
  * @returns
  */
 function readEnvFile(envFiles: string[]): Map<string, string>[] {
-    let matchEnvReg = /^(export[\s]+){0,1}(\w+)=(.*)$/i;
+    let matchEnvReg = /^(export[\s]+){0,1}([\w-]+)=(.*)$/i;
     let invalidMatchEnvReg = /^(export[\s]+){0,1}(\w+)="(.*)"$/i;
     let fileEnvList = [];
 
