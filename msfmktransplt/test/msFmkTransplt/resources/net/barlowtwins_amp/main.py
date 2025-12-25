@@ -113,7 +113,8 @@ def main_worker(gpu, args):
         start_epoch = 0
 
     dataset = torchvision.datasets.ImageFolder(args.data / 'train', Transform())
-    assert args.batch_size % args.world_size == 0
+    if not args.batch_size % args.world_size == 0:
+        print("batch_size % world_size is not equal zero")
     per_device_batch_size = args.batch_size // args.world_size
     loader = torch.utils.data.DataLoader(
         dataset, batch_size=per_device_batch_size, num_workers=args.workers,
@@ -180,7 +181,8 @@ def handle_sigterm(signum, frame):
 def off_diagonal(x):
     # return a flattened view of the off-diagonal elements of a square matrix
     n, m = x.shape
-    assert n == m
+    if not n == m:
+        print("n is not equal m")
     return x.flatten()[:-1].view(n - 1, n + 1)[:, 1:].flatten()
 
 
