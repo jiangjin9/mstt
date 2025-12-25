@@ -10,7 +10,9 @@ export const detectSupportedBackends = async (): Promise<BackendType[]> => {
 };
 
 export const isWebGPUSupported = async (): Promise<boolean> => {
-    if (!navigator.gpu) {return false;}
+    if (navigator.userAgent.toLocaleLowerCase().includes('mac ') || !navigator.gpu) {
+        return false;
+    }
     try {
         const adapter = await navigator.gpu.requestAdapter();
         return adapter !== null;
