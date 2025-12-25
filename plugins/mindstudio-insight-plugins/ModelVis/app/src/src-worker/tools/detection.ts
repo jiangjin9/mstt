@@ -10,6 +10,7 @@ export const detectSupportedBackends = async (): Promise<BackendType[]> => {
 };
 
 export const isWebGPUSupported = async (): Promise<boolean> => {
+    // safari浏览器内核对离屏调用webgpu的兼容有问题，屏蔽mac上的webgpu渲染逻辑
     if (navigator.userAgent.toLocaleLowerCase().includes('mac ') || !navigator.gpu) {
         return false;
     }
