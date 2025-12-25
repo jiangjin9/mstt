@@ -218,7 +218,7 @@ def update_standard():
         args, transplt_files, output_path = func(abs_input_path, standard_dir, standard_dir)
         all_args.extend(args)
         all_transplt_files.extend(transplt_files)
-    transplant(all_args, all_transplt_files, standard_dir)
+    _ = transplant(all_args, all_transplt_files, standard_dir)
 
     print("Standard file update finished.")
 
