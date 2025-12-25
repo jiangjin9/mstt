@@ -12,7 +12,7 @@ import { DebugProtocol } from '@vscode/debugprotocol'
 import { MsdebugMI } from "../machine_interface/msdebug_mi";
 import { processEnv, checkAndPrintPostLoadMessage} from "../machine_interface/process_env"
 import { getMsdebugMiPath } from "../machine_interface/mi_base"
-import { globalKernelEvents, initLogger } from '../utils/backend_global';
+import backendGlobal, { globalKernelEvents, setBackendGlobalKernel, initLogger } from '../utils/backend_global';
 
 export interface LaunchRequestArguments extends DebugProtocol.LaunchRequestArguments {
 	cwd: string;
@@ -85,6 +85,10 @@ class MsDebugDebugSession extends DebugSessionExt {
 		try {
 			let envs = processEnv(args.environment, args.environmentScripts);
 			let msdebugMiPath:string = await getMsdebugMiPath(args.msdebugMiPath, envs, args.skipEnvCheck);
+			if (msdebugMiPath.includes('gdb')) {
+				let isMsdebugger = false;
+				setBackendGlobalKernel({ isMsdebugger });
+			}
 			this.miDebugger = new MsdebugMI(msdebugMiPath, envs, args.type);
 			this.bindDebuggerEvents();
 			this.miDebugger.printMiInput = !!args.printMiInput;

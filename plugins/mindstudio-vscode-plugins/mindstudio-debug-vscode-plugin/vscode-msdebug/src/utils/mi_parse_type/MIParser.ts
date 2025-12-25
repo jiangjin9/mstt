@@ -7,7 +7,7 @@ import { OutOfBandRecord } from './OutOfBandRecord';
 
 // MI grammar based on https://ftp.gnu.org/old-gnu/Manuals/gdb/html_chapter/gdb_22.html
 // First sets below -- Regex exprs defined with `` need to escape \ char
-const VARIABLE = /((^[a-zA-Z_][a-zA-Z0-9_\-]*)|(^=))/;
+const VARIABLE = /((^[a-zA-Z_<][a-zA-Z0-9_\-<>]*)|(^=))/;
 const TOKEN = '\\d*';
 const ASYNC_RECORD = '[\\*\\+\\=]';
 const STREAM_RECORD = '[\\~\\@\\&]';
@@ -37,6 +37,11 @@ const STREAM_RECORD_POS = 3;
 export class MIParser {
   private buffer: string = '';
   private token: number = 0;
+  private isMsdebugger = true;
+
+  constructor(isMsdebugger: boolean) {
+    this.isMsdebugger = isMsdebugger;
+  }
 
   public parse(str: string, unknown: object): OutputRecord | null {
     let record: OutputRecord | null;
@@ -167,18 +172,32 @@ export class MIParser {
     let match: any[] | null;
 
     // MSDebug MI输出Tensor'='两端，','后端有空格， 与GDB/MI不同
-    this.buffer = this.buffer.replace(/\s+=\s+/g, "=");
+    this.buffer = this.buffer.replace(/\\\\[0-9]{3}/g, "");
+    // localTensor的logicPos的值是char转的uint8，比如\n和\t不能在读流时给误删了，比如.replace(/\\\\t/g, "")或者.replace(/\\\\n/g, "")，gdb场景除外
+    this.buffer = this.buffer.replace(/\'\'/g, "");
+    if (!this.isMsdebugger) {
+      this.buffer = this.buffer.replace(/\\\\t/g, "");
+      this.buffer = this.buffer.replace(/\\\\n/g, "");
+    }
+
+    this.buffer = this.buffer.replace(/\s+=/g, "=");
+    this.buffer = this.buffer.replace(/=\s+/g, "=");
     this.buffer = this.buffer.replace(/,\s+/g, ",");
+    this.buffer = this.buffer.replace(/\s+,/g, ",");
 
     // GM_ADDR变量多余字符
     this.buffer = this.buffer.replace(" \\\"\\\"", "");
 
-    if (match = /^([a-zA-Z_][a-zA-Z0-9_]*(?:::[a-zA-Z_][:a-zA-Z0-9_<>,\s]*)+)=/.exec(this.buffer)) {
+    if (match = /^([<a-zA-Z_][a-zA-Z0-9_]*(?:::[a-zA-Z_][:a-zA-Z0-9_<>,\s]*)+)=/.exec(this.buffer)) {
       // AscendC::BasicGlobalTensor<__fp16>=..., 匹配等号之前的是名称
       this.buffer = this.buffer.substring(match[1].length + 1);
       return [match[1], this.parseValue()];
     }
     else if ((match = VARIABLE.exec(this.buffer))) {
+      if (this.buffer.startsWith('<No data fields>')) {
+        this.buffer = this.buffer.substring('<No data fields>'.length);
+        return ['', '<No data fields>'];
+      }
       // Also consume '='
       let increment = this.buffer.startsWith('=') ? 0 : 1;
       this.buffer = this.buffer.substring(match[0].length + increment);
@@ -208,6 +227,13 @@ export class MIParser {
         return this.parseCString();
 
       case VALUE_TUPLE:
+        // localTensor的回显有些打印如{1,2,3,4} 格式不规范
+        let match: string[] | null;
+        if (match = /^\{[\d,]+\}/.exec(this.buffer)) {
+          var decimal_list=match[0].slice(1, -1);
+          this.buffer = this.buffer.substring(decimal_list.length + 2);
+          return decimal_list.split(','); 
+        }
         return this.parseTuple();
 
       case VALUE_LIST:
@@ -246,6 +272,10 @@ export class MIParser {
         // 整数
         return parseInt(match[0]);
       }
+    }
+    else if (match = /([a-zA-Z0-9_\-<>\s]*)/.exec(this.buffer)) {
+      this.buffer = this.buffer.substring(match[1].length);
+      return match[1];
     }
     else {
       return null;

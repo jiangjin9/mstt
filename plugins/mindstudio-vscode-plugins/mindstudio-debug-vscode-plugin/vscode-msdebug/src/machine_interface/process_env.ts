@@ -85,7 +85,7 @@ function replaceEnvVariable(envs: Map<string, string>[], retMap: Map<string, str
  * @returns
  */
 function readEnvFile(envFiles: string[]): Map<string, string>[] {
-    let matchEnvReg = /^(export[\s]+){0,1}(\w+)=(.*)$/i;
+    let matchEnvReg = /^(export[\s]+){0,1}([\w-]+)=(.*)$/i;
     let invalidMatchEnvReg = /^(export[\s]+){0,1}(\w+)="(.*)"$/i;
     let fileEnvList = [];
 
@@ -169,7 +169,7 @@ export function checkAndPrintPostLoadMessage(envs: any[], logFunc): any {
     // 0.check CANN is installed
     const cannInstalledFile = '/dev/drv_debug';
     if (!fs.existsSync(cannInstalledFile)) {
-        throw new Error(`/dev/drv_debug is not found. Please install Ascend HDK 24.x with "--debug" or upgrade to Ascend HDK 25.x or higher version`);
+        throw new Error(`/dev/drv_debug is not found. Please install Ascend HDK 24.x with "--debug" or install Ascend HDK 25.x with --full and echo 1 > /proc/debug_switch to enable msdebug capacity.More detail please refer to doc: https://www.hiascend.com/document/detail/zh/canncommercial/83RC1/devaids/optool/atlasopdev_16_0062.html`);
     }
 
     // 1.read ascend_tool_kit version
