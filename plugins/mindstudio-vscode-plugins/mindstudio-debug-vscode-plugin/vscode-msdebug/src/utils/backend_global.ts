@@ -13,6 +13,7 @@ export interface KernelInfo {
     kernelType?: 'aic' | 'aiv';
     allKernel?: Array<number>;
     isNpu?: boolean;
+    isMsdebugger?: boolean;
 }
 
 export interface BackendGlobal {
@@ -24,7 +25,8 @@ function createKernel(): KernelInfo {
         currentKernel: 1,
         kernelType: 'aic',
         allKernel: [1],
-        isNpu: false
+        isNpu: false,
+        isMsdebugger: true
     };
 }
 

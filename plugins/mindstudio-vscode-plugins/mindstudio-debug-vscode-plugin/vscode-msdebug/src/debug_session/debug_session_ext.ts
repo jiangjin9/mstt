@@ -89,6 +89,11 @@ export class DebugSessionExt extends DebugSession {
 			this.sendEvent(new InitializedEvent());
 			this.sendEvent(new KernelFocus({ focus: false }));
 			initBackendGlobal();
+
+			if (this.miDebugger.application.includes('gdb')) {
+				let isMsdebugger = false
+				setBackendGlobalKernel({ isMsdebugger });
+			}
 		}));
 
 		this.miDebugger.on("breakpoint-hit", this.handleBreakpointHit.bind(this));
@@ -241,9 +246,12 @@ export class DebugSessionExt extends DebugSession {
 		await this.miDebugger.readMemoryRequest(memoryReference, args.offset, args.count).then((res) => {
 			if (memoryReference.dataType == 'char[]') {
 				response.data = res;
-			} else {
+			} else if (typeof res == 'string') {
 				let memoryVals = res.split(/\s/);
 				response.data = memoryVals;
+			} else {
+				// GDB情况
+				response.data = res;
 			}
 		}, err => {
 			throw new Error(err);
@@ -258,7 +266,7 @@ export class DebugSessionExt extends DebugSession {
 		}
 
 		// 1.evaluate 获取变量值，没有返回空
-		let variable = await this.miDebugger.evalExpression(args.variableName, 1, 1).then((res) => {
+		let variable = await this.miDebugger.evalExpression(args.variableName, 0, 1).then((res) => {
 			return res.getResult('value');
 		}, err => {
 			return undefined;
@@ -478,12 +486,12 @@ export class DebugSessionExt extends DebugSession {
 						const regValues = regValuesResp.getResult("register-values");
 
 						regValues.forEach((pair) => {
-							const regNum = Number.parseInt(pair[0][1]);
+							const regNum = Number.parseInt(pair['number']);
 							const regName = regNames[regNum];
 							let registerVariable = {
 								name: regName,
 								type: '',
-								value: pair[1][1],
+								value: pair['value'],
 								variablesReference: 0
 							}
 							response.body.variables.push(registerVariable);
@@ -745,8 +753,14 @@ export class DebugSessionExt extends DebugSession {
 			address = getLocalTensorAddress(variableVal, tensorKey);
 			let logicPos = getLocalTensorLogicPos(variableVal, tensorKey);
 			// logicPos打印值转成ascII码的值，仅适配UB
-			logicPos = logicPos.replace('\\\\\\\\t', '\t').replace('\\\\\\\\0', '\t').replace('\\\\\\\\v', '\v').replace('\\\\\\\\n', '\n');
-			const tPosition = getTPositionByLogicPos(logicPos.charCodeAt(0));
+			let logicPosNum = 0
+			if (backendGlobal.kernel.isMsdebugger) {
+				logicPos = logicPos.replace('\\\\\\\\t', '\t').replace('\\\\\\\\0', '\t').replace('\\\\\\\\v', '\v').replace('\\\\\\\\n', '\n');
+				logicPosNum = logicPos.charCodeAt(0);
+			} else {
+				logicPosNum = parseInt(logicPos);
+			}
+			const tPosition = getTPositionByLogicPos(logicPosNum);
 			memoryLocation = await getMemoryLocationByTPosition(tPosition);
 			datalength = getLocalTensorDataLen(variableVal, tensorKey);
 			dataType = getDataTypeByTensorKey(tensorKey);
@@ -757,9 +771,13 @@ export class DebugSessionExt extends DebugSession {
 			dataType = getDataTypeByTensorKey(tensorKey);
 		} else if (typeof variableVal === 'string' && !/^\d+$/.test(variableVal)) {
 			address = variableVal.substring(0, 18);
-			memoryLocation = 'COMMON';
+			memoryLocation = 'HOST';
 		} else {
 			address = undefined;
+		}
+
+		if (!backendGlobal.kernel.isMsdebugger) {
+			memoryLocation = 'HOST';
 		}
 		return {
 			memoryLocation:memoryLocation,
@@ -824,7 +842,15 @@ function getLocalTensorLogicPos(localTensorVal, tensorKey): string {
 
 function getLocalTensorAddress(localTensorVal, tensorKey): string {
 	tensorKey = (tensorKey.length != 0) ? tensorKey : findTensorKey(localTensorVal);
-	return localTensorVal[tensorKey].address_.bufferAddr;
+	if (backendGlobal.kernel.isMsdebugger) {
+		return localTensorVal[tensorKey].address_.bufferAddr;
+	} else {
+		let absAddr = localTensorVal[tensorKey].address_.absAddr;
+		let bufferAddr = localTensorVal[tensorKey].address_.bufferAddr;
+		let address = parseInt(absAddr) + parseInt(bufferAddr);
+		let addressHex = '0x' + address.toString(16).padStart(16, '0');
+		return addressHex;
+	}
 }
 
 function getLocalTensorDataLen(localTensorVal, tensorKey): string {
@@ -844,7 +870,7 @@ function getGlobalTensorDataLen(globalTensorVal): string {
 function findTensorKey(tensorVal): string {
 	let firstKey: string | undefined;
 	for (let key in tensorVal) {
-		if (key.startsWith('AscendC::')) {
+		if (key.startsWith('AscendC::') || key.startsWith('<AscendC::')) {
 			firstKey = key;
 			break;
 		}

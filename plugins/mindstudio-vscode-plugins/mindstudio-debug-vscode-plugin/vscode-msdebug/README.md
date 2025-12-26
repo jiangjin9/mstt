@@ -192,6 +192,34 @@ sha256sum Ascend.MindStudio-Debug-VSCode-Plugin-{version}.vsix # 验证vsix包�
   - 点击右下角的`read register`按钮跳转寄存器查看页面，可以查看寄存器值。
   - 结束调试
 
+#### CPU域调试
+* [CPU域调试官网特性说明](https://www.hiascend.com/document/detail/zh/canncommercial/83RC1/opdevg/Ascendcopdevg/atlas_ascendc_10_0073.html)当前支持调试单独子进程场景
+* launch.json增量配置（可以和原先msdebug-mi配置共存）
+```
+{
+    "configurations": [
+        {
+            "name": "xx-npu-debug",
+            "type": "msdebug-mi",
+            ...
+        },
+        // 以下为cpu域调试配置
+        {
+            "name": "xx-cpu-debug",
+            "type": "msdebug-mi",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "msdebugMiPath": "/xx/yy/gdb",   // 当前仅支持gdb调试器， 例如:/usr/bin/gdb
+            "target": "./xxx_cpu",          // CPU场景的算子文件
+        }
+    ]
+}
+```
+* launch.json参数说明
+  * 原先type=msdebug-mi配置参数继承：name、type、requtest、cwd、msdebugMiPath(配成GDB调试器)、printMiInput、printMiOutput、target、environment、environmentScripts、enableLog、skipEnvCheck.
+* 使用方法：
+  * 跟NPU域调试类似，支持加断点、查看变量，查看寄存器、查看变量内存、调试控制台输入自定义命令等功能
+
 ## 免责声明
 所有对本软件及其附属内容的下载和使用，均视为已仔细阅读并完全同意以下条款：
 * 本软件为实验性产品，仅用于个人学习和交流。严禁将其用于任何违法或恶意目的。

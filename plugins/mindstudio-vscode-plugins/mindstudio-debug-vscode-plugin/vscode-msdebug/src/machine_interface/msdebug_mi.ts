@@ -12,7 +12,15 @@ import { MemoryReference } from "../debug_session/memory";
 export class MsdebugMI extends MIBase {
 
 	async readMemoryRequest(memoryReference:MemoryReference, offset: number, count: number): Promise<any> {
-		if (this.isHostState() || (!this.isHostState() && memoryReference.memoryLocation == 'COMMON')) {
+		if (this.isGDBDebugger()) {
+			if (memoryReference.dataLength == undefined) {
+				memoryReference.dataLength='40'
+				offset = 0
+				count = 40
+			}
+			return this.examineMemory4GDB(parseInt(memoryReference.address), offset, count, memoryReference);
+		}
+		if (this.isHostState() || (!this.isHostState() && memoryReference.memoryLocation == 'HOST')) {
 			return this.examineMemory4Host(parseInt(memoryReference.address), offset, count, memoryReference);
 		}
 		if (memoryReference.dataType == 'char[]') {
@@ -30,10 +38,22 @@ export class MsdebugMI extends MIBase {
 
 	}
 
+	async examineMemory4GDB(originalAddress: number, offset: number, count: number, memoryReference:any): Promise<any> {
+		// -data-read-memory-bytes -o 0 0x00000xxxx 2048
+		let address = updateAddress(originalAddress, 0, 16);
+		let cmd = `data-read-memory-bytes -o ${offset} ${address} ${count}`
+		return new Promise((resolve, reject) => {
+			this.sendCommand(cmd).then((result) => {
+				resolve(this.parseExmaineMemoryCLIResultToStr(result.getResult('memory')[0].contents, memoryReference));
+			}, reject);
+		});
+	}
+
 	async examineMemory4Host(originalAddress: number, offset: number, count: number, memoryReference:any): Promise<any> {
 		let address = updateAddress(originalAddress, offset, 16);
+		let cmd = `x/${count}xb ${address} --force`
 		return new Promise((resolve, reject) => {
-			this.sendCliCommand(`x/${count}xb ${address} --force`).then((result) => {
+			this.sendCliCommand(cmd).then((result) => {
 				resolve(this.parseExmaineMemoryCLIResultToStr(result.response, memoryReference));
 			}, reject);
 		});
@@ -74,17 +94,29 @@ export class MsdebugMI extends MIBase {
 		return !backendGlobal.kernel.isNpu;
 	}
 
+	isGDBDebugger(): boolean {
+		return !backendGlobal.kernel.isMsdebugger;
+	}
+
 	parseExmaineMemoryCLIResultToStr(input: string, memoryReference:any): string {
 		if (input == undefined || input.length == 0) {
 			return '';
 		}
-		if (this.isHostState() || memoryReference.memoryLocation == 'COMMON') {
+		if (this.isGDBDebugger()) {
+			return this.parseMemoryToStrWhenGDBState(input);
+		}
+		if (this.isHostState() || memoryReference.memoryLocation == 'HOST') {
 			return this.parseMemoryToStrWhenHostState(input);
 		}
 		if (memoryReference.dataType == 'bool') {
 			return this.parseMemoryToStrWhenKernelState4Bool(input, memoryReference.memoryLocation);
 		}
 		return this.parseMemoryToStrWhenKernelState4Uint8(input, memoryReference.memoryLocation);
+	}
+
+	parseMemoryToStrWhenGDBState(contents): string {
+		const memoryArray = contents.match(/../g);
+		return memoryArray;
 	}
 
 	parseMemoryToStrWhenHostState(input: string): string {

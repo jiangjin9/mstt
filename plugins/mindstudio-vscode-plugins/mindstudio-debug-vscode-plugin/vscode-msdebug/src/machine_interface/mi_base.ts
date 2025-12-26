@@ -6,6 +6,7 @@
  */
 
 import { Breakpoint, ThreadInfo, StackFrameInfo, StackVariable, VariableObjectChild } from "./backend";
+import backendGlobal from "../utils/backend_global";
 import * as ChildProcess from "child_process";
 import { EventEmitter } from "events";
 import * as path from "path";
@@ -30,7 +31,7 @@ export class MIBase extends EventEmitter {
 		super();
 
 		this.envs = envs;
-		this.miParser = new MIParser();
+		this.miParser = new MIParser(backendGlobal.kernel.isMsdebugger);
 		this.application = application;
 		this.mode = mode;
 	}
@@ -226,6 +227,9 @@ export class MIBase extends EventEmitter {
 
 		return new Promise((resolve, reject) => {
 			let args = [];
+			if (!backendGlobal.kernel.isMsdebugger) {
+				args.push("--interpreter=mi")
+			}
 			this.process = ChildProcess.spawn(this.application, args, { cwd: cwd, env: this.envs });
 			this.process.stdin.on('error', (e: any) => {
 				this.log('stderr', e?.stack || e);
@@ -260,8 +264,12 @@ export class MIBase extends EventEmitter {
 			const setting_for_bt = "setting set frame-format \"frame #${frame.index}: ${frame.pc}{ ${module.file.basename}{\`${function.name-with-args}{${frame.no-debug}${function.pc-offset}}}}{ at ${line.file.fullpath}:${line.number}{:${line.column}}}\""
 			return [this.sendRaw(cmd), this.sendCliCommand(setting_for_bt)];
 		}
-		const cmds = [
-			this.sendCommand("gdb-set target-async on"),
+		let cmds = [];
+		cmds.push(this.sendCommand("gdb-set target-async on"));
+		if (!backendGlobal.kernel.isMsdebugger) {
+			cmds.push(this.sendRaw("set follow-fork-mode child"));
+		}
+		cmds.push(
 			new Promise(resolve => {
 				this.sendCommand("list-features").then(done => {
 					this.features = done.getResult("features");
@@ -272,7 +280,7 @@ export class MIBase extends EventEmitter {
 				});
 			}),
 			this.sendCommand("file-exec-and-symbols \"" + escape(target) + "\"")
-		];
+		);
 		if (targetArgs != undefined && targetArgs.length != 0) {
 			cmds.push(this.sendCliCommand(`settings set target.run-args ${escape(targetArgs.join(' '))}`));
 		}
@@ -444,6 +452,13 @@ export class MIBase extends EventEmitter {
 					}
 					this.log("console", logContent);
 				}
+
+				if (miOutput.response.startsWith('@')) {
+					let logContent = miOutput.response
+					logContent = logContent.replace(/\\\\n/g, '\r\n').replace(/\"$/, '').replace(/^@\"/, '');
+					this.log("stdout", JSON.stringify(logContent).replace(/\"$/, '').replace(/^\"/, ''));
+				}
+
 				if (!this.userInputCmdTokens.has(miOutput.getToken()) && this.printMiOutput) {
 					this.log("console", `MI Output: ${JSON.stringify(miOutput)}`);
 				}
@@ -473,6 +488,17 @@ export class MIBase extends EventEmitter {
 		if (this.mode == 'msdebug-coredump') {
 			return Promise.resolve(true);
 		}
+		if (!backendGlobal.kernel.isMsdebugger) {
+			return new Promise((resolve, reject) => {
+				this.sendCommand('exec-run').then((done) => {
+					if (done.getType() == "running")
+						resolve(undefined);
+					else
+						reject();
+				}, reject);
+			});
+		}
+
 		var cmd:string = 'run';
 		if (this.targetArgs != undefined && this.targetArgs.length != 0) {
 			cmd = `run ${escape(this.targetArgs.join(' '))}`;
@@ -795,8 +821,11 @@ export class MIBase extends EventEmitter {
 	}
 
 	async sendCliCommand(command: string, threadId: number = 0, frameLevel: number = 0, isUserInput: boolean = false): Promise<ResultRecord> {
-		let miCommand = "interpreter-exec ";
-		miCommand += `command "${command.replace(/[\\"']/g, '\\$&')}"`;
+		let miCommand = "interpreter-exec command ";
+		if (!backendGlobal.kernel.isMsdebugger) {
+			miCommand = "interpreter-exec console ";
+		}
+		miCommand += `"${command.replace(/[\\"']/g, '\\$&')}"`;
 		return this.sendCommand(miCommand, isUserInput);
 	}
 
