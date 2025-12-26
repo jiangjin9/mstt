@@ -87,7 +87,7 @@ export interface GraphStoreType {
 
   getCurrentMetaData: () => CurrentMetaDataType;
 
-  fetchFileInfoList: () => Promise<void>;
+  fetchFileInfoList: (selectMetaDir?: string) => Promise<void>;
 
   fetchGraphConfig: () => Promise<void>;
 }
@@ -176,7 +176,7 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
     set({ metaFileOptions: metaFileOptions });
   },
 
-  fetchFileInfoList: async () => {
+  fetchFileInfoList: async (selectMetaDir: string = '') => {
     const result = await loadGraphFileInfoList<FileInfoListType>();
     const metaDirectory = Object.keys(result.data || {});
     const metaDirOptions = metaDirectory.map((item) => {
@@ -192,7 +192,7 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
     });
     set({ metaDirOptions: metaDirOptions });
     if (metaDirOptions.length > 0) {
-      set({ currentMetaDir: metaDirOptions[0].value });
+      set({ currentMetaDir: selectMetaDir || metaDirOptions[0].value });
     } else {
       const setCurrentPage = useGlobalStore.getState().setCurrentPage;
       const setCurrentTab = useGlobalStore.getState().setCurrentTab;
@@ -205,6 +205,9 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
     const messageApi = get().messageApi;
     const selection = get().getCurrentMetaData();
     const currentLang = get().currentLang;
+    if (!selection.run || !selection.tag) {
+      return;
+    }
     const { success, data, error } = await loadGraphConfig<GraphConfigType>({ metaData: selection });
     if (success) {
       set({ colors: data?.colors });

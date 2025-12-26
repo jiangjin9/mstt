@@ -210,7 +210,7 @@ i18next
           button_start_conversion: 'Start Conversion',
           cancel_build_title: 'Cancel Build',
           cancel_build_content:
-            'After cancellation, the build progress will not be saved. Are you sure you want to cancel?',
+            'After cancellation, the build progress will not be saved. If you wish to cancel, please manually press Ctrl + C on the server-side terminal to terminate the process.',
 
           building_graph_files: 'Building graph structure files...',
           config_info: 'Configuration',
@@ -397,7 +397,7 @@ i18next
           button_start_conversion: '开始转换',
 
           cancel_build_title: '取消构建',
-          cancel_build_content: '取消后，构建进度将无法保留，您确定要取消吗？',
+          cancel_build_content: '取消后，构建进度将无法保留，如需取消，请在服务端键盘手动输入Ctrl + C 终止进程',
 
           building_graph_files: '正在构建图结构文件...',
           config_info: '配置信息',

@@ -32,7 +32,7 @@ export interface VisualizedState {
   fetchConvertedGraphData: (messageApi: MessageInstance) => void;
 }
 
-export const useVisualizedStore = create<VisualizedState>()((set, get) => ({
+export const useVisualizedStore = create<VisualizedState>()((set) => ({
   npuPathItems: [],
   benchPathItems: [],
   layerMappingItems: [],

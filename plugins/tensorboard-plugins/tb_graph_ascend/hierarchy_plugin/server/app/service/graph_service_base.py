@@ -90,13 +90,13 @@ class GraphServiceStrategy(ABC):
             }
     @staticmethod
     def convert_to_graph(data):
-        npu_path = data.get('npu_path')
-        bench_path = data.get('bench_path')
-        output_path = data.get('output_path')
-        layer_mapping = data.get('layer_mapping')
-        overflow_check = data.get('overflow_check')
-        fuzzy_match = data.get('fuzzy_match')
-        is_print_compare_log = data.get('is_print_compare_log')
+        npu_path = data.get('npu_path','')
+        bench_path = data.get('bench_path','')
+        output_path = data.get('output_path','')
+        layer_mapping = data.get('layer_mapping','')
+        overflow_check = data.get('overflow_check',False)
+        fuzzy_match = data.get('fuzzy_match',False)
+        is_print_compare_log = data.get('is_print_compare_log',False)
         parallel_merge = data.get('parallel_merge',{})
         parallel_param_n = parallel_merge.get('parallel_param_n', {})
         parallel_param_b = parallel_merge.get('parallel_param_b', {})
@@ -110,7 +110,7 @@ class GraphServiceStrategy(ABC):
         
         def call_path_api():
             ProgressInfo.reset()
-            run_list=['msprobe','graph_visualize','tp',npu_path,'-gp',bench_path,'-o',output_path,'-progress-log']
+            run_list=['msprobe','graph_visualize','-tp',npu_path,'-gp',bench_path,'-o',output_path,'-progress_log']
             if layer_mapping:
                 run_list.append('-lm')
                 run_list.append(layer_mapping)
@@ -119,24 +119,24 @@ class GraphServiceStrategy(ABC):
             if fuzzy_match:
                 run_list.append('-fm')
             if is_print_compare_log:
-                run_list.append('-pc')
+                run_list.append('--is_print_compare_log')
             if rank_size != " ":
-                run_list.append('-rank_size')
+                run_list.append('--rank_size')
                 run_list.append(rank_size)
             if tp!= " ":
-                run_list.append('-tp')
+                run_list.append('--tp')
                 run_list.append(tp)
             if pp!= " ":
-                run_list.append('-pp')
+                run_list.append('--pp')
                 run_list.append(pp)
             if vpp!= " ":
-                run_list.append('-vpp')
+                run_list.append('--vpp')
                 run_list.append(vpp)
             if order!= " ":
-                run_list.append('-order')
+                run_list.append('--order')
                 run_list.append(order)
             print(run_list)
-            proc=subprocess.Popen(run_list)
+            proc=subprocess.Popen(run_list,stdout=subprocess.PIPE, text=True)
             update_progress_info(proc,ProgressInfo)
             
         thread= threading.Thread(target=call_path_api)
@@ -148,9 +148,6 @@ class GraphServiceStrategy(ABC):
     @staticmethod
     def get_convert_progress():
         try:
-            print(f'process_running: {ProgressInfo.process_running}%')
-            print(f'Current progress: {ProgressInfo.current_progress:.2f}%')
-
             while ProgressInfo.process_running:
                 print(f'Current progress: {ProgressInfo.current_progress:.2f}%')
                 if len(ProgressInfo.error_msg) > 0:
@@ -162,7 +159,7 @@ class GraphServiceStrategy(ABC):
                 else:
                     process_info = {
                         'progress': ProgressInfo.current_progress,
-                        'status': 'writing',
+                        'status': 'building',
                     }
                 yield f"data: {json.dumps(process_info)}\n\n"
                 time.sleep(0.1)
@@ -172,7 +169,6 @@ class GraphServiceStrategy(ABC):
                 'progress': ProgressInfo.current_progress,
                 'status': 'done',
             }
-            print(process_info)
             yield f"data: {json.dumps(process_info)}\n\n"
             
         except Exception as e:
@@ -181,7 +177,6 @@ class GraphServiceStrategy(ABC):
                 'error': str(e),  # 或者更详细的：traceback.format_exc()
                 'progress': getattr(ProgressInfo, 'current_progress', 0),
             }
-            print("Error occurred:", error_info)
             yield f"data: {json.dumps(error_info)}\n\n"
 
     

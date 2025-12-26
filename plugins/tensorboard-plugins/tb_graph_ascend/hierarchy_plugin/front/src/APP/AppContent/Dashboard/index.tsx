@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Layout, Modal, Spin, Splitter, message } from 'antd';
+import { Layout, Spin, Splitter, message } from 'antd';
 import BoardSider from './BoardSider';
 import BoardHeader from './BoardHeader';
 import BoardContent from './BoardContent';
@@ -24,8 +24,6 @@ import styles from './index.module.less';
 import { loadGraphData } from '../../../api/board';
 import type { CurrentMetaDataType } from '../../../common/type';
 import { formatBytes, safeJSONParse } from '../../../common/utils';
-import useGlobalStore from '../../../store/useGlobalStore';
-import { CURRENT_PAGE, CURRENT_TAB } from '../../../common/constant';
 
 const { Header, Sider, Content, Footer } = Layout;
 
@@ -36,10 +34,8 @@ const Dashboard = () => {
   const currentMetaRank = useGraphStore((state) => state.currentMetaRank);
   const getCurrentMetaData = useGraphStore((state) => state.getCurrentMetaData);
   const fetchGraphConfig = useGraphStore((state) => state.fetchGraphConfig);
-  const setCurrentPage = useGlobalStore((state) => state.setCurrentPage);
-  const setCurrentTab = useGlobalStore((state) => state.setCurrentTab);
   //局部变量
-  const [modal, contextModalHolder] = Modal.useModal();
+  // const [contextModalHolder] = Modal.useModal();
   const [messageApi, contextHolder] = message.useMessage();
   const eventSourceRef = useRef<any>(null);
   const [loading, setLoading] = useState(false);
@@ -115,17 +111,7 @@ const Dashboard = () => {
   };
 
   useEffect(() => {
-    if (!currentMetaFile) {
-      modal.error({
-        title: '图结构文件错误',
-        content:
-          '当前目录下未找到图结构文件 (.vis.db), 本工具需要使用图结构文件进行可视化，点击前往构建页面生成图结构文件',
-        okText: '前往构建',
-        onOk: () => {
-          setCurrentPage(CURRENT_PAGE.VISUALIZATION);
-          setCurrentTab(CURRENT_TAB.VISUALIZED_TAB);
-        },
-      });
+    if (!currentMetaFile || !currentMetaFileType) {
       return;
     }
     switch (currentMetaFileType) {
@@ -150,7 +136,7 @@ const Dashboard = () => {
   return (
     <Spin spinning={loading} tip={loadingTip}>
       {contextHolder}
-      {contextModalHolder}
+      {/* {contextModalHolder} */}
       <Layout className={styles.dashboardLayout}>
         <Splitter>
           <Splitter.Panel

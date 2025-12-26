@@ -38,15 +38,10 @@ const BuildProcess = (props: BuildProcessProps) => {
   const [progressValue, setProgressValue] = useState(0);
 
   const handleCancel = () => {
-    modal.confirm({
+    modal.info({
       title: t('cancel_build_title'),
       content: t('cancel_build_content'),
-      cancelText: t('cancel'),
       okText: t('confirm'),
-      onOk() {
-        eventSourceRef.current?.close();
-        setCurrentBuildStep(BUILD_STEP.BUILD_CONFIG);
-      },
     });
   };
 
@@ -64,18 +59,18 @@ const BuildProcess = (props: BuildProcessProps) => {
       eventSourceRef.current.close();
     }
 
-    eventSourceRef.current = new EventSource(`getConvertProgress`);
+    eventSourceRef.current = new EventSource(`data/plugin/graph_ascend/getConvertProgress`);
     eventSourceRef.current.onmessage = (e: MessageEvent) => {
       const data = safeJSONParse(e.data);
 
-      if (data?.status === 'reading') {
-        if (data.done) {
-          eventSourceRef.current?.close();
-          eventSourceRef.current = null;
-          setResultStatus(true);
-        } else {
-          setProgressValue(data.progress);
-        }
+      if (data?.status === 'building') {
+        setProgressValue(data.progress);
+      }
+      if (data?.status === 'done') {
+        eventSourceRef.current?.close();
+        eventSourceRef.current = null;
+        setResultStatus(true);
+        setCurrentBuildStep(BUILD_STEP.BUILD_RESULT);
       }
     };
 

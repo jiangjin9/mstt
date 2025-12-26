@@ -114,10 +114,28 @@ const BuildInfo = () => {
                 <Select allowClear options={npuPathItems} showSearch placeholder={t('placeholder_select')} />
               </Form.Item>
               <Form.Item label={t('label_bench_path')} name="bench_path">
-                <Select allowClear options={benchPathItems} showSearch placeholder={t('placeholder_select')} />
+                <Select
+                  allowClear
+                  options={benchPathItems}
+                  showSearch
+                  placeholder={t('placeholder_select')}
+                  onChange={(value) => {
+                    if (value) {
+                      form.setFieldsValue({ output_path: `compare_${new Date().getTime()}` });
+                    } else {
+                      form.setFieldsValue({ output_path: `build_${new Date().getTime()}` });
+                    }
+                  }}
+                />
               </Form.Item>
-              <Form.Item label={t('label_output_path')} name="output_path">
-                <Input placeholder={t('placeholder_input')} />
+              <Form.Item
+                label={t('label_output_path')}
+                name="output_path"
+                initialValue={
+                  benchPathValue ? `compare_${new Date().getTime()}.vis.db` : `build_${new Date().getTime()}.vis.db`
+                }
+              >
+                <Input placeholder={t('placeholder_input')} disabled />
               </Form.Item>
               <Form.Item name="is_print_compare_log" valuePropName="checked" className={styles.itemStyle}>
                 <Checkbox>{t('checkbox_print_log')}</Checkbox>

@@ -150,7 +150,7 @@ class GraphView:
             data['npu_path'] = abs_npu_path
             data['bench_path'] = abs_bench_path if bench_path else None
             data['layer_mapping'] = abs_layer_mapping if layer_mapping else None
-            data['output_path'] = os.path.join(os.path.dirname(logdir), 'output_graph')
+            data['output_path'] = os.path.join(logdir, data['output_path'] )
             result = GraphServiceStrategy.convert_to_graph(data)
       
         response = http_util.Respond(request, result, "application/json")
