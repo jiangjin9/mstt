@@ -1,38 +1,19 @@
 <template>
   <a-collapse v-model:activeKey="activeKey" :bordered="false">
-    <a-collapse-panel key="1" header="Welcome">
       <div style="margin-bottom: 15px;">
-        <span style="color: white;">想要了解如何快速上手，详见 插件使用指南</span>
+        <span style="color: white;">
+          查看插件介绍，打开 <a-button type="link" style="display: contents;" @click="openHomePage">欢迎首页</a-button>
+        </span>
       </div>
       <!-- 方案1：普通全宽按钮（最常用） -->
       <div class="button-box">
-        <a-dropdown type="primary">
-          <template #overlay>
-            <a-menu @click="handleMenuClick">
-              <a-menu-item key="Ascend C">
-                <UserOutlined />
-                Ascend C 算子工程
-              </a-menu-item>
-              <a-menu-item key="Trition">
-                <UserOutlined />
-                Trition 算子工程
-              </a-menu-item>
-              <a-menu-item key="TileLang">
-                <UserOutlined />
-                TileLang 算子工程
-              </a-menu-item>
-            </a-menu>
-          </template>
-          <a-button type="primary">
-            新建算子工程
-            <DownOutlined />
-          </a-button>
-        </a-dropdown>
+        <a-button type="primary" @click="handleMenuClick">
+          新建算子工程
+        </a-button>
       </div>
-      <div class="button-box">
+      <div v-if="false" class="button-box">
         <a-button type="primary" class="button disable-btn">打开算子工程</a-button>
       </div>
-    </a-collapse-panel>
   </a-collapse>
 
 </template>
@@ -42,15 +23,22 @@ import { DownOutlined } from '@ant-design/icons-vue';
 
 const activeKey = ref(['1']);
 
-const handleMenuClick = (val) => {
-  if (val.key === 'Ascend C' && (window as any).vscode) {
+const handleMenuClick = () => {
+  if ((window as any).vscode) {
     //@ts-ignore
     window.vscode.postMessage({
       command: 'openLinkWebviewPanel',
       commandId: 'my-extension.openProjectView'
     });
   }
-  console.log(val, 'open,window');
+}
+const openHomePage = () => {
+  if ((window as any).vscode) {
+    //@ts-ignore
+    window.vscode.postMessage({
+      command: 'openWelcome',
+    });
+  }
 }
 </script>
 

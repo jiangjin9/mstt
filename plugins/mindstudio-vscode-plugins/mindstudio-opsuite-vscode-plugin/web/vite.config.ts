@@ -5,16 +5,11 @@ import { defineConfig } from 'vite';
 import { debugEntry } from './vite-plugins/debug-entry';
 
 /** 视图入口白名单 */
-const TEMP_MULTI_ENTRIES = ['Config', 'Link', 'Welcome', 'Home', 'newPrototype', 'Board'];
+const TEMP_MULTI_ENTRIES = ['Config', 'Link', 'Welcome', 'Home', 'newPrototype', 'Board', 'Operate', 'MsSanitizerPanelView','ProjectSH'];
 
 export default defineConfig(({ mode }) => {
   const buildInput: Record<string, string> = { index: 'index.html' };
-  // 配置多入口
-  const isBuildingSingleView = TEMP_MULTI_ENTRIES.includes(mode);
   for (const entry of TEMP_MULTI_ENTRIES) {
-    if (isBuildingSingleView && entry !== mode) {
-      continue;
-    }
     buildInput[entry] = `src/views/${entry}/${entry}.html`;
   }
 
@@ -35,7 +30,7 @@ export default defineConfig(({ mode }) => {
       outDir: 'out',
       emptyOutDir: true,
       assetsDir: 'assets',
-      sourcemap: true,
+      sourcemap: mode === 'debug',
       rollupOptions: { input: buildInput },
     },
   };

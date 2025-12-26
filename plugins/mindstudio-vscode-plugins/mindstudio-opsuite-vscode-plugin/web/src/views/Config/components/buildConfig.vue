@@ -112,7 +112,7 @@ const getSaveData = () => {
         />
       </a-form-item>
 
-      <a-form-item label="编译生成文件位置" name="target_dir">
+      <a-form-item v-if="false" label="编译生成文件位置" name="target_dir">
         <a-input
           v-model:value="buildConfigForme.target_dir"
           placeholder="请输入生成文件位置"
@@ -148,7 +148,7 @@ const getSaveData = () => {
         </a-form>
       </a-collapse-panel>
     </a-collapse>
-    <div class="model-title">example编译配置</div>
+    <!-- <div class="model-title">example编译配置</div>
     <a-form
       :model="exampleConfigForme"
       :label-col="{ span: 6 }"
@@ -164,7 +164,7 @@ const getSaveData = () => {
         </a-radio-group>
       </a-form-item>
 
-      <a-form-item label="编译example生成文件位置" name="target_dir">
+      <a-form-item v-if="false" label="编译example生成文件位置" name="target_dir">
         <a-input v-model:value="exampleConfigForme.target_dir" />
       </a-form-item>
 
@@ -225,9 +225,11 @@ const getSaveData = () => {
           </a-form-item>
         </a-form>
       </a-collapse-panel>
-    </a-collapse>
+    </a-collapse> -->
     <a-button @click="saveBuildConfig"> 保存 </a-button>
-    <a-dropdown>
+    <a-button  @click="saveAndStartBuild" style="margin-left: 15px" type="primary">保存并开始</a-button>
+    <!-- <a-button @click="saveAndStartBuild"> 保存并开始 </a-button> -->
+    <!--  <a-dropdown>
       <template #overlay>
         <a-menu @click="handleMenuClick">
           <a-menu-item @click="saveAndStartBuild" key="1"
@@ -238,11 +240,11 @@ const getSaveData = () => {
           >
         </a-menu>
       </template>
-      <a-button style="margin-left: 15px" type="primary">
+      <a-button  @click="saveAndStartBuild" style="margin-left: 15px" type="primary">
         保存并开始
         <DownOutlined />
       </a-button>
-    </a-dropdown>
+    </a-dropdown> -->
   </div>
 </template>
 
