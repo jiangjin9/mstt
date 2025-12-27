@@ -30,7 +30,7 @@ from msprobe.visualization.graph.node_colors import NodeColors
 from msprobe.core.compare.layer_mapping import generate_api_mapping_by_layer_mapping
 from msprobe.core.compare.utils import check_and_return_dir_contents
 from msprobe.core.common.utils import detect_framework_by_dump_json
-from msprobe.visualization.graph.distributed_analyzer import DistributedAnalyzer
+from msprobe.visualization.graph.distributed_analyzer import DistributedAnalyzer, distributed_analyse
 from msprobe.visualization.builder.graph_merger import GraphMerger
 from msprobe.visualization.db_utils import post_process_db
 
@@ -146,6 +146,15 @@ def _run_build_graph_single(dump_ranks_path, rank, step, args):
     return result
 
 
+def _run_build_graph_and_export(dump_ranks_path, rank, step, args):
+    result = _run_build_graph_single(dump_ranks_path, rank, step, args)
+    if step is not None:
+        result.step = get_step_or_rank_int(step)
+    create_directory(args.output_path)
+
+    return _export_build_graph_result(args, result)
+
+
 def _run_graph_compare(graph_task_info, input_param, args):
     logger.info(f'Start comparing data for {graph_task_info.npu_rank}...')
     graph_n = graph_task_info.graph_info_n
@@ -203,43 +212,16 @@ def _mp_compare(input_param, serializable_args, nr, br):
     return _run_graph_compare(graph_task_info, input_param, serializable_args)
 
 
+def _mp_compare_and_export(input_param, args, rank, step):
+    graph_result = _mp_compare(input_param, args, rank, rank)
+    if step is not None:
+        graph_result.step = get_step_or_rank_int(step)
+    create_directory(args.output_path)
+
+    return _export_compare_graph_result(args, graph_result)
+
+
 def _compare_graph_ranks(input_param, args, step=None):
-    with Pool(processes=max(int((cpu_count() + 1) // 4), 1)) as pool:
-        def err_call(err):
-            logger.error(f'Error occurred while comparing graph ranks: {err}')
-            try:
-                pool.close()
-            except OSError as e:
-                logger.error(f'Error occurred while terminating the pool: {e}')
-
-        serializable_args = SerializableArgs(args)
-        # 暂存所有rank的graph，用于匹配rank间的分布式节点
-        compare_graph_results = _get_compare_graph_results(input_param, serializable_args, step, pool, err_call)
-
-        serializable_args.rank_list = [result.rank for result in compare_graph_results]
-
-        # 匹配rank间的分布式节点
-        if len(compare_graph_results) > 1:
-            DistributedAnalyzer({obj.rank: obj.graph_n for obj in compare_graph_results},
-                                args.overflow_check).distributed_match()
-            DistributedAnalyzer({obj.rank: obj.graph_b for obj in compare_graph_results},
-                                args.overflow_check).distributed_match()
-
-        export_res_task_list = []
-        create_directory(args.output_path)
-        for result in compare_graph_results:
-            export_res_task_list.append(pool.apply_async(_export_compare_graph_result,
-                                                         args=(serializable_args, result),
-                                                         error_callback=err_call))
-        export_res_list = [res.get() for res in export_res_task_list]
-        if any(export_res_list):
-            failed_names = list(filter(lambda x: x, export_res_list))
-            logger.error(f'Unable to export compare graph results: {", ".join(failed_names)}.')
-        else:
-            logger.info('Successfully exported compare graph results.')
-
-
-def _get_compare_graph_results(input_param, serializable_args, step, pool, err_call):
     dump_rank_n = input_param.get('npu_path')
     dump_rank_b = input_param.get('bench_path')
     npu_ranks = sort_rank_number_strings(check_and_return_dir_contents(dump_rank_n, Const.RANK))
@@ -251,35 +233,54 @@ def _get_compare_graph_results(input_param, serializable_args, step, pool, err_c
             raise CompareException(CompareException.INVALID_PATH_ERROR)
         npu_ranks = intersection_ranks
         bench_ranks = intersection_ranks
-    compare_graph_results = []
-    if is_real_data_compare(input_param, npu_ranks, bench_ranks):
-        mp_task_dict = {}
-        for nr, br in zip(npu_ranks, bench_ranks):
-            input_param['npu_path'] = os.path.join(dump_rank_n, nr)
-            input_param['bench_path'] = os.path.join(dump_rank_b, br)
-            build_key = f'{step}_{nr}' if step else f'{nr}'
-            input_param_copy = deepcopy(input_param)
-            mp_task_dict[build_key] = pool.apply_async(_run_build_graph_compare,
-                                                       args=(input_param_copy, serializable_args, nr, br),
-                                                       error_callback=err_call)
+    args.rank_list = [get_step_or_rank_int(rank, True) for rank in npu_ranks]
+    serializable_args = SerializableArgs(args)
 
-        mp_res_dict = {k: v.get() for k, v in mp_task_dict.items()}
-        for mp_res in mp_res_dict.values():
-            compare_graph_results.append(_run_graph_compare(mp_res, input_param, serializable_args))
-    else:
-        compare_graph_tasks = []
-        for nr, br in zip(npu_ranks, bench_ranks):
-            input_param['npu_path'] = os.path.join(dump_rank_n, nr)
-            input_param['bench_path'] = os.path.join(dump_rank_b, br)
-            input_param_copy = deepcopy(input_param)
-            compare_graph_tasks.append(pool.apply_async(_mp_compare,
-                                                        args=(input_param_copy, serializable_args, nr, br),
-                                                        error_callback=err_call))
-        compare_graph_results = [task.get() for task in compare_graph_tasks]
-    if step is not None:
-        for result in compare_graph_results:
-            result.step = get_step_or_rank_int(step)
-    return compare_graph_results
+    with Pool(processes=max(int((cpu_count() + 1) // 4), 1)) as pool:
+        def err_call(err):
+            logger.error(f'Error occurred while comparing graph ranks: {err}')
+
+        if is_real_data_compare(input_param, npu_ranks, bench_ranks):
+            # 真实数据模式，考虑到tensor比对过程会使用进程池启用多进程，为了避免嵌套进程池，graph比对使用串行
+            compare_graph_results = []
+            mp_task_dict = {}
+            for nr, br in zip(npu_ranks, bench_ranks):
+                input_param['npu_path'] = os.path.join(dump_rank_n, nr)
+                input_param['bench_path'] = os.path.join(dump_rank_b, br)
+                build_key = f'{step}_{nr}' if step else f'{nr}'
+                input_param_copy = deepcopy(input_param)
+                mp_task_dict[build_key] = pool.apply_async(_run_build_graph_compare,
+                                                           args=(input_param_copy, serializable_args, nr, br),
+                                                           error_callback=err_call)
+            mp_res_dict = {k: v.get() for k, v in mp_task_dict.items()}
+            for mp_res in mp_res_dict.values():
+                compare_graph_results.append(_run_graph_compare(mp_res, input_param, serializable_args))
+            if step is not None:
+                for result in compare_graph_results:
+                    result.step = get_step_or_rank_int(step)
+
+            export_res_task_list = []
+            create_directory(args.output_path)
+            for result in compare_graph_results:
+                export_res_task_list.append(pool.apply_async(_export_compare_graph_result,
+                                                             args=(serializable_args, result),
+                                                             error_callback=err_call))
+            export_res_list = [res.get() for res in export_res_task_list]
+        else:
+            compare_graph_tasks = []
+            for nr, br in zip(npu_ranks, bench_ranks):
+                input_param['npu_path'] = os.path.join(dump_rank_n, nr)
+                input_param['bench_path'] = os.path.join(dump_rank_b, br)
+                input_param_copy = deepcopy(input_param)
+                compare_graph_tasks.append(pool.apply_async(_mp_compare_and_export,
+                                                            args=(input_param_copy, serializable_args, nr, step),
+                                                            error_callback=err_call))
+            export_res_list = [res.get() for res in compare_graph_tasks]
+        if any(export_res_list):
+            failed_names = list(filter(lambda x: x, export_res_list))
+            logger.error(f'Unable to export compare graph results: {", ".join(failed_names)}.')
+        else:
+            logger.info('Successfully exported compare graph results.')
 
 
 def _compare_graph_steps(input_param, args):
@@ -308,7 +309,7 @@ def _compare_graph_steps(input_param, args):
             else _compare_graph_ranks_parallel(input_param, args, step=folder_step)
 
 
-def _build_graph_ranks(dump_ranks_path, args, step=None):
+def _build_graph_ranks_parallel(dump_ranks_path, args, step=None):
     ranks = sort_rank_number_strings(check_and_return_dir_contents(dump_ranks_path, Const.RANK))
     serializable_args = SerializableArgs(args)
     with Pool(processes=max(int((cpu_count() + 1) // 4), 1)) as pool:
@@ -334,10 +335,6 @@ def _build_graph_ranks(dump_ranks_path, args, step=None):
             validate_parallel_param(args.parallel_params[0], dump_ranks_path)
             build_graph_results = GraphMerger(build_graph_results, args.parallel_params[0]).merge_graph()
 
-        if len(build_graph_results) > 1 and not args.parallel_merge:
-            DistributedAnalyzer({obj.rank: obj.graph for obj in build_graph_results},
-                                args.overflow_check).distributed_match()
-
         create_directory(args.output_path)
         export_build_graph_tasks = []
         serializable_args.rank_list = [result.rank for result in build_graph_results]
@@ -353,6 +350,27 @@ def _build_graph_ranks(dump_ranks_path, args, step=None):
             logger.info(f'Successfully exported build graph results.')
 
 
+def _build_graph_ranks(dump_ranks_path, args, step=None):
+    ranks = sort_rank_number_strings(check_and_return_dir_contents(dump_ranks_path, Const.RANK))
+    args.rank_list = [get_step_or_rank_int(rank, True) for rank in ranks]
+    serializable_args = SerializableArgs(args)
+    with Pool(processes=max(int((cpu_count() + 1) // 4), 1)) as pool:
+        def err_call(err):
+            logger.error(f'Error occurred while comparing graph ranks: {err}')
+
+        tasks = []
+        for rank in ranks:
+            tasks.append(pool.apply_async(_run_build_graph_and_export,
+                                          args=(dump_ranks_path, rank, step, serializable_args),
+                                          error_callback=err_call))
+        results = [task.get() for task in tasks]
+        if any(results):
+            failed_names = list(filter(lambda x: x, results))
+            logger.error(f'Unable to export build graph results: {failed_names}.')
+        else:
+            logger.info(f'Successfully exported build graph results.')
+
+
 def _build_graph_steps(dump_steps_path, args):
     steps = sorted(check_and_return_dir_contents(dump_steps_path, Const.STEP))
     args.step_list = sorted([get_step_or_rank_int(step) for step in steps])
@@ -360,7 +378,8 @@ def _build_graph_steps(dump_steps_path, args):
     for step in steps:
         logger.info(f'Start processing data for {step}...')
         dump_ranks_path = os.path.join(dump_steps_path, step)
-        _build_graph_ranks(dump_ranks_path, args, step)
+        _build_graph_ranks(dump_ranks_path, args, step) if not args.parallel_merge \
+            else _build_graph_ranks_parallel(dump_ranks_path, args, step)
 
 
 def _compare_and_export_graph(graph_task_info, input_param, args, step=None):
@@ -459,7 +478,8 @@ def _graph_service_command(args):
         content = check_directory_content(npu_path)
         output_db_path = os.path.join(args.output_path, build_output_db_name)
         if content == GraphConst.RANKS:
-            _build_graph_ranks(npu_path, args)
+            _build_graph_ranks(npu_path, args) if not args.parallel_merge \
+                else _build_graph_ranks_parallel(npu_path, args)
         elif content == GraphConst.STEPS:
             _build_graph_steps(npu_path, args)
         else:
@@ -471,6 +491,7 @@ def _graph_service_command(args):
     elif check_file_type(npu_path) == FileCheckConst.DIR and check_file_type(bench_path) == FileCheckConst.DIR:
         content_n = check_directory_content(npu_path)
         content_b = check_directory_content(bench_path)
+        content = content_n
         output_db_path = os.path.join(args.output_path, compare_output_db_name)
         if content_n != content_b:
             raise ValueError('The directory structures of npu_path and bench_path are inconsistent.')
@@ -492,6 +513,9 @@ def _graph_service_command(args):
         raise CompareException(CompareException.INVALID_COMPARE_MODE)
     # 所有数据输出db结束后，添加索引，修改权限
     post_process_db(output_db_path)
+
+    if not args.parallel_merge and content in [GraphConst.RANKS, GraphConst.STEPS]:
+        distributed_analyse(output_db_path, args.overflow_check)
 
 
 def _pt_graph_service_parser(parser):
