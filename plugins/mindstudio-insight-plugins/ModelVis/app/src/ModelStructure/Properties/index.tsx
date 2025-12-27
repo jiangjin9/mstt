@@ -23,9 +23,12 @@ import {
 import EdgeProperty from './Edge';
 import Header from './Header';
 import NodeProperty from './Node';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getSelectNode } from 'libs/tools';
+import { Resizer, type ResizerType } from 'ui/Resizer';
 
+const DEFAULT_TOP = 48;
+const DEFAULT_MARGIN = 16;
 const Properties = (): JSX.Element => {
     const model = useAtomValue(modelDataAtom);
     const current = useAtomValue(selectionAtom);
@@ -33,6 +36,9 @@ const Properties = (): JSX.Element => {
     const [isShow, setIsShow] = useState<boolean>(false);
     const [propertyContent, setPropertyContent] = useState<JSX.Element>();
     const [appLanguage] = useLanguage();
+    const [top, setTop] = useState<number>(DEFAULT_TOP + DEFAULT_MARGIN);
+    const [right, setRight] = useState<number>(DEFAULT_MARGIN);
+    const propertiesRef = useRef<HTMLDivElement>(null);
 
     const initProperties = (): void => {
         if (!current || !model) {
@@ -63,20 +69,59 @@ const Properties = (): JSX.Element => {
         }
     };
 
+    const moveContainer: ResizerType['callback'] = (moveX, moveY) => {
+        setRight(oRight => {
+            const newRight = oRight - moveX;
+            if (newRight < DEFAULT_MARGIN) {
+                return DEFAULT_MARGIN;
+            }
+
+            if (newRight > window.innerWidth - DEFAULT_MARGIN - (propertiesRef.current?.clientWidth ?? 0)) {
+                return window.innerWidth - DEFAULT_MARGIN - (propertiesRef.current?.clientWidth ?? 0);
+            }
+            return newRight > 0 ? newRight : 0;
+        });
+        setTop(oTop => {
+            const newTop = oTop + moveY;
+            if (newTop < DEFAULT_TOP + DEFAULT_MARGIN) {
+                return DEFAULT_TOP + DEFAULT_MARGIN;
+            }
+            if (newTop > window.innerHeight - DEFAULT_TOP - DEFAULT_MARGIN) {
+                return window.innerHeight - DEFAULT_TOP - DEFAULT_MARGIN;
+            }
+            return newTop > 0 ? newTop : 0;
+        });
+    };
+
     useEffect(() => {
         initProperties();
     }, [model, current, appLanguage.code]);
 
+    useEffect(() => {
+        const handleResize = (): void => {
+            moveContainer(0, 0);
+        };
+        window.addEventListener('resize', handleResize);
+        return (): void => {
+            window.removeEventListener('resize', handleResize);
+        };
+    }, []);
+
     return <div
+        ref={propertiesRef}
         className={joinCls(
-            'absolute top-16 right-16 z-50 max-h-3/4 w-64 sm:w-80',
+            'absolute z-50 max-h-3/4 w-64 sm:w-80',
             'rounded-2xl shadow-xl backdrop-blur-sm hover:shadow-2xl',
-            'flex flex-col overflow-hidden transition-all duration-300',
+            'flex flex-col overflow-hidden',
             'glass-effect border border-white/20 dark:border-slate-700/50',
         )}
-        style={{ display: isShow ? '' : 'none' }}
+        style={{ display: isShow ? '' : 'none', top, right }}
         onClick={clickHandle}
     >
+        <Resizer
+            callback={moveContainer}
+            style={{ width: 220, height: 30, left: 50, top: 8, cursor: 'move', zIndex: 10 }}
+        />
         <Header />
         {propertyContent}
         <div className="h-2.5 bg-transparent" />
