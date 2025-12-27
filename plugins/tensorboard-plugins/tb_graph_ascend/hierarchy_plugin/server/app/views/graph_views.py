@@ -82,11 +82,11 @@ class GraphView:
         data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
         npu_path = data.get('npu_path')
         bench_path = data.get('bench_path')
-        is_print_compare_log = data.get('is_print_compare_log')
+        is_print_compare_log = data.get('is_print_compare_log',False)
         parallel_merge = data.get('parallel_merge')
         layer_mapping = data.get('layer_mapping')
-        overflow_check = data.get('overflow_check')
-        fuzzy_match = data.get('fuzzy_match')
+        overflow_check = data.get('overflow_check',False)
+        fuzzy_match = data.get('fuzzy_match',False)
         # ## 入参校验
         result = {'success': True}
         logdir = GraphState.get_global_value('logdir')
@@ -148,9 +148,12 @@ class GraphView:
             result = {'success': False, 'error': f'fuzzy_match {GraphUtils.t("convertParamsError")}'}
         if result.get('success'):
             data['npu_path'] = abs_npu_path
-            data['bench_path'] = abs_bench_path if bench_path else None
-            data['layer_mapping'] = abs_layer_mapping if layer_mapping else None
+            data['bench_path'] = abs_bench_path if bench_path else ''
+            data['layer_mapping'] = abs_layer_mapping if layer_mapping else ''
             data['output_path'] = os.path.join(logdir, data['output_path'] )
+            data['is_print_compare_log'] = is_print_compare_log
+            data['overflow_check'] = overflow_check
+            data['fuzzy_match'] = fuzzy_match
             result = GraphServiceStrategy.convert_to_graph(data)
       
         response = http_util.Respond(request, result, "application/json")

@@ -149,7 +149,6 @@ class GraphServiceStrategy(ABC):
     def get_convert_progress():
         try:
             while ProgressInfo.process_running:
-                print(f'Current progress: {ProgressInfo.current_progress:.2f}%')
                 if len(ProgressInfo.error_msg) > 0:
                     process_info = {
                         'status': 'error',

@@ -131,11 +131,10 @@ const BuildInfo = () => {
               <Form.Item
                 label={t('label_output_path')}
                 name="output_path"
-                initialValue={
-                  benchPathValue ? `compare_${new Date().getTime()}.vis.db` : `build_${new Date().getTime()}.vis.db`
-                }
+                rules={[{ required: true }]}
+                initialValue={benchPathValue ? `compare_${new Date().getTime()}` : `build_${new Date().getTime()}`}
               >
-                <Input placeholder={t('placeholder_input')} disabled />
+                <Input placeholder={t('placeholder_input')} />
               </Form.Item>
               <Form.Item name="is_print_compare_log" valuePropName="checked" className={styles.itemStyle}>
                 <Checkbox>{t('checkbox_print_log')}</Checkbox>
@@ -175,7 +174,6 @@ const BuildInfo = () => {
                     <Form.Item
                       label={t('label_vpp_npu')}
                       name={['parallel_merge', 'npu', 'vpp']}
-                      rules={[{ required: true }]}
                       className={styles.itemStyle}
                     >
                       <InputNumber controls min={1} style={{ width: '100%' }} />
@@ -184,7 +182,6 @@ const BuildInfo = () => {
                       label={t('label_order_npu')}
                       name={['parallel_merge', 'npu', 'order']}
                       normalize={(value) => escapeHTML(value)}
-                      rules={[{ required: true }]}
                     >
                       <Input placeholder={t('placeholder_input')} />
                     </Form.Item>
@@ -220,7 +217,6 @@ const BuildInfo = () => {
                       <Form.Item
                         label={t('label_vpp_bench')}
                         name={['parallel_merge', 'bench', 'vpp']}
-                        rules={[{ required: true }]}
                         className={styles.itemStyle}
                       >
                         <InputNumber controls min={1} style={{ width: '100%' }} />
@@ -228,7 +224,6 @@ const BuildInfo = () => {
                       <Form.Item
                         label={t('label_order_bench')}
                         name={['parallel_merge', 'bench', 'order']}
-                        rules={[{ required: true }]}
                         normalize={(value) => escapeHTML(value)}
                       >
                         <Input placeholder={t('placeholder_input')} />

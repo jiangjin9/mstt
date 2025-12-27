@@ -39,6 +39,8 @@ const BuildResult = (props: BuildProcessProps) => {
     await fetchFileInfoList(convertedGraphArgs.output_path);
     setCurrentPage(CURRENT_PAGE.DASHBOARD);
     setCurrentTab(CURRENT_TAB.PRECISION_TAB);
+    setCurrentBuildStep(BUILD_STEP.BUILD_CONFIG);
+    setConvertedGraphArgs({} as unknown as ConvertParamsType);
   };
 
   const rebuild = () => {
@@ -51,7 +53,7 @@ const BuildResult = (props: BuildProcessProps) => {
   };
   return (
     <div style={{ display: 'flex', justifyContent: 'center', marginTop: 300 }}>
-      {
+      {resultStatus && (
         <div style={{ width: 800 }}>
           <div style={{ fontSize: 20, fontWeight: 700 }}>构建成功!</div>
           <div style={{ fontSize: 14, marginTop: 20, fontWeight: 700 }}>
@@ -67,7 +69,7 @@ const BuildResult = (props: BuildProcessProps) => {
             </Button>
           </div>
         </div>
-      }
+      )}
       {!resultStatus && (
         <div style={{ width: 552 }}>
           <div style={{ fontSize: 20, fontWeight: 700 }}>构建失败!</div>

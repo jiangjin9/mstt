@@ -1,5 +1,5 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 import path from 'path';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
@@ -28,9 +28,17 @@ export default defineConfig({
         target: 'http://127.0.0.1:6006',
         changeOrigin: true,
         secure: false,
-        // 重写路径：/xxx → /data/plugin/graph_ascend/xxx
-        rewrite: (path) => path.replace(/^\/api/, '/data/plugin/graph_ascend'),
+      },
+      '/getConvertProgress': {
+        //SSE 路径转换白名单
+        target: 'http://127.0.0.1:6006',
+        changeOrigin: true,
+        secure: false,
+        rewrite: (path) => {
+          console.log(path);
+          return '/data/plugin/graph_ascend' + path;
+        },
       },
     },
   },
-})
+});

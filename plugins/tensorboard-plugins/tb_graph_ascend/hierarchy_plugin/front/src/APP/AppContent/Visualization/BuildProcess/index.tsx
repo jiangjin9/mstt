@@ -59,7 +59,7 @@ const BuildProcess = (props: BuildProcessProps) => {
       eventSourceRef.current.close();
     }
 
-    eventSourceRef.current = new EventSource(`data/plugin/graph_ascend/getConvertProgress`);
+    eventSourceRef.current = new EventSource(`getConvertProgress`);
     eventSourceRef.current.onmessage = (e: MessageEvent) => {
       const data = safeJSONParse(e.data);
 
@@ -72,6 +72,13 @@ const BuildProcess = (props: BuildProcessProps) => {
         setResultStatus(true);
         setCurrentBuildStep(BUILD_STEP.BUILD_RESULT);
       }
+      if (data?.status === 'error') {
+        eventSourceRef.current?.close();
+        eventSourceRef.current = null;
+        setResultStatus(false);
+        setResultLog(data.error);
+        setCurrentBuildStep(BUILD_STEP.BUILD_RESULT);
+      }
     };
 
     eventSourceRef.current.onerror = () => {
@@ -79,6 +86,7 @@ const BuildProcess = (props: BuildProcessProps) => {
       eventSourceRef.current = null;
       setResultStatus(false);
       setResultLog(t('build_error'));
+      setCurrentBuildStep(BUILD_STEP.BUILD_RESULT);
     };
   };
 

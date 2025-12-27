@@ -38,7 +38,7 @@ export const useVisualizedStore = create<VisualizedState>()((set) => ({
   layerMappingItems: [],
   currentBuildStep: BUILD_STEP.BUILD_CONFIG,
   convertedGraphArgs: {
-    is_print_compare_log: true,
+    is_print_compare_log: false,
     parallel_merge: {
       npu: {
         rank_size: 1,
