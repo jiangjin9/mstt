@@ -6,7 +6,7 @@
  */
 
 export interface MemoryReference {
-    // GM/UB/L0A/L0B/L0C/COMMON
+    // GM/UB/L0A/L0B/L0C/HOST
 	memoryLocation:string;
     // number or 0x123
 	address:string;
