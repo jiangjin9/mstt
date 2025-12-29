@@ -15,6 +15,7 @@
  */
 import { Button, Typography } from 'antd';
 import { CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import { useVisualizedStore } from '../../../../store/useVisualizedStore';
 import useGlobalStore from '../../../../store/useGlobalStore';
 import { BUILD_STEP, CURRENT_PAGE, CURRENT_TAB } from '../../../../common/constant';
@@ -28,6 +29,7 @@ interface BuildProcessProps {
 }
 
 const BuildResult = (props: BuildProcessProps) => {
+  const { t } = useTranslation();
   const { resultStatus, resultLog } = props;
   const convertedGraphArgs = useVisualizedStore((state) => state.convertedGraphArgs);
   const setCurrentBuildStep = useVisualizedStore((state) => state.setCurrentBuildStep);
@@ -51,33 +53,34 @@ const BuildResult = (props: BuildProcessProps) => {
     setCurrentBuildStep(BUILD_STEP.BUILD_CONFIG);
     setConvertedGraphArgs({} as unknown as ConvertParamsType);
   };
+
   return (
     <div style={{ display: 'flex', justifyContent: 'center', marginTop: 300 }}>
       {resultStatus && (
         <div style={{ width: 800 }}>
-          <div style={{ fontSize: 20, fontWeight: 700 }}>构建成功!</div>
+          <div style={{ fontSize: 20, fontWeight: 700 }}>{t('buildResult.success.title')}</div>
           <div style={{ fontSize: 14, marginTop: 20, fontWeight: 700 }}>
             <CheckCircleOutlined style={{ color: 'green', marginRight: 6, fontSize: 16, fontWeight: 700 }} />
-            已成功生成图结构文件，文件所在目录为：{convertedGraphArgs.output_path}
+            {t('buildResult.success.message', { outputPath: convertedGraphArgs.output_path })}
           </div>
           <div style={{ marginTop: 32 }}>
             <Button type="primary" style={{ width: 268 }} onClick={loadBuildResult}>
-              加载该文件
+              {t('buildResult.button.loadFile')}
             </Button>
             <Button style={{ marginLeft: 20, width: 268 }} onClick={backToBuildConfig}>
-              返回
+              {t('buildResult.button.back')}
             </Button>
           </div>
         </div>
       )}
       {!resultStatus && (
         <div style={{ width: 552 }}>
-          <div style={{ fontSize: 20, fontWeight: 700 }}>构建失败!</div>
+          <div style={{ fontSize: 20, fontWeight: 700 }}>{t('buildResult.failure.title')}</div>
           <div style={{ fontSize: 14, marginTop: 20, fontWeight: 700 }}>
             <CloseCircleOutlined style={{ color: 'red', marginRight: 6, fontSize: 16, fontWeight: 700 }} />
-            图结构文件构建失败
+            {t('buildResult.failure.message')}
           </div>
-          <div style={{ fontSize: 14, marginTop: 20, fontWeight: 500 }}>异常日志</div>
+          <div style={{ fontSize: 14, marginTop: 20, fontWeight: 500 }}>{t('buildResult.failure.logTitle')}</div>
           <Paragraph
             copyable
             style={{
@@ -94,10 +97,10 @@ const BuildResult = (props: BuildProcessProps) => {
           </Paragraph>
           <div style={{ marginTop: 32, display: 'flex', justifyContent: 'space-between' }}>
             <Button type="primary" style={{ width: 268 }} onClick={rebuild}>
-              重新构建
+              {t('buildResult.button.rebuild')}
             </Button>
             <Button style={{ marginLeft: 20, width: 268 }} onClick={backToBuildConfig}>
-              返回
+              {t('buildResult.button.back')}
             </Button>
           </div>
         </div>
