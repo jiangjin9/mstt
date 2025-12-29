@@ -20,9 +20,9 @@ import tempfile
 import pandas as pd
 
 from msprof_analyze.cluster_analyse.recipes.base_recipe_analysis import BaseRecipeAnalysis
-from msprof_analyze.cluster_analyse.recipes.calibrate.gpu_analyzer import GPUAnalyzer
-from msprof_analyze.cluster_analyse.recipes.calibrate.npu_analyzer import NPUAnalyzer
-from msprof_analyze.cluster_analyse.recipes.calibrate.comparator import Comparator
+from msprof_analyze.cluster_analyse.recipes.calibrate_npu_gpu.gpu_analyzer import GPUAnalyzer
+from msprof_analyze.cluster_analyse.recipes.calibrate_npu_gpu.npu_analyzer import NPUAnalyzer
+from msprof_analyze.cluster_analyse.recipes.calibrate_npu_gpu.comparator import Comparator
 from msprof_analyze.prof_common.constant import Constant
 from msprof_analyze.prof_common.logger import get_logger
 from msprof_analyze.prof_common.path_manager import PathManager
@@ -30,7 +30,7 @@ from msprof_analyze.prof_common.path_manager import PathManager
 logger = get_logger()
 
 
-class CalibrateAnalysis(BaseRecipeAnalysis):
+class CalibrateNpuGpu(BaseRecipeAnalysis):
     """GPU/NPU 性能校准分析"""
 
     def __init__(self, params):
@@ -38,6 +38,7 @@ class CalibrateAnalysis(BaseRecipeAnalysis):
         logger.info("CalibrateAnalysis init.")
         self.gpu_path = self._extra_args.get('gpu_path', '')
         self.npu_path = self._extra_args.get('npu_path', '')
+        self.fuzzy_threshold = float(self._extra_args.get('fuzzy_threshold', 0.8))
 
     @property
     def base_dir(self):
@@ -50,6 +51,8 @@ class CalibrateAnalysis(BaseRecipeAnalysis):
                            help='Path to GPU profile SQLite file (required for calibrate mode)')
         parser.add_argument('--npu_path', type=str, required=True,
                            help='Path to NPU profile DB file (required for calibrate mode)')
+        parser.add_argument('--fuzzy_threshold', type=float, default=0.8,
+                           help='Fuzzy matching threshold between NPU and GPU operations (default: 0.8)')
 
     def _mapper_func(self, data_map, analysis_class):
         """
@@ -104,7 +107,7 @@ class CalibrateAnalysis(BaseRecipeAnalysis):
             # 比较结果
             logger.info("Comparing GPU and NPU profiles...")
             comparator = Comparator(gpu_excel, npu_excel)
-            compare_df = comparator.compare()
+            compare_df = comparator.compare(self.fuzzy_threshold)
             comparator.export_excel(output_excel)
 
         logger.info(f"Calibration report generated: {output_excel}")
