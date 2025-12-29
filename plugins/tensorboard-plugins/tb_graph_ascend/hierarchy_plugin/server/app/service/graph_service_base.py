@@ -97,16 +97,8 @@ class GraphServiceStrategy(ABC):
         overflow_check = data.get('overflow_check',False)
         fuzzy_match = data.get('fuzzy_match',False)
         is_print_compare_log = data.get('is_print_compare_log',False)
-        parallel_merge = data.get('parallel_merge',{})
-        parallel_param_n = parallel_merge.get('parallel_param_n', {})
-        parallel_param_b = parallel_merge.get('parallel_param_b', {})
-        rank_size =f'{parallel_param_n.get("rank_size","")} {parallel_param_n.get("rank_size","")}'
-        tp=f'{parallel_param_b.get("tp","")} {parallel_param_b.get("tp","")}'
-        pp=f'{parallel_param_b.get("pp","")} {parallel_param_b.get("pp","")}'
-        vpp=f'{parallel_param_b.get("vpp","")} {parallel_param_b.get("vpp","")}'
-        order=f'{parallel_param_b.get("order","")} {parallel_param_b.get("order","")}'
-
-        remove_path(output_path)
+        parallel_param_n = data.get('parallel_param_n', {})
+        parallel_param_b = data.get('parallel_param_b', {})
         
         def call_path_api():
             ProgressInfo.reset()
@@ -120,21 +112,31 @@ class GraphServiceStrategy(ABC):
                 run_list.append('-fm')
             if is_print_compare_log:
                 run_list.append('--is_print_compare_log')
-            if rank_size != " ":
+            if parallel_param_n.get('rank_size', None):
                 run_list.append('--rank_size')
-                run_list.append(rank_size)
-            if tp!= " ":
+                run_list.append(parallel_param_n.get('rank_size'))
+            if parallel_param_b.get('rank_size', None):  
+                run_list.append(parallel_param_b.get('rank_size'))
+            if parallel_param_n.get('tp', None):
                 run_list.append('--tp')
-                run_list.append(tp)
-            if pp!= " ":
+                run_list.append(parallel_param_n.get('tp'))
+            if parallel_param_b.get('tp', None):
+                run_list.append(parallel_param_b.get('tp'))
+            if parallel_param_n.get('pp', None):
                 run_list.append('--pp')
-                run_list.append(pp)
-            if vpp!= " ":
+                run_list.append(parallel_param_n.get('pp'))
+            if parallel_param_b.get('pp', None):
+                run_list.append(parallel_param_b.get('pp'))
+            if parallel_param_n.get('vpp', None):
                 run_list.append('--vpp')
-                run_list.append(vpp)
-            if order!= " ":
+                run_list.append(parallel_param_n.get('vpp'))
+            if parallel_param_b.get('vpp', None):
+                run_list.append(parallel_param_b.get('vpp'))
+            if parallel_param_n.get('order', None):
                 run_list.append('--order')
-                run_list.append(order)
+                run_list.append(parallel_param_n.get('order'))
+            if parallel_param_b.get('order', None):
+                run_list.append(parallel_param_b.get('order'))
             print(run_list)
             proc=subprocess.Popen(run_list,stdout=subprocess.PIPE, text=True)
             update_progress_info(proc,ProgressInfo)
