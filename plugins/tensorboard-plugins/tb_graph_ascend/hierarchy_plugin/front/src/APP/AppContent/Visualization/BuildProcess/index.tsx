@@ -22,8 +22,14 @@ import { useEffect, useRef, useState } from 'react';
 import { BUILD_STEP } from '../../../../common/constant';
 import { useTranslation } from 'react-i18next';
 
-const BuildProcess = () => {
+interface BuildProcessProps {
+  setResultStatus: (buildStatus: boolean) => void;
+  setResultLog: (resultLog: string) => void;
+}
+
+const BuildProcess = (props: BuildProcessProps) => {
   const { t } = useTranslation();
+  const { setResultStatus, setResultLog } = props;
   const eventSourceRef = useRef<EventSource | null>(null);
   const [modal, contextHolder] = Modal.useModal();
   const convertedGraphArgs = useVisualizedStore((state) => state.convertedGraphArgs);
@@ -32,15 +38,10 @@ const BuildProcess = () => {
   const [progressValue, setProgressValue] = useState(0);
 
   const handleCancel = () => {
-    modal.confirm({
+    modal.info({
       title: t('cancel_build_title'),
       content: t('cancel_build_content'),
-      cancelText: t('cancel'),
       okText: t('confirm'),
-      onOk() {
-        eventSourceRef.current?.close();
-        setCurrentBuildStep(BUILD_STEP.BUILD_CONFIG);
-      },
     });
   };
 
@@ -62,19 +63,30 @@ const BuildProcess = () => {
     eventSourceRef.current.onmessage = (e: MessageEvent) => {
       const data = safeJSONParse(e.data);
 
-      if (data?.status === 'loading') {
-        if (data.done) {
-          eventSourceRef.current?.close();
-          eventSourceRef.current = null;
-        } else {
-          setProgressValue(data.progress);
-        }
+      if (data?.status === 'building') {
+        setProgressValue(data.progress);
+      }
+      if (data?.status === 'done') {
+        eventSourceRef.current?.close();
+        eventSourceRef.current = null;
+        setResultStatus(true);
+        setCurrentBuildStep(BUILD_STEP.BUILD_RESULT);
+      }
+      if (data?.status === 'error') {
+        eventSourceRef.current?.close();
+        eventSourceRef.current = null;
+        setResultStatus(false);
+        setResultLog(data.error);
+        setCurrentBuildStep(BUILD_STEP.BUILD_RESULT);
       }
     };
 
     eventSourceRef.current.onerror = () => {
       eventSourceRef.current?.close();
       eventSourceRef.current = null;
+      setResultStatus(false);
+      setResultLog(t('build_error'));
+      setCurrentBuildStep(BUILD_STEP.BUILD_RESULT);
     };
   };
 

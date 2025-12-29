@@ -22,7 +22,6 @@ import useGraphStore from '../../../store/useGraphStore';
 import { useEffect, useRef, useState } from 'react';
 import styles from './index.module.less';
 import { loadGraphData } from '../../../api/board';
-import type { CurrentMetaDataType } from '../../../common/type';
 import { formatBytes, safeJSONParse } from '../../../common/utils';
 import BorderFooter from './BoardFooter';
 
@@ -37,9 +36,10 @@ const Dashboard = () => {
   const fetchGraphConfig = useGraphStore((state) => state.fetchGraphConfig);
   const fetchAllNodeList = useGraphStore((state) => state.fetchAllNodeList);
   //局部变量
+  // const [contextModalHolder] = Modal.useModal();
   const [messageApi, contextHolder] = message.useMessage();
   const eventSourceRef = useRef<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [loadingTip, setLoadingTip] = useState('Loading');
   //加载DB图数据
   const loadDBGraphData = async (isLoadConfig = true) => {
@@ -110,7 +110,7 @@ const Dashboard = () => {
   };
 
   useEffect(() => {
-    if (!currentMetaFile) {
+    if (!currentMetaFile || !currentMetaFileType) {
       return;
     }
     switch (currentMetaFileType) {
@@ -141,6 +141,7 @@ const Dashboard = () => {
   return (
     <Spin spinning={loading} tip={loadingTip}>
       {contextHolder}
+      {/* {contextModalHolder} */}
       <Layout className={styles.dashboardLayout}>
         <Splitter>
           <Splitter.Panel

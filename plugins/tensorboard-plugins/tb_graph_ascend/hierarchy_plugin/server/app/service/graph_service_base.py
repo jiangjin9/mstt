@@ -14,12 +14,17 @@
 # limitations under the License.
 # ==============================================================================
 import os
+import json
+import time
+import threading
+import subprocess
 from abc import ABC, abstractmethod
-
 from tensorboard.util import tb_logging
 from ..utils.graph_utils import GraphUtils
 from ..utils.global_state import GraphState
 from ..utils.constant import Extension, DataType
+from msprobe.core.common.file_utils import remove_path
+from msprobe.visualization.utils import ProgressInfo,update_progress_info
 
 logger = tb_logging.get_logger()
 DB_EXT = Extension.DB.value
@@ -85,41 +90,94 @@ class GraphServiceStrategy(ABC):
             }
     @staticmethod
     def convert_to_graph(data):
-        framework = data.get('framework')
-        npu_path = data.get('npu_path')
-        bench_path = data.get('bench_path')
-        output_path = data.get('output_path')
-        is_print_compare_log = data.get('is_print_compare_log')
+        npu_path = data.get('npu_path','')
+        bench_path = data.get('bench_path','')
+        output_path = data.get('output_path','')
+        layer_mapping = data.get('layer_mapping','')
+        overflow_check = data.get('overflow_check',False)
+        fuzzy_match = data.get('fuzzy_match',False)
+        is_print_compare_log = data.get('is_print_compare_log',False)
         parallel_merge = data.get('parallel_merge',{})
-        parallel_param_n = parallel_merge.get('parallel_param_n', None)
-        parallel_param_b = parallel_merge.get('parallel_param_b', None)
-        layer_mapping = data.get('layer_mapping')
-        overflow_check = data.get('overflow_check')
-        fuzzy_match = data.get('fuzzy_match')
-        ## TODO: 调用转换接口
+        parallel_param_n = parallel_merge.get('parallel_param_n', {})
+        parallel_param_b = parallel_merge.get('parallel_param_b', {})
+        rank_size =f'{parallel_param_n.get("rank_size","")} {parallel_param_n.get("rank_size","")}'
+        tp=f'{parallel_param_b.get("tp","")} {parallel_param_b.get("tp","")}'
+        pp=f'{parallel_param_b.get("pp","")} {parallel_param_b.get("pp","")}'
+        vpp=f'{parallel_param_b.get("vpp","")} {parallel_param_b.get("vpp","")}'
+        order=f'{parallel_param_b.get("order","")} {parallel_param_b.get("order","")}'
+
+        remove_path(output_path)
+        
+        def call_path_api():
+            ProgressInfo.reset()
+            run_list=['msprobe','graph_visualize','-tp',npu_path,'-gp',bench_path,'-o',output_path,'-progress_log']
+            if layer_mapping:
+                run_list.append('-lm')
+                run_list.append(layer_mapping)
+            if overflow_check:
+                run_list.append('-oc')
+            if fuzzy_match:
+                run_list.append('-fm')
+            if is_print_compare_log:
+                run_list.append('--is_print_compare_log')
+            if rank_size != " ":
+                run_list.append('--rank_size')
+                run_list.append(rank_size)
+            if tp!= " ":
+                run_list.append('--tp')
+                run_list.append(tp)
+            if pp!= " ":
+                run_list.append('--pp')
+                run_list.append(pp)
+            if vpp!= " ":
+                run_list.append('--vpp')
+                run_list.append(vpp)
+            if order!= " ":
+                run_list.append('--order')
+                run_list.append(order)
+            print(run_list)
+            proc=subprocess.Popen(run_list,stdout=subprocess.PIPE, text=True)
+            update_progress_info(proc,ProgressInfo)
+            
+        thread= threading.Thread(target=call_path_api)
+        thread.start()
         return {
             'success': True,
         }
         
     @staticmethod
     def get_convert_progress():
-        # print(f'process_running: {ProcessInfo.process_running}%')
-        # print(f'Current progress: {ProcessInfo.current_progress:.2f}%')
-        # while ProcessInfo.process_running:
-        #     print(f'Current progress: {ProcessInfo.current_progress:.2f}%')
-        #     process_info = {
-        #         'progress': ProcessInfo.current_progress,
-        #         'status': 'reading',
-        #     }
-        #     yield f"data: {json.dumps(process_info)}\n\n"
-        #     time.sleep(0.1)
-        # process_info = {
-        #     'progress': ProcessInfo.current_progress,
-        #     'status': 'done',
-        # }
-        # print(process_info)
-        # yield f"data: {json.dumps(process_info)}\n\n"
-        pass
+        try:
+            while ProgressInfo.process_running:
+                if len(ProgressInfo.error_msg) > 0:
+                    process_info = {
+                        'status': 'error',
+                        'progress': ProgressInfo.current_progress,
+                        'error': ProgressInfo.error_msg
+                    }
+                else:
+                    process_info = {
+                        'progress': ProgressInfo.current_progress,
+                        'status': 'building',
+                    }
+                yield f"data: {json.dumps(process_info)}\n\n"
+                time.sleep(0.1)
+
+            # 正常完成
+            process_info = {
+                'progress': ProgressInfo.current_progress,
+                'status': 'done',
+            }
+            yield f"data: {json.dumps(process_info)}\n\n"
+            
+        except Exception as e:
+            error_info = {
+                'status': 'error',
+                'error': str(e),  # 或者更详细的：traceback.format_exc()
+                'progress': getattr(ProgressInfo, 'current_progress', 0),
+            }
+            yield f"data: {json.dumps(error_info)}\n\n"
+
     
     @staticmethod
     def load_meta_dir():

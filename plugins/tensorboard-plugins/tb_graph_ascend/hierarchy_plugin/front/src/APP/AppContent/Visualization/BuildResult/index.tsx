@@ -13,46 +13,95 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { Typography } from 'antd';
+import { Button, Typography } from 'antd';
 import { CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
+import { useVisualizedStore } from '../../../../store/useVisualizedStore';
+import useGlobalStore from '../../../../store/useGlobalStore';
+import { BUILD_STEP, CURRENT_PAGE, CURRENT_TAB } from '../../../../common/constant';
+import useGraphStore from '../../../../store/useGraphStore';
+import type { ConvertParamsType } from '../../../../store/types/useVisualizedStore';
 const { Paragraph } = Typography;
-const BuildResult = () => {
+
+interface BuildProcessProps {
+  resultStatus: boolean;
+  resultLog: string;
+}
+
+const BuildResult = (props: BuildProcessProps) => {
+  const { resultStatus, resultLog } = props;
+  const convertedGraphArgs = useVisualizedStore((state) => state.convertedGraphArgs);
+  const setCurrentBuildStep = useVisualizedStore((state) => state.setCurrentBuildStep);
+  const setConvertedGraphArgs = useVisualizedStore((state) => state.setConvertedGraphArgs);
+  const setCurrentPage = useGlobalStore((state) => state.setCurrentPage);
+  const setCurrentTab = useGlobalStore((state) => state.setCurrentTab);
+  const fetchFileInfoList = useGraphStore((state) => state.fetchFileInfoList);
+  const loadBuildResult = async () => {
+    await fetchFileInfoList(convertedGraphArgs.output_path);
+    setCurrentPage(CURRENT_PAGE.DASHBOARD);
+    setCurrentTab(CURRENT_TAB.PRECISION_TAB);
+    setCurrentBuildStep(BUILD_STEP.BUILD_CONFIG);
+    setConvertedGraphArgs({} as unknown as ConvertParamsType);
+  };
+
+  const rebuild = () => {
+    setCurrentBuildStep(BUILD_STEP.BUILD_CONFIG);
+  };
+
+  const backToBuildConfig = () => {
+    setCurrentBuildStep(BUILD_STEP.BUILD_CONFIG);
+    setConvertedGraphArgs({} as unknown as ConvertParamsType);
+  };
   return (
     <div style={{ display: 'flex', justifyContent: 'center', marginTop: 300 }}>
-      <div style={{ width: 600 }}>
-        <div style={{ fontSize: 20, fontWeight: 700 }}>构建成功</div>
-        <div style={{ fontSize: 14, marginTop: 20, fontWeight: 700 }}>
-          <CheckCircleOutlined style={{ color: 'green', marginRight: 6, fontSize: 16, fontWeight: 700 }} />
-          已成功生成图结构文件
+      {resultStatus && (
+        <div style={{ width: 800 }}>
+          <div style={{ fontSize: 20, fontWeight: 700 }}>构建成功!</div>
+          <div style={{ fontSize: 14, marginTop: 20, fontWeight: 700 }}>
+            <CheckCircleOutlined style={{ color: 'green', marginRight: 6, fontSize: 16, fontWeight: 700 }} />
+            已成功生成图结构文件，文件所在目录为：{convertedGraphArgs.output_path}
+          </div>
+          <div style={{ marginTop: 32 }}>
+            <Button type="primary" style={{ width: 268 }} onClick={loadBuildResult}>
+              加载该文件
+            </Button>
+            <Button style={{ marginLeft: 20, width: 268 }} onClick={backToBuildConfig}>
+              返回
+            </Button>
+          </div>
         </div>
-        <div style={{ fontSize: 14, marginTop: 20, fontWeight: 500 }}>3s后自动加载文件</div>
-      </div>
-      <div style={{ width: 600 }}>
-        <div style={{ fontSize: 20, fontWeight: 700 }}>构建失败</div>
-        <div style={{ fontSize: 14, marginTop: 20, fontWeight: 700 }}>
-          <CloseCircleOutlined style={{ color: 'red', marginRight: 6, fontSize: 16, fontWeight: 700 }} />
-          图结构文件构建失败
+      )}
+      {!resultStatus && (
+        <div style={{ width: 552 }}>
+          <div style={{ fontSize: 20, fontWeight: 700 }}>构建失败!</div>
+          <div style={{ fontSize: 14, marginTop: 20, fontWeight: 700 }}>
+            <CloseCircleOutlined style={{ color: 'red', marginRight: 6, fontSize: 16, fontWeight: 700 }} />
+            图结构文件构建失败
+          </div>
+          <div style={{ fontSize: 14, marginTop: 20, fontWeight: 500 }}>异常日志</div>
+          <Paragraph
+            copyable
+            style={{
+              background: 'rgba(25,59,103,0.05)',
+              marginTop: 12,
+              padding: 16,
+              fontSize: 14,
+              borderRadius: 8,
+              maxHeight: 500,
+              overflow: 'auto',
+            }}
+          >
+            {resultLog}
+          </Paragraph>
+          <div style={{ marginTop: 32, display: 'flex', justifyContent: 'space-between' }}>
+            <Button type="primary" style={{ width: 268 }} onClick={rebuild}>
+              重新构建
+            </Button>
+            <Button style={{ marginLeft: 20, width: 268 }} onClick={backToBuildConfig}>
+              返回
+            </Button>
+          </div>
         </div>
-        <div style={{ fontSize: 14, marginTop: 20, fontWeight: 500 }}>异常日志</div>
-        <Paragraph
-          copyable
-          style={{
-            background: 'rgba(25,59,103,0.05)',
-            marginTop: 12,
-            padding: 16,
-            fontSize: 14,
-            borderRadius: 8,
-            maxHeight: 500,
-            overflow: 'auto',
-          }}
-        >
-          E1218 16:39:40.110089 131386305844736 db_connection.py:128] [Errno 2] No such file or directory:
-          '/home/sun/dumpData/monitor_metrics.db' W1218 16:39:40.318598 131386305844736 application.py:264] Plugin
-          mon_vis failed. Exception: 'MonVis' object has no attribute 'monvis_controller' Serving TensorBoard on
-          localhost; to expose to the network, use a proxy or pass --bind_all TensorBoard 2.20.0 at
-          http://localhost:6006/ (Press CTRL+C to quit)
-        </Paragraph>    
-      </div>
+      )}
     </div>
   );
 };

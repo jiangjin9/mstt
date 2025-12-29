@@ -80,20 +80,16 @@ class GraphView:
     @wrappers.Request.application
     def convert_to_graph(request):
         data = GraphUtils.safe_json_loads(request.get_data().decode('utf-8'), {})
-        framework = data.get('framework')
         npu_path = data.get('npu_path')
         bench_path = data.get('bench_path')
-        is_print_compare_log = data.get('is_print_compare_log')
+        is_print_compare_log = data.get('is_print_compare_log',False)
         parallel_merge = data.get('parallel_merge')
         layer_mapping = data.get('layer_mapping')
-        overflow_check = data.get('overflow_check')
-        fuzzy_match = data.get('fuzzy_match')
+        overflow_check = data.get('overflow_check',False)
+        fuzzy_match = data.get('fuzzy_match',False)
         # ## 入参校验
         result = {'success': True}
         logdir = GraphState.get_global_value('logdir')
-        # framework 必须存在且必须为'pytorch' 或 'mindspore'
-        if framework not in ['pytorch', 'mindspore']:
-            result = {'success': False, 'error': GraphUtils.t('convertParamsError')}
         # npu_path必须存在，且必须通过安全路径校验
         abs_npu_path = os.path.join(logdir, npu_path)
         npu_path_success, _ = GraphUtils.safe_check_load_file_path(abs_npu_path, True)
@@ -117,7 +113,7 @@ class GraphView:
             # npu_parallel_merge必须存在pp rank_size  tp vpp
             if npu_parallel_merge:
                 if not isinstance(npu_parallel_merge, dict):
-                    result = {'success': False, 'error':f'parallel_merge {GraphUtils.t("convertParamsError")}'}
+                    result = {'success': False, 'error':f'parallel_merge {GraphUtils.t("convertParamsError")}'} 
                 required_keys = {'pp', 'rank_size', 'tp', 'vpp'}
                 missing_keys = required_keys - set(npu_parallel_merge.keys())
                 if missing_keys:
@@ -130,7 +126,7 @@ class GraphView:
             
             if bench_parallel_merge:
                 if not isinstance(bench_parallel_merge, dict):
-                    result = {'success': False, 'error':f'parallel_merge {GraphUtils.t("convertParamsError")}'}
+                    result = {'success': False, 'error':f'parallel_merge {GraphUtils.t("convertParamsError")}'} 
                 required_keys = {'pp', 'rank_size', 'tp', 'vpp'}
                 missing_keys = required_keys - set(bench_parallel_merge.keys())
                 if missing_keys:
@@ -152,9 +148,12 @@ class GraphView:
             result = {'success': False, 'error': f'fuzzy_match {GraphUtils.t("convertParamsError")}'}
         if result.get('success'):
             data['npu_path'] = abs_npu_path
-            data['bench_path'] = abs_bench_path if bench_path else None
-            data['layer_mapping'] = abs_layer_mapping if layer_mapping else None
-            data['output_path'] = os.path.join(os.path.dirname(logdir), 'output_graph')
+            data['bench_path'] = abs_bench_path if bench_path else ''
+            data['layer_mapping'] = abs_layer_mapping if layer_mapping else ''
+            data['output_path'] = os.path.join(logdir, data['output_path'] )
+            data['is_print_compare_log'] = is_print_compare_log
+            data['overflow_check'] = overflow_check
+            data['fuzzy_match'] = fuzzy_match
             result = GraphServiceStrategy.convert_to_graph(data)
       
         response = http_util.Respond(request, result, "application/json")

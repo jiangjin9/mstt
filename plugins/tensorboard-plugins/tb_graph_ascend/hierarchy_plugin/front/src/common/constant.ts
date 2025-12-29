@@ -41,11 +41,13 @@ export enum BUILD_STEP {
 
 export enum ControlButton {
   NPU_MAP = 'NPU_MAP',
-  Bench_MAP = 'Bench_MAP',
+  BENCH_MAP = 'BENCH_MAP',
   MATCH_SYNC = 'MATCH_SYNC',
   PROFILE = 'PROFILE',
   EXPAND = 'EXPAND',
 }
+
+export const initTransform = { x: 36, y: 72, scale: 1.8 };
 
 export const NPU_PREFIX = 'N___';
 

@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { useState } from 'react';
 import { BUILD_STEP } from '../../../common/constant';
 import { useVisualizedStore } from '../../../store/useVisualizedStore';
 import BuildInfo from './BuildInfo';
@@ -21,11 +22,17 @@ import BuildResult from './BuildResult';
 
 const Visualization = () => {
   const currentBuildStep = useVisualizedStore((state) => state.currentBuildStep);
+  const [resultStatus, setResultStatus] = useState(false);
+  const [resultLog, setResultLog] = useState('');
   return (
     <div style={{ height: '100vh' }}>
       {currentBuildStep === BUILD_STEP.BUILD_CONFIG && <BuildInfo />}
-      {currentBuildStep === BUILD_STEP.BUILD_PROGRESS && <BuildProcess />}
-      {currentBuildStep === BUILD_STEP.BUILD_RESULT && <BuildResult />}
+      {currentBuildStep === BUILD_STEP.BUILD_PROGRESS && (
+        <BuildProcess setResultStatus={setResultStatus} setResultLog={setResultLog} />
+      )}
+      {currentBuildStep === BUILD_STEP.BUILD_RESULT && (
+        <BuildResult resultStatus={resultStatus} resultLog={resultLog} />
+      )}
     </div>
   );
 };

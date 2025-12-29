@@ -37,7 +37,6 @@ export default async function request<T = any>(options: RequestOptions): Promise
     }
     const baseURL = '/data/plugin/graph_ascend';
     const fullUrl = baseURL ? `${baseURL.replace(/\/$/, '')}/${url.replace(/^\//, '')}` : url;
-
     const response: AxiosResponse<T> = await axios({
       url: fullUrl,
       method,

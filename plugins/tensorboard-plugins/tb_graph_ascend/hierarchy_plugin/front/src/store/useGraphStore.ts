@@ -20,8 +20,9 @@ import type { ApiResponse } from '../common/type';
 import type { GraphConfigType, FileInfoListType, FileErrorListType, GraphAllNodeType } from './types/useGraphStore';
 import type { DefaultOptionType } from 'antd/es/select';
 import type { CurrentMetaDataType } from '../common/type';
-import { GRAPH_TYPE } from '../common/constant';
+import { CURRENT_PAGE, CURRENT_TAB, GRAPH_TYPE, initTransform } from '../common/constant';
 import type { GraphType } from '../APP/AppContent/Dashboard/type';
+import useGlobalStore from './useGlobalStore';
 
 export interface GraphStoreType {
   messageApi: any;
@@ -45,7 +46,6 @@ export interface GraphStoreType {
   fileErrorList: FileErrorListType;
   metaDirOptions: DefaultOptionType[];
   metaFileOptions: DefaultOptionType[];
-
   colors: GraphConfigType['colors'];
   tooltips: GraphConfigType['tooltips'];
   // 当前数据是否有精度溢出数据
@@ -90,7 +90,7 @@ export interface GraphStoreType {
 
   getCurrentMetaData: () => CurrentMetaDataType;
 
-  fetchFileInfoList: () => Promise<void>;
+  fetchFileInfoList: (selectMetaDir?: string) => Promise<void>;
 
   fetchGraphConfig: () => Promise<void>;
 
@@ -126,7 +126,7 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
   stepOptions: [],
   rankOptions: [],
   microStepOptions: [],
-  transform: { x: 36, y: 72, scale: 1.8 },
+  transform: initTransform,
 
   isShowNpuMiniMap: true,
   isShowBenchMiniMap: true,
@@ -192,7 +192,7 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
     set({ metaFileOptions: metaFileOptions });
   },
 
-  fetchFileInfoList: async () => {
+  fetchFileInfoList: async (selectMetaDir: string = '') => {
     const result = await loadGraphFileInfoList<FileInfoListType>();
     const metaDirectory = Object.keys(result.data || {});
     const metaDirOptions = metaDirectory.map((item) => {
@@ -208,7 +208,12 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
     });
     set({ metaDirOptions: metaDirOptions });
     if (metaDirOptions.length > 0) {
-      set({ currentMetaDir: metaDirOptions[0].value });
+      set({ currentMetaDir: selectMetaDir || metaDirOptions[0].value });
+    } else {
+      const setCurrentPage = useGlobalStore.getState().setCurrentPage;
+      const setCurrentTab = useGlobalStore.getState().setCurrentTab;
+      setCurrentPage(CURRENT_PAGE.VISUALIZATION);
+      setCurrentTab(CURRENT_TAB.VISUALIZED_TAB);
     }
   },
 
@@ -216,6 +221,9 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
     const messageApi = get().messageApi;
     const selection = get().getCurrentMetaData();
     const currentLang = get().currentLang;
+    if (!selection.run || !selection.tag) {
+      return;
+    }
     const { success, data, error } = await loadGraphConfig<GraphConfigType>({ metaData: selection });
     if (success) {
       set({ colors: data?.colors });

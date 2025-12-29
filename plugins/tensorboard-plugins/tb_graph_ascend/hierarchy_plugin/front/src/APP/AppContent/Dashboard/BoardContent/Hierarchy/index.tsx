@@ -13,10 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import useGraphStore from '../../../../../store/useGraphStore';
-import { GRAPH_TYPE } from '../../../../../common/constant';
+import { GRAPH_TYPE, initTransform } from '../../../../../common/constant';
 import { useHierarchyGraph } from './useHierarchy';
 import MiniMap from '../MiniMap';
 import './index.less';
@@ -51,7 +51,7 @@ const Hierarchy = (params: HierarchyProps) => {
   const getCurrentSelection = useGraphStore((state) => state.getCurrentMetaData);
   const setHightLightMatchedNode = useGraphStore((state) => state.setHightLightMatchedNode);
   // 局部状态
-  const [transform, setTransform] = useState({ x: 36, y: 72, scale: 1.8 });
+  const [transform, setTransform] = useState(initTransform);
   const [contextMenuItems, setContextMenuItems] = useState<MenuProps['items']>([]); // 右键菜单
   // 常量
   const isShowMiniMap =
@@ -60,7 +60,7 @@ const Hierarchy = (params: HierarchyProps) => {
     (graphType === GRAPH_TYPE.SINGLE && isShowNpuMiniMap);
 
   // 使用自定义 Hook
-  const { containerRef, graphRef, hierarchyObjectRef, expanding, initHierarchy } = useHierarchyGraph({
+  const { containerRef, graphRef, hierarchyObjectRef, expanding } = useHierarchyGraph({
     colors,
     transform,
     graphType,
@@ -69,6 +69,9 @@ const Hierarchy = (params: HierarchyProps) => {
     currentMetaDir,
     metaFileOptions,
     currentMetaFile,
+    currentMetaRank,
+    currentMetaStep,
+    currentMetaMicroStep,
     currentMetaFileType,
     hightLightMatchedNode,
     setTransform,
@@ -79,13 +82,6 @@ const Hierarchy = (params: HierarchyProps) => {
     getCurrentSelection,
     setHightLightMatchedNode,
   });
-
-  useEffect(() => {
-    if (!currentMetaDir || !currentMetaFile || currentMetaRank == undefined || currentMetaStep === undefined) return;
-    setTimeout(() => {
-      initHierarchy(getCurrentSelection());
-    }, 100); // 延迟初始化，等待s数据加载完成
-  }, [currentMetaFile, currentMetaRank, currentMetaStep, currentMetaMicroStep]);
 
   return (
     <div style={{ position: 'relative', height: '100%', width: '100%' }}>

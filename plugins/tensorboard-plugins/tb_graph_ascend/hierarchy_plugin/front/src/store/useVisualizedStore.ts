@@ -32,13 +32,13 @@ export interface VisualizedState {
   fetchConvertedGraphData: (messageApi: MessageInstance) => void;
 }
 
-export const useVisualizedStore = create<VisualizedState>()((set, get) => ({
+export const useVisualizedStore = create<VisualizedState>()((set) => ({
   npuPathItems: [],
   benchPathItems: [],
   layerMappingItems: [],
-  currentBuildStep: BUILD_STEP.BUILD_PROGRESS,
+  currentBuildStep: BUILD_STEP.BUILD_CONFIG,
   convertedGraphArgs: {
-    is_print_compare_log: true,
+    is_print_compare_log: false,
     parallel_merge: {
       npu: {
         rank_size: 1,
