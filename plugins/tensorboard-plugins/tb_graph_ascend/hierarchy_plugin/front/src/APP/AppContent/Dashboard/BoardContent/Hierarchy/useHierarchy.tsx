@@ -28,6 +28,7 @@ import {
   DURATION_TIME,
   EXPAND_MATCHED_NODE,
   GRAPH_TYPE,
+  initTransform,
   MAX_SCALE,
   MIN_SCALE,
   MOVE_STEP,
@@ -71,6 +72,9 @@ interface UseHierarchyGraphProps {
   currentMetaFile: string | null;
   metaFileOptions: GraphStoreType['metaFileOptions'];
   currentMetaFileType: GraphStoreType['currentMetaFileType'];
+  currentMetaRank: GraphStoreType['currentMetaRank'];
+  currentMetaStep: GraphStoreType['currentMetaStep'];
+  currentMetaMicroStep: GraphStoreType['currentMetaMicroStep'];
   messageApi: any;
   colors: PrecisionColorType;
   selectedNode: string;
@@ -101,7 +105,12 @@ export const useHierarchyGraph = ({
   transform,
   messageApi,
   selectedNode,
+  currentMetaDir,
+  currentMetaFile,
   metaFileOptions,
+  currentMetaRank,
+  currentMetaStep,
+  currentMetaMicroStep,
   currentMetaFileType,
   hightLightMatchedNode,
   setTransform,
@@ -192,13 +201,12 @@ export const useHierarchyGraph = ({
     });
 
     const orderedNodes = [...new Set([...parentsVirtualNodes.reverse(), ...virtualNodes])];
-
     return orderedNodes.map((d) => {
       let precisionColor = isOverflowFilter ? getOverflowColor(d) : getPrecisionColor(d, colors, graphType);
       let strokeColor =
         d.name === selectedNode
           ? SELECTED_STROKE_COLOR
-          : graphType === 'NPU' || graphType === 'Single'
+          : graphType === GRAPH_TYPE.NPU || graphType === GRAPH_TYPE.SINGLE
           ? darkenColor(precisionColor, 40)
           : BENCH_STROKE_COLOR;
 
@@ -357,7 +365,6 @@ export const useHierarchyGraph = ({
   // ======================
   const changeSelectNode = async (selectedNode: string) => {
     if (!selectedNode) {
-      //this.set('hightLightNodeName', '');
       return;
     }
     const selectedNodeType = selectedNode.startsWith(NPU_PREFIX) ? 'NPU' : 'Bench';
@@ -382,7 +389,7 @@ export const useHierarchyGraph = ({
       needChangeNodeCenter.current = true;
     }
     // 高亮匹配的节点
-    if (graphType !== 'Single') {
+    if (graphType !== GRAPH_TYPE.SINGLE) {
       const matchedNodes = hierarchyObject[nodeName]?.matchedNodeLink;
       const matchedNodesName = matchedNodes[matchedNodes.length - 1];
       setHightLightMatchedNode({
@@ -462,7 +469,7 @@ export const useHierarchyGraph = ({
     }
     if (!isEmpty(selectedNode?.matchedNodeLink)) {
       let matchedNodeName = selectedNode.matchedNodeLink[selectedNode.matchedNodeLink.length - 1];
-      const matchedPrefix = graphType === 'NPU' ? BENCH_PREFIX : NPU_PREFIX;
+      const matchedPrefix = graphType === GRAPH_TYPE.NPU ? BENCH_PREFIX : NPU_PREFIX;
       matchedNodeName = matchedNodeName.startsWith(matchedPrefix) ? matchedNodeName : matchedPrefix + matchedNodeName; // 加上前缀
       return { matchedNodeName, selectedNode };
     } else {
@@ -532,8 +539,10 @@ export const useHierarchyGraph = ({
       if (isClickGraph) {
         target = event.target as HTMLElement;
         selectedNode = target.getAttribute('name');
+        setSelectedNode(selectedNode || '');
       } else {
         selectedNode = event.detail.nodeName;
+        setSelectedNode(selectedNode);
         selectedNode = selectedNode?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '');
         const curGraphType = event.detail.graphType;
         const originNodeExpandState = event.detail.nodeExpandState;
@@ -556,7 +565,7 @@ export const useHierarchyGraph = ({
       needChangeNodeCenter.current = true;
       // 如果是点击展开，触发同步展开事件，通知展开对应节点
       const { isSyncExpand } = useGraphStore.getState();
-      if (isClickGraph && isSyncExpand && graphType !== 'Single') {
+      if (isClickGraph && isSyncExpand && graphType !== GRAPH_TYPE.SINGLE) {
         const findRes = findMatchedNodeName(nodeName);
         const changeMatchNodeExpandState = new CustomEvent('changeMatchNodeExpandState', {
           detail: {
@@ -716,7 +725,6 @@ export const useHierarchyGraph = ({
     };
 
     const onCommunicateNodeSelected: MenuProps['onSelect'] = (event) => {
-      console.log('onCommunicateNodeSelected', event);
       const { key } = event;
       const keyInfo = key.split('-');
       const rankId = Number(keyInfo[0]);
@@ -780,7 +788,6 @@ export const useHierarchyGraph = ({
           const communicationsType = matchedDistributed?.communications_type || 'send';
           const nodeInfo = matchedDistributed?.nodes_info || {};
           const rankIds = Object.keys(nodeInfo);
-          // const rankIds = [1, 2, 3, 4, 5, 6, 7, 8];
           const children = rankIds.map((rankId) => {
             const communicateNode = nodeInfo[Number(rankId)];
             const precision_index = Number(communicateNode?.[0]) || 0;
@@ -836,7 +843,7 @@ export const useHierarchyGraph = ({
       cleanEventListener.current?.();
       if (containerRef.current && graphRef.current) {
         setSelectedNode(''); // 初始化时，清空选中节点
-        containerRef.current.innerHTML = '';        
+        containerRef.current.innerHTML = '';
         cleanEventListener.current = bindEventListener(containerRef.current, graphRef.current);
         rootNameRef.current = Object.keys(data)[0];
       }
@@ -850,12 +857,22 @@ export const useHierarchyGraph = ({
       changeSelectNode(selectedNode);
       renderGraph(hierarchyObject, selectedNode, transform);
     }
-  }, [hierarchyObjectRef.current, colors, selectedNode]);
+  }, [hierarchyObjectRef.current, colors, selectedNode, graphType]);
 
   useEffect(() => {
     const hightLightNodeName = hightLightMatchedNode[graphType];
     renderGraph(hierarchyObjectRef.current, hightLightNodeName, transform);
-  }, [hightLightMatchedNode, transform]);
+  }, [hightLightMatchedNode, graphType]);
+
+  useEffect(() => {
+    if (!currentMetaDir || !currentMetaFile || currentMetaRank == undefined || currentMetaStep === undefined) return;
+    setTimeout(() => {
+      setTransform(initTransform);
+
+      initHierarchy(getCurrentSelection());
+      updateTransform(containerRef.current as unknown as HTMLElement, initTransform);
+    }, 100); // 延迟初始化，等待s数据加载完成
+  }, [currentMetaFile, currentMetaRank, currentMetaStep, currentMetaMicroStep, graphType]);
 
   return {
     expanding,

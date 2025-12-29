@@ -20,7 +20,7 @@ import type { ApiResponse } from '../common/type';
 import type { GraphConfigType, FileInfoListType, FileErrorListType } from './types/useGraphStore';
 import type { DefaultOptionType } from 'antd/es/select';
 import type { CurrentMetaDataType } from '../common/type';
-import { CURRENT_PAGE, CURRENT_TAB, GRAPH_TYPE } from '../common/constant';
+import { CURRENT_PAGE, CURRENT_TAB, GRAPH_TYPE, initTransform } from '../common/constant';
 import type { GraphType } from '../APP/AppContent/Dashboard/type';
 import useGlobalStore from './useGlobalStore';
 
@@ -44,7 +44,6 @@ export interface GraphStoreType {
   fileErrorList: FileErrorListType;
   metaDirOptions: DefaultOptionType[];
   metaFileOptions: DefaultOptionType[];
-
   colors: GraphConfigType['colors'];
   tooltips: GraphConfigType['tooltips'];
   overflowCheck: GraphConfigType['overflowCheck'];
@@ -120,7 +119,7 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
   stepOptions: [],
   rankOptions: [],
   microStepOptions: [],
-  transform: { x: 36, y: 72, scale: 1.8 },
+  transform: initTransform,
 
   isShowNpuMiniMap: true,
   isShowBenchMiniMap: true,

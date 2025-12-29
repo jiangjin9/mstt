@@ -23,6 +23,7 @@ import styles from './index.module.less';
 const BoardContent = () => {
   const setMessageApi = useGraphStore((state) => state.setMessageApi);
   const [messageApi, contextHolder] = message.useMessage();
+  const isSingleGraph = useGraphStore((state) => state.isSingleGraph);
   useEffect(() => {
     setMessageApi(messageApi);
   }, []);
@@ -35,12 +36,14 @@ const BoardContent = () => {
     <div className={styles.boardContentWrapper}>
       {contextHolder}
       <Splitter style={stylesObject}>
-        <Splitter.Panel style={{ overflow: 'hidden' }} defaultSize="50%" min="20%" max="90%">
-          <Hierarchy graphType={GRAPH_TYPE.NPU} />
+        <Splitter.Panel style={{ overflow: 'hidden' }} min="20%" max="100%">
+          <Hierarchy graphType={isSingleGraph ? GRAPH_TYPE.SINGLE : GRAPH_TYPE.NPU} />
         </Splitter.Panel>
-        <Splitter.Panel collapsible style={{ overflow: 'hidden' }}>
-          <Hierarchy graphType={GRAPH_TYPE.BENCH} />
-        </Splitter.Panel>
+        {!isSingleGraph && (
+          <Splitter.Panel collapsible style={{ overflow: 'hidden' }}>
+            <Hierarchy graphType={GRAPH_TYPE.BENCH} />
+          </Splitter.Panel>
+        )}
       </Splitter>
     </div>
   );

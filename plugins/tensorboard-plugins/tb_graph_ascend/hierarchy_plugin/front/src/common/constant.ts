@@ -47,6 +47,8 @@ export enum ControlButton {
   EXPAND = 'EXPAND',
 }
 
+export const initTransform = { x: 36, y: 72, scale: 1.8 };
+
 export const NPU_PREFIX = 'N___';
 
 export const BENCH_PREFIX = 'B___';
