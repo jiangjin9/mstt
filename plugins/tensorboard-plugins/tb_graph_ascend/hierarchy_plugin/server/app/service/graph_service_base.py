@@ -114,29 +114,29 @@ class GraphServiceStrategy(ABC):
                 run_list.append('--is_print_compare_log')
             if parallel_param_n.get('rank_size', None):
                 run_list.append('--rank_size')
-                run_list.append(parallel_param_n.get('rank_size'))
+                run_list.append(str(parallel_param_n.get('rank_size')))
             if parallel_param_b.get('rank_size', None):  
-                run_list.append(parallel_param_b.get('rank_size'))
+                run_list.append(str(parallel_param_b.get('rank_size')))
             if parallel_param_n.get('tp', None):
                 run_list.append('--tp')
-                run_list.append(parallel_param_n.get('tp'))
+                run_list.append(str(parallel_param_n.get('tp')))
             if parallel_param_b.get('tp', None):
-                run_list.append(parallel_param_b.get('tp'))
+                run_list.append(str(parallel_param_b.get('tp')))
             if parallel_param_n.get('pp', None):
                 run_list.append('--pp')
-                run_list.append(parallel_param_n.get('pp'))
+                run_list.append(str(parallel_param_n.get('pp')))
             if parallel_param_b.get('pp', None):
-                run_list.append(parallel_param_b.get('pp'))
+                run_list.append(str(parallel_param_b.get('pp')))
             if parallel_param_n.get('vpp', None):
                 run_list.append('--vpp')
-                run_list.append(parallel_param_n.get('vpp'))
+                run_list.append(str(parallel_param_n.get('vpp')))
             if parallel_param_b.get('vpp', None):
-                run_list.append(parallel_param_b.get('vpp'))
+                run_list.append(str(parallel_param_b.get('vpp')))
             if parallel_param_n.get('order', None):
                 run_list.append('--order')
-                run_list.append(parallel_param_n.get('order'))
+                run_list.append(str(parallel_param_n.get('order')))
             if parallel_param_b.get('order', None):
-                run_list.append(parallel_param_b.get('order'))
+                run_list.append(str(parallel_param_b.get('order')))
             print(run_list)
             proc=subprocess.Popen(run_list,stdout=subprocess.PIPE, text=True)
             update_progress_info(proc,ProgressInfo)
