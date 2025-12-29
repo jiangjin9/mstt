@@ -20,9 +20,12 @@ import { PicLeftOutlined, PicRightOutlined, SubnodeOutlined, ReadOutlined, Compr
 import { ControlButton } from '../../../../common/constant';
 import { useState } from 'react';
 import useGraphStore from '../../../../store/useGraphStore';
+import { useTranslation } from 'react-i18next';
 
 const { Text } = Typography;
 const BoardHeader = () => {
+  const { t } = useTranslation();
+  const isSingleGraph = useGraphStore((state) => state.isSingleGraph);
   const setIsShowNpuMiniMap = useGraphStore((state) => state.setIsShowNpuMiniMap);
   const setIsShowBenchMiniMap = useGraphStore((state) => state.setIsShowBenchMiniMap);
   const setIsSyncExpand = useGraphStore((state) => state.setIsSyncExpand);
@@ -39,7 +42,7 @@ const BoardHeader = () => {
     {
       label: (
         <div className={styles.shortcut}>
-          <Text>放大</Text>
+          <Text>{t('zoomIn')}</Text>
           <Text className={styles.value}>W</Text>
         </div>
       ),
@@ -48,7 +51,7 @@ const BoardHeader = () => {
     {
       label: (
         <div className={styles.shortcut}>
-          <Text>缩小</Text>
+          <Text>{t('zoomOut')}</Text>
           <Text className={styles.value}>S</Text>
         </div>
       ),
@@ -57,7 +60,7 @@ const BoardHeader = () => {
     {
       label: (
         <div className={styles.shortcut}>
-          <Text>左移</Text>
+          <Text>{t('moveLeft')}</Text>
           <Text className={styles.value}>A</Text>
         </div>
       ),
@@ -66,7 +69,7 @@ const BoardHeader = () => {
     {
       label: (
         <div className={styles.shortcut}>
-          <Text>左移</Text>
+          <Text>{t('moveRight')}</Text> {/* 修正：原代码写成了“左移” */}
           <Text className={styles.value}>D</Text>
         </div>
       ),
@@ -75,11 +78,11 @@ const BoardHeader = () => {
     {
       label: (
         <div className={styles.shortcut}>
-          <Text>上下</Text>
-          <Text className={styles.value}>滚轮</Text>
+          <Text>{t('scrollUpDown')}</Text>
+          <Text className={styles.value}>{t('scroll')}</Text>
         </div>
       ),
-      key: '3',
+      key: '4',
     },
   ];
 
@@ -132,20 +135,28 @@ const BoardHeader = () => {
           icon={<PicLeftOutlined />}
           onClick={() => toggleActive(ControlButton.NPU_MAP)}
         />
-        <Button
-          key={ControlButton.BENCH_MAP}
-          type="text"
-          className={`${styles.controlItem} ${activeButtons[ControlButton.BENCH_MAP] ? styles.activeControlItem : ''}`}
-          icon={<PicRightOutlined />}
-          onClick={() => toggleActive(ControlButton.BENCH_MAP)}
-        />
-        <Button
-          key={ControlButton.MATCH_SYNC}
-          type="text"
-          className={`${styles.controlItem} ${activeButtons[ControlButton.MATCH_SYNC] ? styles.activeControlItem : ''}`}
-          icon={<SubnodeOutlined />}
-          onClick={() => toggleActive(ControlButton.MATCH_SYNC)}
-        />
+        {!isSingleGraph && (
+          <Button
+            key={ControlButton.BENCH_MAP}
+            type="text"
+            className={`${styles.controlItem} ${
+              activeButtons[ControlButton.BENCH_MAP] ? styles.activeControlItem : ''
+            }`}
+            icon={<PicRightOutlined />}
+            onClick={() => toggleActive(ControlButton.BENCH_MAP)}
+          />
+        )}
+        {!isSingleGraph && (
+          <Button
+            key={ControlButton.MATCH_SYNC}
+            type="text"
+            className={`${styles.controlItem} ${
+              activeButtons[ControlButton.MATCH_SYNC] ? styles.activeControlItem : ''
+            }`}
+            icon={<SubnodeOutlined />}
+            onClick={() => toggleActive(ControlButton.MATCH_SYNC)}
+          />
+        )}
         <Dropdown menu={{ items }} trigger={['click']}>
           <Button
             key={ControlButton.PROFILE}

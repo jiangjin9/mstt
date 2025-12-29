@@ -26,9 +26,9 @@ import {
   NODE_TYPE,
   OVERFLOW_COLOR,
 } from '../../../../../common/constant';
+import useGraphStore from '../../../../../store/useGraphStore';
 
 interface MiniMapProps {
-  colors: PreProcessDataConfigType['colors'];
   transform: { x: number; y: number; scale: number };
   setTransform: (transform: { x: number; y: number; scale: number }) => void;
   graphType: GraphType;
@@ -41,7 +41,8 @@ const CANVAS_WIDTH = 100;
 const CANVAS_HEIGHT = 400;
 
 const MiniMap = (props: MiniMapProps) => {
-  const { hierarchyObject, graph, container, colors, graphType, transform, setTransform } = props;
+  const { hierarchyObject, graph, container, graphType, transform, setTransform } = props;
+  const colors = useGraphStore((state) => state.colors);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const startYRef = useRef<number>(0);

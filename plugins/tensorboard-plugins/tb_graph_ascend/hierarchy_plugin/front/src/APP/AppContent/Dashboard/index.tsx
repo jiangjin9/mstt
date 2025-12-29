@@ -25,9 +25,12 @@ import { loadGraphData } from '../../../api/board';
 import { formatBytes, safeJSONParse } from '../../../common/utils';
 import BorderFooter from './BoardFooter';
 
+import { useTranslation } from 'react-i18next';
 const { Header, Sider, Content, Footer } = Layout;
 
 const Dashboard = () => {
+  const { t } = useTranslation();
+
   const currentMetaFile = useGraphStore((state) => state.currentMetaFile);
   const currentMetaFileType = useGraphStore((state) => state.currentMetaFileType);
   const currentMetaStep = useGraphStore((state) => state.currentMetaStep);
@@ -38,21 +41,23 @@ const Dashboard = () => {
   //局部变量
   // const [contextModalHolder] = Modal.useModal();
   const [messageApi, contextHolder] = message.useMessage();
-  const eventSourceRef = useRef<any>(null);
+  const eventSourceRef = useRef<EventSource | null>(null);
   const [loading, setLoading] = useState(false);
-  const [loadingTip, setLoadingTip] = useState('Loading');
-  //加载DB图数据
+  const [loadingTip, setLoadingTip] = useState(t('dashboard.loading.default')); // 默认提示
+
+  // 加载 DB 图数据
   const loadDBGraphData = async (isLoadConfig = true) => {
     setLoading(true);
-    setLoadingTip('正在加载图数据，请稍后......');
+    setLoadingTip(t('dashboard.loading.graphData'));
     await loadGraphData(currentMetaData);
     if (isLoadConfig) {
-      setLoadingTip('正在加载图配置，请稍后......');
+      setLoadingTip(t('dashboard.loading.graphConfig'));
       await fetchGraphConfig();
     }
     setLoading(false);
   };
-  //加载JSON图数据
+
+  // 加载 JSON 图数据（带进度）
   const loadJSONGraphData = async () => {
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
@@ -62,57 +67,64 @@ const Dashboard = () => {
     eventSourceRef.current = new EventSource(
       `/data/plugin/graph_ascend/loadGraphData?run=${currentMetaData.run}&tag=${currentMetaData.tag}&type=${currentMetaData.type}&lang=${currentMetaData.lang}`,
     );
-    eventSourceRef.current.onmessage = async (e: any) => {
+
+    eventSourceRef.current.onmessage = (e: MessageEvent) => {
       const data = safeJSONParse(e.data);
       if (data?.error) {
         messageApi.error({
           content: data.error,
-          key: 'error',
+          key: 'load-error',
         });
         setLoading(false);
         eventSourceRef.current?.close();
         eventSourceRef.current = null;
+        return;
       }
+
       if (data?.status === 'reading') {
-        data.progressValue = data.done ? 1 : data.progress / 100.0;
-        data.size = formatBytes(data.size);
-        data.read = formatBytes(data.read);
-        const info = `文件大小: ${data.size}, 已读取: ${data.read},当前进度：${data.progressValue * 100}%`;
+        const progressValue = data.done ? 1 : data.progress / 100.0;
+        const size = formatBytes(data.size);
+        const read = formatBytes(data.read);
+        // ✅ 使用 t() + 插值
+        const info = t('dashboard.loading.fileProgress', {
+          size,
+          read,
+          percent: (progressValue * 100).toFixed(1),
+        });
         setLoadingTip(info);
       }
+
       if (data?.status === 'loading') {
         if (data.done) {
           eventSourceRef.current?.close();
           eventSourceRef.current = null;
-          try {
-            setLoading(false);
-            fetchGraphConfig();
-          } catch (error) {
+          setLoading(false);
+          fetchGraphConfig().catch(() => {
             messageApi.error({
-              content: '加载图配置失败',
-              key: 'error',
+              content: t('dashboard.error.loadGraphConfigFailed'),
+              key: 'config-error',
             });
-          }
+          });
         } else {
-          setLoadingTip('正在加载图数据，请稍后......');
+          setLoadingTip(t('dashboard.loading.graphData'));
         }
       }
     };
 
     eventSourceRef.current.onerror = () => {
       messageApi.error({
-        content: '加载图数据失败',
-        key: 'error',
+        content: t('dashboard.error.loadGraphDataFailed'),
+        key: 'sse-error',
       });
       setLoading(false);
       eventSourceRef.current?.close();
+      eventSourceRef.current = null;
     };
   };
 
+  // 监听文件变化
   useEffect(() => {
-    if (!currentMetaFile || !currentMetaFileType) {
-      return;
-    }
+    if (!currentMetaFile || !currentMetaFileType) return;
     switch (currentMetaFileType) {
       case 'json':
         loadJSONGraphData();
@@ -123,12 +135,11 @@ const Dashboard = () => {
       default:
         break;
     }
-  }, [currentMetaFile, currentMetaFileType]);
+  }, [currentMetaFile, currentMetaFileType, t]); // 👈 注意：t 是 stable 的，但 ESLint 可能建议加
 
+  // 监听 step/rank 变化（用于 DB 切换）
   useEffect(() => {
-    if (!currentMetaFile || currentMetaStep == undefined || currentMetaRank === undefined) {
-      return;
-    }
+    if (!currentMetaFile || currentMetaStep == null || currentMetaRank == null) return;
     loadDBGraphData(false);
   }, [currentMetaStep, currentMetaRank]);
 
@@ -141,7 +152,6 @@ const Dashboard = () => {
   return (
     <Spin spinning={loading} tip={loadingTip}>
       {contextHolder}
-      {/* {contextModalHolder} */}
       <Layout className={styles.dashboardLayout}>
         <Splitter>
           <Splitter.Panel
@@ -151,7 +161,7 @@ const Dashboard = () => {
             max="50%"
             className={styles.controlSiderPanel}
           >
-            <Sider width={'100%'} className={styles.controlSider}>
+            <Sider width="100%" className={styles.controlSider}>
               <BoardSider />
             </Sider>
           </Splitter.Panel>

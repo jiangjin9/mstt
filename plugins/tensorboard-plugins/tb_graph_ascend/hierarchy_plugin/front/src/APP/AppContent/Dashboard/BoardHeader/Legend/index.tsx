@@ -16,26 +16,28 @@
 import './index.less';
 import { Tooltip, Typography } from 'antd';
 import { QuestionCircleOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 const { Text } = Typography;
 
 const Legend = () => {
+  const { t } = useTranslation();
   return (
     <div className="legend">
       <div className="legend-item">
         <svg className="module-rect"></svg>
-        <Text className="legend-item-value">Module or Operators</Text>
+        <Text className="legend-item-value">{t('legend.moduleOrOperators')}</Text>
       </div>
       <div className="legend-item">
         <svg className="unexpanded-nodes"></svg>
-        <Text className="legend-item-value">Unexpanded Nodes</Text>
-        <Tooltip placement="right" title={'"不可扩展节点：它可以是API、运算符或模块。由于其不包含子节点，因此无法展开'}>
+        <Text className="legend-item-value">{t('legend.unexpandedNodes')}</Text>
+        <Tooltip placement="right" title={t('tooltip.unexpandedNodes')}>
           <QuestionCircleOutlined />
         </Tooltip>
       </div>
       <div className="legend-item">
         <svg className="api-list "></svg>
-        <Text className="legend-item-value">Api List</Text>
-        <Tooltip placement="right" title={'模块之间游离API的集合'}>
+        <Text className="legend-item-value">{t('legend.apiList')}</Text>
+        <Tooltip placement="right" title={t('tooltip.apiList')}>
           <QuestionCircleOutlined />
         </Tooltip>
       </div>
@@ -43,8 +45,8 @@ const Legend = () => {
         <svg className="fusion-node">
           <rect width="30" height="16" rx="8" ry="8" x="0" y="0" />
         </svg>
-        <Text className="legend-item-value">Multi Collection</Text>
-        <Tooltip placement="right" title={'融合算子集合'}>
+        <Text className="legend-item-value">{t('legend.multiCollection')}</Text>
+        <Tooltip placement="right" title={t('tooltip.fusionNode')}>
           <QuestionCircleOutlined />
         </Tooltip>
       </div>

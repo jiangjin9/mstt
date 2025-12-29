@@ -47,8 +47,8 @@ i18next
           show_debug_minimap: 'show debug minimap',
           show_bench_minimap: 'show bench minimap',
           shouldExpandNodesSync: 'corresponding side node expanded synchronously',
-          run: 'Run',
-          tag: 'Tag',
+          run: 'Directories',
+          tag: 'Files',
           invalid_rank_id: 'Tip: The target file does not exist',
           data_side: 'Data Side',
           search_node: 'Search Node',
@@ -227,6 +227,52 @@ i18next
           disabled: 'Disabled',
           not_enabled: 'Not Enabled',
           cancel_conversion: 'Cancel Conversion',
+          zoomIn: 'Zoom In',
+          zoomOut: 'Zoom Out',
+          moveLeft: 'Move Left',
+          moveRight: 'Move Right',
+          scrollUpDown: 'Move Up/Down',
+          scroll: 'Scroll Up/Down',
+          legend: {
+            moduleOrOperators: 'Module or Operators',
+            unexpandedNodes: 'Unexpanded Nodes',
+            apiList: 'API List',
+            multiCollection: 'Multi Collection',
+          },
+          tooltip: {
+            unexpandedNodes:
+              'Non-expandable node: It can be an API, operator, or module. Since it contains no child nodes, it cannot be expanded.',
+            apiList: 'A collection of standalone APIs between modules.',
+            fusionNode: 'Fused operator collection.',
+          },
+          buildResult: {
+            success: {
+              title: 'Build Succeeded!',
+              message: 'Graph structure file generated successfully. Output directory: {{outputPath}}',
+            },
+            failure: {
+              title: 'Build Failed!',
+              message: 'Failed to generate graph structure file.',
+              logTitle: 'Error Log',
+            },
+            button: {
+              loadFile: 'Load File',
+              rebuild: 'Rebuild',
+              back: 'Back',
+            },
+          },
+          dashboard: {
+            loading: {
+              default: 'Loading',
+              graphData: 'Loading graph data, please wait...',
+              graphConfig: 'Loading graph configuration, please wait...',
+              fileProgress: 'File size: {{size}}, Read: {{read}}, Progress: {{percent}}%',
+            },
+            error: {
+              loadGraphDataFailed: 'Failed to load graph data',
+              loadGraphConfigFailed: 'Failed to load graph configuration',
+            },
+          },
         },
       },
       zh: {
@@ -414,6 +460,51 @@ i18next
           disabled: '未开启',
           not_enabled: '未开启',
           cancel_conversion: '取消转换',
+          zoomIn: '放大',
+          zoomOut: '缩小',
+          moveLeft: '左移',
+          moveRight: '右移',
+          scrollUpDown: '上下',
+          scroll: '滚轮上下',
+          legend: {
+            moduleOrOperators: '模块或算子', // 可保留英文或写“模块或算子”
+            unexpandedNodes: '不可扩展节点',
+            apiList: '游离 API 列表', // 或 “游离 API 列表”
+            multiCollection: '融合算子', // 或 “融合集合”
+          },
+          tooltip: {
+            unexpandedNodes: '不可扩展节点：它可以是API、运算符或模块。由于其不包含子节点，因此无法展开',
+            apiList: '模块之间游离API的集合',
+            fusionNode: '融合算子集合',
+          },
+          buildResult: {
+            success: {
+              title: '构建成功！',
+              message: '已成功生成图结构文件，文件所在目录为：{{outputPath}}',
+            },
+            failure: {
+              title: '构建失败！',
+              message: '图结构文件构建失败',
+              logTitle: '异常日志',
+            },
+            button: {
+              loadFile: '加载该文件',
+              rebuild: '重新构建',
+              back: '返回',
+            },
+          },
+          dashboard: {
+            loading: {
+              default: '加载中',
+              graphData: '正在加载图数据，请稍后......',
+              graphConfig: '正在加载图配置，请稍后......',
+              fileProgress: '文件大小: {{size}}, 已读取: {{read}}, 当前进度：{{percent}}%',
+            },
+            error: {
+              loadGraphDataFailed: '加载图数据失败',
+              loadGraphConfigFailed: '加载图配置失败',
+            },
+          },
         },
       },
     },

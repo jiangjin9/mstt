@@ -18,6 +18,7 @@ import styles from './index.module.less';
 
 import CustomSelect from '../../../components/CustomSelect';
 import useGraphStore from '../../../store/useGraphStore';
+import { useTranslation } from 'react-i18next';
 import { useEffect } from 'react';
 
 const MetaContent = () => {
@@ -40,7 +41,7 @@ const MetaContent = () => {
     setCurrentMetaMicroStep,
     updateCurrentMetaFileByDir,
   } = useGraphStore();
-
+  const { t } = useTranslation();
   useEffect(() => {
     updateCurrentMetaFileByDir(currentMetaDir);
   }, [currentMetaDir]);
@@ -49,7 +50,7 @@ const MetaContent = () => {
     <div className={styles.metaContent}>
       <div className={styles.metaItem}>
         <CustomSelect
-          label="目录"
+          label={t('run')}
           value={currentMetaDir}
           style={{ width: 368, marginBottom: 16 }}
           onChange={(value) => {
@@ -58,7 +59,7 @@ const MetaContent = () => {
           options={metaDirOptions}
         />
         <CustomSelect
-          label="文件"
+          label={t('tag')}
           value={currentMetaFile}
           style={{ width: 368, marginBottom: 16 }}
           onChange={(value) => {
