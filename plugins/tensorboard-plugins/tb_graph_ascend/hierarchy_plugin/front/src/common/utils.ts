@@ -226,7 +226,7 @@ export function darkenColor(color: string, amount: number): string {
   }
 }
 
-export function formatBytes(bytes: number) {
+export function formatBytes(bytes: number): string {
   if (bytes === 0) {
     return '0 Bytes';
   }
@@ -234,4 +234,14 @@ export function formatBytes(bytes: number) {
   const sizes = ['Bytes', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))}  ${sizes[i]}`;
+}
+
+/**
+ * 不区分大小写的字符串包含检查
+ * @param source 源字符串
+ * @param searchStr 查询字符串
+ * @returns
+ */
+export function lowerCaseInclude(source: string, searchStr: string): boolean {
+  return source.toLowerCase().includes(searchStr.toLowerCase());
 }

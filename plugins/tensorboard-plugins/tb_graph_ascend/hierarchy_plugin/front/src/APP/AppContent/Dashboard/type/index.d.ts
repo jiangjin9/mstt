@@ -115,7 +115,7 @@ export interface NodeInfoResult {
   bench?: NodeInfoDetail;
 }
 
-interface ConvertedNodeInfoDetail {
+export interface ConvertedNodeInfoDetail {
   name: string;
   inputData: Record<string, Record<string, unknown> | string>;
   outputData: Record<string, Record<string, unknown> | string>;
@@ -123,10 +123,11 @@ interface ConvertedNodeInfoDetail {
   parallelMergeInfo: string;
 }
 
-/**
- * 转换为前端可用数据结构
- */
-export interface NodeInfoType {
-  npu?: ConvertedNodeInfoDetail;
-  bench?: ConvertedNodeInfoDetail;
+export interface StackInfo {
+  npuName?: string;
+  benchName?: string;
+  npuStack?: string;
+  benchStack?: string;
+  npuParallelMergeInfo?: string;
+  benchParallelMergeInfo?: string;
 }

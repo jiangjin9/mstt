@@ -21,6 +21,7 @@ import VirtualNodeList from '../components/VirtualNodeList';
 import PanelHeader from '../components/PanelHeader';
 import styles from './index.module.less';
 import { BENCH_PREFIX, NPU_PREFIX } from '../../../../../common/constant';
+import { lowerCaseInclude } from '../../../../../common/utils';
 
 const { Search } = Input;
 
@@ -54,13 +55,20 @@ const SearchSider = () => {
   };
 
   useEffect(() => {
-    setSearchedNodes(nodeList.filter((node) => node.includes(searchName)));
+    setSearchedNodes(nodeList.filter((node) => lowerCaseInclude(node, searchName)));
   }, [nodeList, searchName]);
+
+  useEffect(() => {
+    setCurrentSide(NPU_PREFIX);
+    setNodeList(npuNodeList);
+    setSearchName('');
+  }, [npuNodeList, benchNodeList]);
 
   return (
     <div className={styles.searchSider}>
       <Radio.Group options={options} onChange={onRadioChange} value={currentSide} />
       <Search
+        value={searchName}
         className={styles.search}
         placeholder="请输入名称搜索"
         onSearch={onSearch}

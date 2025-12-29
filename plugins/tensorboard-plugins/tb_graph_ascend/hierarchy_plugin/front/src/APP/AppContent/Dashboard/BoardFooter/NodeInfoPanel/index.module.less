@@ -13,3 +13,35 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+.nodeInfoPanel {
+
+  .content {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+
+    .nameLabel {
+      line-height: 40px;
+      display: inline-block;
+      font-weight: bold;
+      width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    
+    .stackInfo, .parallelInfo {
+      position: relative;
+      height: 100%;
+      flex: 1;
+
+      .copyBtn {
+        padding: 0;
+        position: absolute;
+        width: 40px;
+        right: 30px;
+        top: 60px;
+      }
+    }
+  }
+}
