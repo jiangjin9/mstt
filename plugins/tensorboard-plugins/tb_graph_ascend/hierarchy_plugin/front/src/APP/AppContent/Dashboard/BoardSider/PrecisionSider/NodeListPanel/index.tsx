@@ -20,6 +20,8 @@ import VirtualNodeList from '../../components/VirtualNodeList';
 import PanelHeader from '../../components/PanelHeader';
 import { NPU_PREFIX } from '../../../../../../common/constant';
 import type { NodeWithColor } from '../../../type';
+import useGraphStore from '../../../../../../store/useGraphStore';
+import { lowerCaseInclude } from '../../../../../../common/utils';
 
 const { Search } = Input;
 
@@ -30,6 +32,7 @@ interface IProps {
 const NodeListPanel = (props: IProps): React.JSX.Element => {
   // 勾选框筛选传入的节点列表
   const { nodeList } = props;
+  const isSingleGraph = useGraphStore((state) => state.isSingleGraph);
 
   // 节点名称筛选之后的列表
   const [searchedNodes, setSearchedNodes] = useState<NodeWithColor[]>(nodeList);
@@ -38,21 +41,21 @@ const NodeListPanel = (props: IProps): React.JSX.Element => {
 
   const onChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
     setSearchName(e.target.value);
-    setSearchedNodes(nodeList.filter((node) => node.name.includes(e.target.value)));
+    setSearchedNodes(nodeList.filter((node) => lowerCaseInclude(node.name, e.target.value)));
   };
 
   const onSearch = (value: string): void => {
     setSearchName(value);
-    setSearchedNodes(nodeList.filter((node) => node.name.includes(value)));
+    setSearchedNodes(nodeList.filter((node) => lowerCaseInclude(node.name, value)));
   };
 
   useEffect(() => {
-    setSearchedNodes(nodeList.filter((node) => node.name.includes(serachName)));
+    setSearchedNodes(nodeList.filter((node) => lowerCaseInclude(node.name, serachName)));
   }, [nodeList]);
 
   return (
     <div className={styles.nodeListPanel}>
-      <PanelHeader nodes={searchedNodes.map((node) => node.name)} prefix={NPU_PREFIX} />
+      <PanelHeader nodes={searchedNodes.map((node) => node.name)} prefix={isSingleGraph ? '' : NPU_PREFIX} />
       <Search
         className={styles.search}
         placeholder="请输入名称搜索"
@@ -60,7 +63,12 @@ const NodeListPanel = (props: IProps): React.JSX.Element => {
         onChange={onChange}
         maxLength={200}
       />
-      <VirtualNodeList nodes={searchedNodes} query={serachName} height={'calc(100vh - 348px)'} prefix={NPU_PREFIX} />
+      <VirtualNodeList
+        nodes={searchedNodes}
+        query={serachName}
+        height={'calc(100vh - 348px)'}
+        prefix={isSingleGraph ? '' : NPU_PREFIX}
+      />
     </div>
   );
 };

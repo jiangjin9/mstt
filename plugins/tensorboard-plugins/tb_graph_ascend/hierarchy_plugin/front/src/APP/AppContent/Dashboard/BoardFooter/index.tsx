@@ -19,8 +19,8 @@ import NodeInfoPanel from './NodeInfoPanel';
 import useGraphStore from '../../../../store/useGraphStore';
 import { useEffect, useState } from 'react';
 import { getNodeInfo, type GetNodeInfoRequestParams } from '../../../../api/board';
-import { BENCH_PREFIX, NPU_PREFIX } from '../../../../common/constant';
-import type { NodeInfoType, ConvertedNodeInfoDetail, NodeInfoDetail, NodeInfoResult } from '../type';
+import { BENCH_PREFIX, GRAPH_TYPE, NPU_PREFIX } from '../../../../common/constant';
+import type { StackInfo, ConvertedNodeInfoDetail, NodeInfoDetail, NodeInfoResult } from '../type';
 import { isEmpty } from 'lodash';
 import useNodeInfo, { type UseNodeInfoType } from './useNodeInfo';
 
@@ -36,14 +36,15 @@ const convertNodeInfo = (nodeInfo: NodeInfoDetail): ConvertedNodeInfoDetail => {
 
 const BorderFooter = (): React.JSX.Element => {
   const getCurrentMetaData = useGraphStore((state) => state.getCurrentMetaData);
+  const isSingleGraph = useGraphStore((state) => state.isSingleGraph);
   const selectedNode = useGraphStore((state) => state.selectedNode);
   const messageApi = useGraphStore((state) => state.messageApi);
   const useNodeInfoHook: UseNodeInfoType = useNodeInfo();
 
-  const [selectedInfo, setSelectedInfo] = useState<NodeInfoType | undefined>(undefined);
   const [npuNodeName, setNpuNodeName] = useState<string>('');
   const [benchNodeName, setBenchNodeName] = useState<string>('');
   const [ioDataset, setIoDataset] = useState<Array<Record<string, unknown>>>([]);
+  const [stackInfo, setStackInfo] = useState<StackInfo>({});
 
   useEffect(() => {
     if (!selectedNode) {
@@ -54,7 +55,11 @@ const BorderFooter = (): React.JSX.Element => {
       metaData,
       nodeInfo: {
         nodeName: selectedNode.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), ''), // 去掉前缀
-        nodeType: selectedNode.startsWith(NPU_PREFIX) ? 'NPU' : 'Bench',
+        nodeType: isSingleGraph
+          ? GRAPH_TYPE.SINGLE
+          : selectedNode.startsWith(NPU_PREFIX)
+          ? GRAPH_TYPE.NPU
+          : GRAPH_TYPE.BENCH,
       },
     };
 
@@ -63,13 +68,8 @@ const BorderFooter = (): React.JSX.Element => {
         const { success, data, error } = res;
         if (success) {
           if (data) {
-            console.log(data.npu, data.bench);
             const npuNode = data.npu ? convertNodeInfo(data.npu) : undefined;
             const benchNode = data.bench ? convertNodeInfo(data.bench) : undefined;
-            setSelectedInfo({
-              npu: npuNode,
-              bench: benchNode,
-            });
 
             // 考虑选中的节点是匹配节点的情况
             setNpuNodeName(npuNode?.name ?? '');
@@ -84,6 +84,8 @@ const BorderFooter = (): React.JSX.Element => {
               ...inputDataset.unMatchedBenchIoDataset,
               ...outputDataSet.unMatchedBenchIoDataset,
             ]);
+            const detailData = useNodeInfoHook.getDetailDataSet(npuNode, benchNode);
+            setStackInfo(detailData);
           }
         } else {
           messageApi.error(error);
@@ -107,7 +109,7 @@ const BorderFooter = (): React.JSX.Element => {
         {
           label: '节点信息',
           key: '2',
-          children: <NodeInfoPanel data={selectedInfo} />,
+          children: <NodeInfoPanel data={stackInfo} />,
         },
       ]}
     />

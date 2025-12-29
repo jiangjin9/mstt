@@ -16,7 +16,7 @@
 import { isEmpty, cloneDeep } from 'lodash';
 import { safeJSONParse } from '../../../../common/utils';
 import { BENCH_PREFIX, NPU_PREFIX } from '../../../../common/constant';
-import type { ConvertedNodeInfoDetail } from '../type';
+import type { ConvertedNodeInfoDetail, StackInfo } from '../type';
 
 export interface UseNodeInfoType {
   getIoDataSet: (
@@ -28,7 +28,7 @@ export interface UseNodeInfoType {
     unMatchedNpuIoDataset: Array<Record<string, unknown>>;
     unMatchedBenchIoDataset: Array<Record<string, unknown>>;
   };
-  getDetailDataSet: (npuNode: any, benchNode: any) => Array<Record<string, unknown>>;
+  getDetailDataSet: (npuNode: any, benchNode: any) => StackInfo;
 }
 
 const useNodeInfo = (): UseNodeInfoType => {
@@ -103,43 +103,33 @@ const useNodeInfo = (): UseNodeInfoType => {
     return { matchedIoDataset, unMatchedNpuIoDataset, unMatchedBenchIoDataset };
   };
 
-  const getDetailDataSet = (npuNode: any, benchNode: any): Array<Record<string, unknown>> => {
+  const getDetailDataSet = (
+    npuNode: ConvertedNodeInfoDetail | undefined,
+    benchNode: ConvertedNodeInfoDetail | undefined,
+  ): StackInfo => {
     if (isEmpty(npuNode) && isEmpty(benchNode)) {
-      return [];
+      return {};
     }
-    const nodeName = `NPU：${npuNode?.name?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '')}`;
-    const benchNodeName = `Debug：${benchNode?.name?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '')}`;
-    const detailData: Array<Record<string, unknown>> = [];
+    const npuName = npuNode?.name?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '');
+    const benchName = benchNode?.name?.replace(new RegExp(`^(${NPU_PREFIX}|${BENCH_PREFIX})`), '');
     // 获取stackInfo
-    const stackInfo: Record<string, unknown> = {};
-    const npustackInfo = npuNode?.stackData;
-    const benchstackInfo = benchNode?.stackData;
-    const title = 'title';
-    if (!isEmpty(npustackInfo)) {
-      stackInfo[nodeName] = safeJSONParse(npustackInfo)?.join('\n');
-    }
-    if (!isEmpty(benchstackInfo)) {
-      stackInfo[benchNodeName] = safeJSONParse(benchstackInfo).join('\n');
-    }
-    if (!isEmpty(stackInfo)) {
-      stackInfo[title] = 'stackInfo';
-      detailData.push(stackInfo);
-    }
+    const npuStack = npuNode?.stackData ? safeJSONParse(npuNode.stackData).join('\n') : undefined;
+    const benchStack = benchNode?.stackData ? safeJSONParse(benchNode.stackData).join('\n') : undefined;
     // 获取parallel_merge_info
-    const parallelMergeInfo: Record<string, unknown> = {};
-    const npuparallelMergeInfo = npuNode?.parallelMergeInfo;
-    const benchparallelMergeInfo = benchNode?.parallelMergeInfo;
-    if (!isEmpty(npuparallelMergeInfo)) {
-      parallelMergeInfo[nodeName] = safeJSONParse(npuparallelMergeInfo).join('\n');
-    }
-    if (!isEmpty(benchparallelMergeInfo)) {
-      parallelMergeInfo[benchNodeName] = safeJSONParse(benchparallelMergeInfo).join('\n');
-    }
-    if (!isEmpty(parallelMergeInfo)) {
-      parallelMergeInfo[title] = 'parallelMergeInfo';
-      detailData.push(parallelMergeInfo);
-    }
-    return detailData;
+    const npuParallelMergeInfo = npuNode?.parallelMergeInfo
+      ? safeJSONParse(npuNode.parallelMergeInfo).join('\n')
+      : undefined;
+    const benchParallelMergeInfo = benchNode?.parallelMergeInfo
+      ? safeJSONParse(benchNode.parallelMergeInfo).join('\n')
+      : undefined;
+    return {
+      npuName,
+      benchName,
+      npuStack,
+      benchStack,
+      npuParallelMergeInfo,
+      benchParallelMergeInfo,
+    };
   };
 
   return {

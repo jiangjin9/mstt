@@ -69,6 +69,7 @@ const NodeDetailPanel = (props: IProps): React.JSX.Element => {
         <div className={styles.tableContainer}>
           <Table
             size="small"
+            bordered
             columns={columns}
             dataSource={data}
             style={{

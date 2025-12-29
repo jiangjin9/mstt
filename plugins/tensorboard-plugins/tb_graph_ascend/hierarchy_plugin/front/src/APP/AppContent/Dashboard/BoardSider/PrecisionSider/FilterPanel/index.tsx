@@ -52,17 +52,23 @@ const overflowRanges: PrecisionRange[] = [
 
 const PrecisionPanel = (props: PrecisionPanelProps): React.JSX.Element => {
   const [checkItems, setCheckItems] = useState<Array<string | number>>([]);
+  const currentDir = useGraphStore((state) => state.currentMetaDir);
+  const currentFile = useGraphStore((state) => state.currentMetaFile);
+  const currentFileType = useGraphStore((state) => state.currentMetaFileType);
+  const currentStep = useGraphStore((state) => state.currentMetaStep);
+  const currentRank = useGraphStore((state) => state.currentMetaRank);
+  const currentMicroStep = useGraphStore((state) => state.currentMetaMicroStep);
   const isOverflowMode = useGraphStore((state) => state.isOverflowMode);
   const onChange = (value: Array<string | number>): void => {
     setCheckItems(value);
     props.onFilterNodes(value);
   };
 
-  // 改变数据展示模式清空勾选条件
+  // 改变数据展示模式和展示模型清空勾选条件
   useEffect(() => {
     setCheckItems([]);
     props.onFilterNodes([]);
-  }, [isOverflowMode]);
+  }, [isOverflowMode, currentDir, currentFile, currentFileType, currentStep, currentRank, currentMicroStep]);
 
   return (
     <div className={styles.tabItem}>

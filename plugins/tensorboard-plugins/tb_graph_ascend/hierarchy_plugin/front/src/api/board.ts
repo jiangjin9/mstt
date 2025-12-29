@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import type { GRAPH_TYPE } from '../common/constant';
 import request from '../common/request';
 import type { CurrentMetaDataType } from '../common/type';
 import type { ConvertParamsType } from '../store/types/useVisualizedStore';
@@ -32,7 +33,7 @@ export interface GetNodeInfoRequestParams {
   metaData: CurrentMetaDataType;
   nodeInfo: {
     nodeName: string;
-    nodeType: string;
+    nodeType: GRAPH_TYPE;
   };
 }
 
