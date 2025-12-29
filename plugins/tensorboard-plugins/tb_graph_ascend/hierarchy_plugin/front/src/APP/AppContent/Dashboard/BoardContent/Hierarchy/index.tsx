@@ -13,14 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { useState } from 'react';
 
 import useGraphStore from '../../../../../store/useGraphStore';
-import { GRAPH_TYPE, initTransform } from '../../../../../common/constant';
+import { GRAPH_TYPE } from '../../../../../common/constant';
 import { useHierarchyGraph } from './useHierarchy';
 import MiniMap from '../MiniMap';
 import './index.less';
-import { Dropdown, Spin, type MenuProps } from 'antd';
+import { Dropdown, Spin } from 'antd';
 
 interface HierarchyProps {
   graphType: GRAPH_TYPE;
@@ -28,31 +27,9 @@ interface HierarchyProps {
 
 const Hierarchy = (params: HierarchyProps) => {
   const { graphType } = params;
-  // 从全局 store 获取必要状态
-  const colors = useGraphStore((state) => state.colors);
-  const metaFileOptions = useGraphStore((state) => state.metaFileOptions);
-  const currentMetaDir = useGraphStore((state) => state.currentMetaDir);
-  const currentMetaFile = useGraphStore((state) => state.currentMetaFile);
-  const currentMetaRank = useGraphStore((state) => state.currentMetaRank);
-  const currentMetaStep = useGraphStore((state) => state.currentMetaStep);
-  const currentMetaMicroStep = useGraphStore((state) => state.currentMetaMicroStep);
-  const currentMetaFileType = useGraphStore((state) => state.currentMetaFileType);
 
-  const messageApi = useGraphStore((state) => state.messageApi);
-
-  const selectedNode = useGraphStore((state) => state.selectedNode);
-  const hightLightMatchedNode = useGraphStore((state) => state.hightLightMatchedNode);
   const isShowNpuMiniMap = useGraphStore((state) => state.isShowNpuMiniMap);
   const isShowBenchMiniMap = useGraphStore((state) => state.isShowBenchMiniMap);
-
-  const setSelectedNode = useGraphStore((state) => state.setSelectedNode);
-  const setCurrentMetaRank = useGraphStore((state) => state.setCurrentMetaRank);
-  const setCurrentMetaFile = useGraphStore((state) => state.setCurrentMetaFile);
-  const getCurrentSelection = useGraphStore((state) => state.getCurrentMetaData);
-  const setHightLightMatchedNode = useGraphStore((state) => state.setHightLightMatchedNode);
-  // 局部状态
-  const [transform, setTransform] = useState(initTransform);
-  const [contextMenuItems, setContextMenuItems] = useState<MenuProps['items']>([]); // 右键菜单
   // 常量
   const isShowMiniMap =
     (graphType === GRAPH_TYPE.NPU && isShowNpuMiniMap) ||
@@ -60,35 +37,14 @@ const Hierarchy = (params: HierarchyProps) => {
     (graphType === GRAPH_TYPE.SINGLE && isShowNpuMiniMap);
 
   // 使用自定义 Hook
-  const { containerRef, graphRef, hierarchyObjectRef, expanding } = useHierarchyGraph({
-    colors,
-    transform,
-    graphType,
-    messageApi,
-    selectedNode,
-    currentMetaDir,
-    metaFileOptions,
-    currentMetaFile,
-    currentMetaRank,
-    currentMetaStep,
-    currentMetaMicroStep,
-    currentMetaFileType,
-    hightLightMatchedNode,
-    setTransform,
-    setSelectedNode,
-    setCurrentMetaFile,
-    setCurrentMetaRank,
-    setContextMenuItems,
-    getCurrentSelection,
-    setHightLightMatchedNode,
-  });
+  const { expanding, transform, setTransform, contextMenuItems, containerRef, graphRef, hierarchyObjectRef } =
+    useHierarchyGraph(graphType);
 
   return (
     <div style={{ position: 'relative', height: '100%', width: '100%' }}>
       {isShowMiniMap && (
         <div className="mini-map">
           <MiniMap
-            colors={colors}
             transform={transform}
             setTransform={setTransform}
             graphType={graphType}

@@ -99,35 +99,36 @@ const DATA_COMMUNICATION_ICON = {
   send_receive: <ShareAltOutlined />,
 };
 
-export const useHierarchyGraph = ({
-  colors,
-  graphType,
-  transform,
-  messageApi,
-  selectedNode,
-  currentMetaDir,
-  currentMetaFile,
-  metaFileOptions,
-  currentMetaRank,
-  currentMetaStep,
-  currentMetaMicroStep,
-  currentMetaFileType,
-  hightLightMatchedNode,
-  setTransform,
-  setSelectedNode,
-  setCurrentMetaFile,
-  setCurrentMetaRank,
-  setContextMenuItems,
-  getCurrentSelection,
-  setHightLightMatchedNode,
-}: UseHierarchyGraphProps) => {
+export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
   const containerRef = useRef<SVGGElement>(null);
   const graphRef = useRef<SVGSVGElement>(null);
   const needChangeNodeCenter = useRef(true);
   const cleanEventListener = useRef<() => void>(undefined);
   const hierarchyObjectRef = useRef<HierarchyObjectType>({});
   const rootNameRef = useRef<string>('');
+
+  // 从全局 store 获取必要状态
+  const colors = useGraphStore((state) => state.colors);
+  const messageApi = useGraphStore((state) => state.messageApi);
+  const selectedNode = useGraphStore((state) => state.selectedNode);
+  const metaFileOptions = useGraphStore((state) => state.metaFileOptions);
+  const currentMetaDir = useGraphStore((state) => state.currentMetaDir);
+  const currentMetaFile = useGraphStore((state) => state.currentMetaFile);
+  const currentMetaRank = useGraphStore((state) => state.currentMetaRank);
+  const currentMetaStep = useGraphStore((state) => state.currentMetaStep);
+  const currentMetaMicroStep = useGraphStore((state) => state.currentMetaMicroStep);
+  const currentMetaFileType = useGraphStore((state) => state.currentMetaFileType);
+  const hightLightMatchedNode = useGraphStore((state) => state.hightLightMatchedNode);
+
+  const setSelectedNode = useGraphStore((state) => state.setSelectedNode);
+  const setCurrentMetaRank = useGraphStore((state) => state.setCurrentMetaRank);
+  const setCurrentMetaFile = useGraphStore((state) => state.setCurrentMetaFile);
+  const getCurrentSelection = useGraphStore((state) => state.getCurrentMetaData);
+  const setHightLightMatchedNode = useGraphStore((state) => state.setHightLightMatchedNode);
+  // 局部状态
   const [expanding, setExpanding] = useState(false);
+  const [transform, setTransform] = useState(initTransform);
+  const [contextMenuItems, setContextMenuItems] = useState<MenuProps['items']>([]); // 右键菜单
 
   // ======================
   // 数据预处理
@@ -861,7 +862,7 @@ export const useHierarchyGraph = ({
 
   useEffect(() => {
     const hightLightNodeName = hightLightMatchedNode[graphType];
-    renderGraph(hierarchyObjectRef.current, hightLightNodeName, transform);
+    renderGraph(hierarchyObjectRef.current, hightLightNodeName || '', transform);
   }, [hightLightMatchedNode, graphType]);
 
   useEffect(() => {
@@ -875,10 +876,13 @@ export const useHierarchyGraph = ({
   }, [currentMetaFile, currentMetaRank, currentMetaStep, currentMetaMicroStep, graphType]);
 
   return {
-    expanding,
     graphRef,
+    expanding,
+    transform,
     containerRef,
+    contextMenuItems,
     hierarchyObjectRef,
-    initHierarchy,
+
+    setTransform,
   };
 };

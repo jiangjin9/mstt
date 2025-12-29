@@ -467,10 +467,10 @@ i18next
           scrollUpDown: '上下',
           scroll: '滚轮上下',
           legend: {
-            moduleOrOperators: 'Module or Operators', // 可保留英文或写“模块或算子”
+            moduleOrOperators: '模块或算子', // 可保留英文或写“模块或算子”
             unexpandedNodes: '不可扩展节点',
-            apiList: 'Api List', // 或 “游离 API 列表”
-            multiCollection: 'Multi Collection', // 或 “融合集合”
+            apiList: '游离 API 列表', // 或 “游离 API 列表”
+            multiCollection: '融合算子', // 或 “融合集合”
           },
           tooltip: {
             unexpandedNodes: '不可扩展节点：它可以是API、运算符或模块。由于其不包含子节点，因此无法展开',
