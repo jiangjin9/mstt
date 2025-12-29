@@ -18,5 +18,6 @@
 from .gpu_analyzer import GPUAnalyzer
 from .npu_analyzer import NPUAnalyzer
 from .comparator import Comparator
+from .calibrate_analysis import CalibrateAnalysis
 
-__all__ = ['GPUAnalyzer', 'NPUAnalyzer', 'Comparator']
+__all__ = ['GPUAnalyzer', 'NPUAnalyzer', 'Comparator', 'CalibrateAnalysis']
