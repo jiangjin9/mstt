@@ -40,7 +40,7 @@ def get_all_recipes():
     return all_recipes
 
 
-COMM_FEATURE_LIST = ['all', 'communication_time', 'communication_matrix']
+COMM_FEATURE_LIST = ['all', 'communication_time', 'communication_matrix', 'calibrate']
 ALL_FEATURE_LIST = COMM_FEATURE_LIST + get_all_recipes()
 
 
@@ -85,7 +85,72 @@ class Interface:
             return []
         return (pt_data_map, data_type) if pt_data_map else (ms_data_map, Constant.TEXT)
 
+    def _run_calibrate(self):
+        """执行 GPU/NPU 校准分析"""
+        from msprof_analyze.calibrate.gpu_analyzer import GPUAnalyzer
+        from msprof_analyze.calibrate.npu_analyzer import NPUAnalyzer
+        from msprof_analyze.calibrate.comparator import Comparator
+
+        # 从参数中获取 GPU/NPU 路径
+        gpu_path = self.origin_params.get('gpu_path')
+        npu_path = self.origin_params.get('npu_path')
+        if not gpu_path or not npu_path:
+            logger.error("Both --gpu_path and --npu_path are required for calibrate mode.")
+            return
+
+        # 检查文件存在性
+        if not os.path.exists(gpu_path):
+            logger.error(f"GPU profile file not found: {gpu_path}")
+            return
+        if not os.path.exists(npu_path):
+            logger.error(f"NPU profile file not found: {npu_path}")
+            return
+
+        # 创建输出目录
+        output_dir = self.cluster_analysis_output_path
+        if not output_dir:
+            output_dir = os.path.dirname(gpu_path)
+        PathManager.make_dir_safety(output_dir)
+
+        # 生成临时 Excel 文件路径
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmpdir:
+            gpu_excel = os.path.join(tmpdir, 'gpu_profile.xlsx')
+            npu_excel = os.path.join(tmpdir, 'npu_profile.xlsx')
+            compare_excel = os.path.join(output_dir, 'compare_profile_report.xlsx')
+
+            # 分析 GPU
+            logger.info("Analyzing GPU profile...")
+            gpu_analyzer = GPUAnalyzer(gpu_path)
+            gpu_df = gpu_analyzer.analyze()
+            if gpu_df is None or gpu_df.empty:
+                logger.error("GPU analysis failed.")
+                return
+            gpu_analyzer.export_excel(gpu_excel)
+
+            # 分析 NPU
+            logger.info("Analyzing NPU profile...")
+            npu_analyzer = NPUAnalyzer(npu_path)
+            npu_df = npu_analyzer.analyze()
+            if npu_df is None or npu_df.empty:
+                logger.error("NPU analysis failed.")
+                return
+            npu_analyzer.export_excel(npu_excel)
+
+            # 比较
+            logger.info("Comparing GPU and NPU profiles...")
+            comparator = Comparator(gpu_excel, npu_excel)
+            compare_df = comparator.compare()
+            comparator.export_excel(compare_excel)
+
+        logger.info(f"Calibration report generated: {compare_excel}")
+
     def run(self):
+        # 新增：calibrate 模式特殊处理
+        if self.analysis_mode == 'calibrate':
+            self._run_calibrate()
+            return
+
         PathManager.check_input_directory_path(self.collection_path)
         PathManager.check_input_directory_path(self.cluster_analysis_output_path)
         PathManager.check_path_owner_consistent([self.collection_path, self.cluster_analysis_output_path])
