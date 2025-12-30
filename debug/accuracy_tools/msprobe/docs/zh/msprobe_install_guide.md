@@ -71,7 +71,7 @@ Required-by:
 
 ## 安装CANN包
 
-1. 根据CPU架构和NPU型号选择toolkit和kernel，可以参考[CANN 软件安装指南](https://www.hiascend.com/document/detail/zh/canncommercial/700/envdeployment/instg/instg_0001.html)和[昇腾社区](https://www.hiascend.cn/developer/download/community/result?module=cann)。
+1. 安装CANN Toolkit开发套件包和ops算子包，可参见[昇腾社区](https://www.hiascend.cn/developer/download/community/result?module=cann)的《CANN 软件安装指南》。
 
 2. 运行示例
     ```bash
@@ -81,7 +81,7 @@ Required-by:
 
 3. 配置环境变量
     ```bash
-    source {cann_path}/ascend-toolkit/set_env.sh
+    source {cann_path}/Ascend/cann/set_env.sh
     ```
 ## 安装torch_npu
 
