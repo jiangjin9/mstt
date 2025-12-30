@@ -21,7 +21,6 @@ import {
     useI18n
 } from 'hooks';
 import OpIcon from 'icons/op.svg?react';
-import SearchIcon from 'icons/search.svg?react';
 import FuzzySearchIcon from 'icons/search-fuzzy.svg?react';
 import { useAtom, useAtomValue } from 'jotai';
 import { clsx, joinCls } from 'libs';
