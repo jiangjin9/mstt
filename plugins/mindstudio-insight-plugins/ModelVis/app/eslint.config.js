@@ -98,6 +98,7 @@ export default [
 			'no-useless-return': 'error',
 			'@typescript-eslint/no-redundant-type-constituents': 'off',
 			'prefer-template': 'error',
+			'eqeqeq': ['error', 'always'],
 		},
 	},
 ];
