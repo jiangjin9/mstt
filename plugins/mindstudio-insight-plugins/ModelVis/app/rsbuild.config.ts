@@ -31,6 +31,8 @@ export default defineConfig({
         postcss: (_, { addPlugins }) => {
             addPlugins(tailwindcss)
         }
-    }
-})
-
+    },
+    server: {
+        port: 4000,
+    },
+});
