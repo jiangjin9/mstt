@@ -1,6 +1,7 @@
 {
     "search": "搜索",
     "searchNodeEdge": "搜索节点和边",
+    "fuzzySearch": "模糊匹配",
     "parseAndTransfer": "解析+传输成本 {time}ms",
     "control": {
         "showMinimap": "显示缩略图",

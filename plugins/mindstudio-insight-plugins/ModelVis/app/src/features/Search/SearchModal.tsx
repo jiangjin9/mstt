@@ -13,6 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import { Input, type InputRef } from 'antd';
 import {
     type StartAnimFunc,
     useAnimatedTranslate,
@@ -20,9 +21,9 @@ import {
     useI18n
 } from 'hooks';
 import OpIcon from 'icons/op.svg?react';
-import SearchIcon from 'icons/search.svg?react';
+import FuzzySearchIcon from 'icons/search-fuzzy.svg?react';
 import { useAtom, useAtomValue } from 'jotai';
-import { joinCls } from 'libs';
+import { clsx, joinCls } from 'libs';
 import {
     type ChangeEvent,
     useCallback,
@@ -38,6 +39,8 @@ import {
     useSelectionHistory,
     zoomAtom,
 } from 'stores';
+import { VirtualScroll } from 'ui';
+import { Resizer, type ResizerType } from 'ui/Resizer';
 import { workerHighlight, workerSearch } from 'worker-apis';
 
 type NodeProps = {
@@ -60,7 +63,7 @@ const NodeCandidate = ({ node, startAnimation }: NodeProps): JSX.Element => {
     };
 
     return <div
-        className="flex cursor-pointer items-center rounded-md bg-white px-5 py-1.5 dark:bg-dark-secondary"
+        className="flex cursor-pointer items-center rounded-md bg-white px-5 py-1.5 dark:bg-dark-secondary mb-1.5"
         onClick={scrollToOp}
     >
         <OpIcon className="mr-5 h-5 w-5 text-gray-500 dark:text-white" />
@@ -71,6 +74,8 @@ const NodeCandidate = ({ node, startAnimation }: NodeProps): JSX.Element => {
     </div>;
 };
 
+const DEFAULT_TOP = 48;
+const DEFAULT_MARGIN = 32;
 export const SearchModal = (): JSX.Element => {
     const [query, setQuery] = useState('');
     const currentGraph = useAtomValue(currentGraphAtom);
@@ -84,16 +89,48 @@ export const SearchModal = (): JSX.Element => {
 
     const close = useCallback(() => setVisible(false), []);
     const ref = useClickOutside<HTMLDivElement>(close);
-    const inputRef = useRef<HTMLInputElement>(null);
+    const inputRef = useRef<InputRef>(null);
     const startAnimation = useAnimatedTranslate();
+    const [top, setTop] = useState<number>(DEFAULT_TOP + DEFAULT_MARGIN);
+    const [left, setLeft] = useState<number>(DEFAULT_MARGIN);
+    const [renderList, setRenderList] = useState<JSX.Element[]>([]);
+    const [isFuzzySearch, setIsFuzzySearch] = useState<boolean>(true);
 
-    const handleChange = (ev: ChangeEvent<HTMLInputElement>): void =>
+    const moveContainer: ResizerType['callback'] = (moveX, moveY) => {
+        setLeft(oLeft => {
+            const newLeft = oLeft + moveX;
+            if (newLeft < DEFAULT_MARGIN) {
+                return DEFAULT_MARGIN;
+            }
+
+            if (newLeft > window.innerWidth - DEFAULT_MARGIN) {
+                return window.innerWidth - DEFAULT_MARGIN;
+            }
+            return newLeft > 0 ? newLeft : 0;
+        });
+        setTop(oTop => {
+            const newTop = oTop + moveY;
+            if (newTop < DEFAULT_TOP + DEFAULT_MARGIN) {
+                return DEFAULT_TOP + DEFAULT_MARGIN;
+            }
+            if (newTop > window.innerHeight - DEFAULT_TOP - DEFAULT_MARGIN) {
+                return window.innerHeight - DEFAULT_TOP - DEFAULT_MARGIN;
+            }
+            return newTop > 0 ? newTop : 0;
+        });
+    };
+
+    const handleChange = (ev: ChangeEvent<HTMLInputElement>): void => {
         setQuery(ev.target.value.toLowerCase());
+    };
 
+    const changeSearchMode = (): void => {
+        setIsFuzzySearch(oVal => !oVal);
+    };
     useEffect(() => {
         if (!deferredQuery) { return; }
-        workerSearch(deferredQuery);
-    }, [deferredQuery]);
+        workerSearch(deferredQuery, isFuzzySearch);
+    }, [deferredQuery, isFuzzySearch]);
 
     useEffect(() => {
         setQuery('');
@@ -101,57 +138,63 @@ export const SearchModal = (): JSX.Element => {
 
     useEffect(() => {
         if (visible) {
-            const input = inputRef.current;
-            if (input) {
-                input.focus();
-                // 将光标移动到文本末尾，清除任何已有的选择
-                const len = input.value.length;
-                input.setSelectionRange(len, len);
-            }
+            inputRef.current?.focus({ cursor: 'end' });
         }
     }, [visible]);
+
+    useEffect(() => {
+        setRenderList(nodes?.map(node => (
+            <NodeCandidate key={node.id} node={node}
+                startAnimation={startAnimation} />
+        )) ?? []);
+    }, [nodes]);
+
+    useEffect(() => {
+        const handleResize = (): void => {
+            moveContainer(0, 0);
+        };
+        window.addEventListener('resize', handleResize);
+        return (): void => {
+            window.removeEventListener('resize', handleResize);
+        };
+    }, []);
 
     return <div
         ref={ref}
         data-allow-shortcuts="true"
         className={joinCls(
-            '-translate-x-1/2 fixed top-28 left-1/2 z-50 flex h-[55%]',
-            'w-full max-w-2xl flex-col rounded-lg py-8 pr-3',
-            'bg-[#fcfcfc] pl-12 shadow-lg dark:bg-dark-secondary'
+            'fixed z-50 flex h-[55%] w-full max-w-2xl flex-col rounded-lg py-8 pr-3',
+            'bg-[#fcfcfc] pl-12 shadow-lg dark:bg-dark-secondary',
         )}
-        style={{ display: visible ? '' : 'none' }}
+        style={{ visibility: visible ? undefined : 'hidden', top, left }}
     >
-        <div className="relative mb-8">
-            <input
+        <Resizer
+            callback={moveContainer}
+            style={{ width: '100%', height: 30, cursor: 'move' }}
+        />
+        <div className="relative mb-8 [&_*]:!duration-0">
+            <Input
                 ref={inputRef}
-                type="text"
+                className="dark:!bg-dark-secondary"
+                placeholder={t('searchNodeEdge')}
+                suffix={
+                    <div
+                        title={t('fuzzySearch')}
+                        className={clsx(
+                            'h-[24px] w-[24px] text-gray-500 flex items-center rounded-[4px] cursor-pointer',
+                            isFuzzySearch ? 'bg-gray-200 dark:bg-gray-700' : 'hover:bg-gray-100 hover:dark:bg-gray-800',
+                        )}
+                        onClick={changeSearchMode}
+                    >
+                        <FuzzySearchIcon className="h-[20px] w-[20px]" />
+                    </div>
+                }
                 value={query}
                 onChange={handleChange}
-                placeholder={t('searchNodeEdge')}
-                className={joinCls(
-                    'h-12 w-full pr-3 pl-9 text-sm lg:h-14 lg:pl-12 lg:text-base',
-                    'rounded-lg bg-white outline-none ring-1 ring-inset',
-                    'ring-violet-300 transition-color duration-150 dark:ring-violet-50',
-                    'focus:bg-white focus:text-gray-600 dark:bg-dark-medium',
-                    'dark:focus:bg-dark-primary dark:focus:text-white'
-                )}
-                spellCheck={false}
             />
-            <SearchIcon
-                className={joinCls(
-                    '-translate-y-1/2 absolute top-1/2 left-3 h-4.5 w-4.5',
-                    'stroke-current opacity-50 lg:left-4.5 lg:h-5 lg:w-5'
-                )} />
         </div>
         <div className="scrollbar flex-1 overflow-y-auto">
-            {deferredQuery && (
-                <div className="flex flex-col gap-y-1.5">
-                    {nodes?.map(node => (
-                        <NodeCandidate key={node.id} node={node}
-                            startAnimation={startAnimation} />
-                    ))}
-                </div>
-            )}
+            {deferredQuery && (<VirtualScroll className="overflow-x-hidden w-full" items={renderList} />)}
         </div>
     </div>;
 };

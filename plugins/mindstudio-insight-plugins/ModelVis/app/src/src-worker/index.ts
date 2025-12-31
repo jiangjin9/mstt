@@ -4,7 +4,7 @@
 
 import type { Renderer } from './tools/Renderer';
 import { generatePath, nodesArrayToMap } from 'src-worker/tools/node';
-import { FuzzySearch } from 'src-worker/tools/FuzzySearch';
+import { SearchEngine } from 'src-worker/tools/SearchEngine';
 import { Thumbnail } from 'src-worker/tools/Thumbnail';
 import { selectBackend } from './tools/detection';
 import { WebGPURenderer } from './webgpu/WebGPURenderer';
@@ -26,7 +26,7 @@ let edgesIdMap: EdgesMap = {};
 let fsgHighlightData: HitTestResult[] = [];
 let hitHighlightData: HitTestResult[] = [];
 
-const fuzzy = new FuzzySearch({ keys: ['id', 'opType'], threshold: 0.6 });
+const fuzzy = new SearchEngine({ keys: ['id', 'opType'], threshold: 0.6 });
 
 const createRenderer = async (canvas: OffscreenCanvas, hlOffscreenCanvas: OffscreenCanvas, devicePixelRatio: number): Promise<Renderer> => {
     const backend = await selectBackend();
@@ -107,7 +107,7 @@ const handleHitTest = (payload: HitTestPayload): void => {
 };
 
 const handleSearch = (payload: SearchPayload): void => {
-    self.postMessage({ type: 'search/ret', nodes: fuzzy.search(payload.query) });
+    self.postMessage({ type: 'search/ret', nodes: fuzzy.search(payload.query, payload.isFuzzySearch) });
 };
 
 const handleToggleDynOp = (payload: ToggleDynOpPayload): void => {
