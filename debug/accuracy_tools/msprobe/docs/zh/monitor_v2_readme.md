@@ -47,6 +47,8 @@
 
 在训练脚本同目录创建 `monitor_v2_config.json`，示例（只采集 `weight_grad`，建议作为长期低开销监测项）：
 
+更多配置字段与含义请参考：[详细配置](#config-details)（子功能配置见 `monitors.<name>` 小节）。
+
 ```json
 {
   "framework": "pytorch",
@@ -138,6 +140,7 @@ mon.stop()
       }
     }
     ```
+  - 配置字段说明：见 [`monitors.module` 详细配置](#config-module)。
   - 代码使能示例：复用 [PyTorch 使能示例](#quickstart-pytorch) 或 [MindSpore 使能示例](#quickstart-mindspore)。
 - 输出说明：见 [`module.csv` 输出说明](#output-module-csv)。
 
@@ -174,6 +177,7 @@ mon.stop()
       }
     }
     ```
+  - 配置字段说明：见 [`monitors.weight_grad` 详细配置](#config-weight-grad)。
   - 代码使能示例：复用 [PyTorch 使能示例](#quickstart-pytorch) 或 [MindSpore 使能示例](#quickstart-mindspore)。
 - 输出说明：见 [`weight_grad.csv` 输出说明](#output-weight-grad-csv)。
 
@@ -196,6 +200,7 @@ mon.stop()
       }
     }
     ```
+  - 配置字段说明：见 [`monitors.optimizer` 详细配置](#config-optimizer)。
   - 代码使能示例：复用 [PyTorch 使能示例](#quickstart-pytorch) 或 [MindSpore 使能示例](#quickstart-mindspore)。
 - 输出说明：见 [`optimizer.csv` 输出说明](#output-optimizer-csv)。
 
@@ -232,6 +237,7 @@ mon.stop()
       }
     }
     ```
+  - 配置字段说明：见 [`monitors.cc` 详细配置](#config-cc)。
   - 代码使能示例：复用 [PyTorch 使能示例](#quickstart-pytorch) 或 [MindSpore 使能示例](#quickstart-mindspore)。
 - 输出说明：见 [`cc.csv` 输出说明](#output-cc-csv)。
 
@@ -252,6 +258,7 @@ mon.stop()
       }
     }
     ```
+  - 配置字段说明：见 [`monitors.fsdp_grad` 详细配置](#config-fsdp-grad)。
   - 代码使能示例：复用 [PyTorch 使能示例](#quickstart-pytorch)。
 - 输出说明：见 [`fsdp_grad.csv` 输出说明](#output-fsdp-grad-csv)。
 
@@ -391,6 +398,8 @@ mon.stop()
 - 调用示例：见 [PyTorch 使能示例](#quickstart-pytorch) / [MindSpore 使能示例](#quickstart-mindspore)。
 
 
+<a id="config-details"></a>
+
 ## 详细配置
 
 ### 顶层配置（monitor_v2_config.json）
@@ -427,12 +436,16 @@ mon.stop()
 | `ops` | 可选 | list[string] | 统计指标，支持：`min/max/mean/norm/nans`；若无有效项则使用默认值。 |
 | `eps` | 可选 | number | 数值稳定项，默认 `1e-8`。 |
 
+<a id="config-module"></a>
+
 ### monitors.module（模块输入/输出/反向梯度）
 
 | 字段 | 是否必填 | 类型 | 说明 |
 | --- | --- | --- | --- |
 | `targets` | 可选 | list[string] | 目标模块筛选：为空表示全量；否则按「模块名包含关键字」命中。 |
 | `ops` / `eps` | 可选 | - | 同公共字段。 |
+
+<a id="config-weight-grad"></a>
 
 ### monitors.weight_grad（权重梯度）
 
@@ -445,12 +458,16 @@ mon.stop()
 
 说明：`weight_grad` 会在反向阶段记录 `pre_grad`，并在调用 `optimizer.step()` 前抓取并记录 `post_grad`。
 
+<a id="config-optimizer"></a>
+
 ### monitors.optimizer（优化器状态）
 
 | 字段 | 是否必填 | 类型 | 说明 |
 | --- | --- | --- | --- |
 | `mv_distribution` | 可选 | bool | 是否采集动量（m/v，典型为 Adam 的 `exp_avg/exp_avg_sq`），默认 `true`。 |
 | `ops` / `eps` | 可选 | - | 同公共字段。 |
+
+<a id="config-cc"></a>
 
 ### monitors.cc（通信算子）
 
@@ -465,6 +482,8 @@ mon.stop()
 | `ops` / `eps` | 可选 | - | 同公共字段。 |
 
 兼容说明：`monitors.cc` 同时兼容两种写法：直接配置上述字段，或将字段嵌套在 `cc_distribution` 内（旧结构兼容）。
+
+<a id="config-fsdp-grad"></a>
 
 ### monitors.fsdp_grad（PyTorch FSDP 梯度）
 
