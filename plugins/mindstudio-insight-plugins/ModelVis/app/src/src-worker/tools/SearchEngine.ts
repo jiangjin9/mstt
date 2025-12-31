@@ -80,7 +80,7 @@ export class SearchEngine<T> {
         }
 
         const qlen = query.length;
-        if (qlen == 0) {
+        if (qlen === 0) {
             return 0;
         }
         let queryIndex = 0;
