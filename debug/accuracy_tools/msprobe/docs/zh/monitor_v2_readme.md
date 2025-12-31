@@ -1,158 +1,16 @@
-# Monitor V2 训练状态轻量化监测工具（core/monitor_v2）
+# 训练状态轻量化监测工具
 
 ## 简介
 
-`monitor_v2` 是 msProbe 的训练状态轻量化监测工具。用户可以在训练过程中按需采集关键中间量（如模块输入/输出、权重梯度、优化器动量、通信算子统计等），并以 CSV 形式落盘，用于训练稳定性评估与异常定位。
+`Monitor V2` 是 msProbe 的训练状态轻量化监测工具。用户可以在训练过程中按需采集关键中间量（如模块输入/输出、权重梯度、优化器动量、通信算子统计等），并以 CSV 形式落盘，用于训练稳定性评估与异常定位。
 
-当前版本以 **CSV 落盘** 为主。用户只需要：
+**工具使用流程**
 1) 配置需要采集的监测项；
 2) 在训练代码中初始化并按 step 调用一次 `mon.step()`；
 3) 在输出目录查看对应 CSV 结果。
 
-## 功能介绍
 
-`monitor_v2` 通过配置文件的 `monitors` 字段按需开启子功能。每个子功能独立启停、独立输出，便于按问题场景组合使用。
-
-### `module` 功能介绍（模块输入/输出与反向梯度）
-
-- 功能说明：采集指定模块的前向输入/输出，以及反向的 `grad_input/grad_output` 统计指标，用于定位“哪一层、哪一类张量”出现尖刺、NaN/Inf、尺度突变等问题。
-- 注意事项：
-  - 开销通常高于 `weight_grad`，建议优先缩小监测范围（通过 `targets` 只监测可疑模块）。
-  - 输出中的 `module_name` 会包含 `input/output/grad_input/grad_output`，用于区分采集位置。
-- 使用示例：
-  - 配置示例（片段，仅展示 `monitors.module`；需合并到完整 `monitor_v2_config.json`）：
-    ```json
-    {
-      "monitors": {
-        "module": {
-          "enabled": true,
-          "targets": ["encoder.layers.0", "mlp"],
-          "ops": ["min", "max", "mean", "norm", "nans"],
-          "eps": 1e-8
-        }
-      }
-    }
-    ```
-  - 代码使能示例：复用 [PyTorch 使能示例](#quickstart-pytorch) 或 [MindSpore 使能示意](#quickstart-mindspore)。
-- 输出说明：见 [`module.csv` 输出说明](#output-module-csv)。
-
-### `weight_grad` 功能介绍（权重梯度监测）
-
-- 功能说明：采集权重梯度统计指标，用于定位“哪个参数的梯度先异常、异常发生在反向累积期还是 step 前”。
-  - `pre_grad`：反向传播阶段采集（更贴近梯度生成过程）。
-  - `post_grad`：在调用 `optimizer.step()` 前采集（更贴近 step 前最终梯度形态）。
-- 注意事项：
-  - 若存在梯度累积/微步（micro-batch），建议通过 `grad_acc_steps` 或 `micro_batch_number` 告知微步数；需要微步粒度时开启 `monitor_mbs_grad`。
-  - 该功能通常开销较低，适合作为底座监测长期启用。
-- 使用示例：
-  - 配置示例（片段，仅展示 `monitors.weight_grad`；需合并到完整配置；微步不展开）：
-    ```json
-    {
-      "monitors": {
-        "weight_grad": {
-          "enabled": true,
-          "ops": ["min", "max", "mean", "norm", "nans"],
-          "monitor_mbs_grad": false
-        }
-      }
-    }
-    ```
-  - 配置示例（片段，仅展示 `monitors.weight_grad`；需合并到完整配置；微步展开）：
-    ```json
-    {
-      "monitors": {
-        "weight_grad": {
-          "enabled": true,
-          "monitor_mbs_grad": true,
-          "grad_acc_steps": 8
-        }
-      }
-    }
-    ```
-  - 代码使能示例：复用 [PyTorch 使能示例](#quickstart-pytorch) 或 [MindSpore 使能示意](#quickstart-mindspore)。
-- 输出说明：见 [`weight_grad.csv` 输出说明](#output-weight-grad-csv)。
-
-### `optimizer` 功能介绍（优化器动量 m/v 监测）
-
-- 功能说明：采集优化器状态的统计指标，当前以 Adam 类动量为主（`exp_avg` / `exp_avg_sq`），用于定位“优化器状态是否突变/是否出现异常分布”。
-- 注意事项：
-  - 仅在提供 `optimizer` 的前提下生效（`mon.start(model=..., optimizer=...)`）。
-  - 当前主要覆盖动量类信息（`mv_distribution`），其余扩展能力以版本为准。
-- 使用示例：
-  - 配置示例（片段，仅展示 `monitors.optimizer`；需合并到完整配置）：
-    ```json
-    {
-      "monitors": {
-        "optimizer": {
-          "enabled": true,
-          "mv_distribution": true,
-          "ops": ["min", "max", "mean", "norm", "nans"]
-        }
-      }
-    }
-    ```
-  - 代码使能示例：复用 [PyTorch 使能示例](#quickstart-pytorch) 或 [MindSpore 使能示意](#quickstart-mindspore)。
-- 输出说明：见 [`optimizer.csv` 输出说明](#output-optimizer-csv)。
-
-### `cc` 功能介绍（通信算子监测）
-
-- 功能说明：在分布式训练中采集通信算子的统计信息与日志，用于定位“异常通信调用/异常输入输出/与训练无关的通信”等问题，并可通过代码行过滤缩小排查范围。
-- 注意事项：
-  - 仅在分布式环境初始化后生效（例如 PyTorch `torch.distributed.is_initialized()` 为 true）。
-  - 建议尽量在训练早期实例化并 `start()`，避免部分加速库缓存原始通信 API 后导致拦截不生效。
-  - `cc_log_only=true` 适合用于“先打日志再收敛过滤规则”的场景，可能会中断训练，请谨慎使用。
-- 使用示例：
-  - 配置示例（片段，仅展示 `monitors.cc`；需合并到完整配置；采集通信统计）：
-    ```json
-    {
-      "monitors": {
-        "cc": {
-          "enabled": true,
-          "ops": ["min", "max", "mean", "norm", "nans"],
-          "cc_codeline": [],
-          "cc_pre_hook": false,
-          "cc_log_only": false
-        }
-      }
-    }
-    ```
-  - 配置示例（片段，仅展示 `monitors.cc`；需合并到完整配置；仅打印日志用于筛选 `cc_codeline`）：
-    ```json
-    {
-      "monitors": {
-        "cc": {
-          "enabled": true,
-          "cc_log_only": true
-        }
-      }
-    }
-    ```
-  - 代码使能示例：复用 [PyTorch 使能示例](#quickstart-pytorch) 或 [MindSpore 使能示意](#quickstart-mindspore)。
-- 输出说明：见 [`cc.csv` 输出说明](#output-cc-csv)。
-
-### `fsdp_grad` 功能介绍（PyTorch FSDP reduce 前梯度）
-
-- 功能说明：在 PyTorch FSDP 场景中，在 reduce 前抓取梯度并输出统计指标，用于将问题快速划分为“本地计算产生异常”或“通信/聚合引入异常”。
-- 注意事项：
-  - 仅 PyTorch 生效；FSDP1 场景需要 `use_orig_params=True` 才能尽可能还原参数名。
-- 使用示例：
-  - 配置示例（片段，仅展示 `monitors.fsdp_grad`；需合并到完整配置）：
-    ```json
-    {
-      "monitors": {
-        "fsdp_grad": {
-          "enabled": true,
-          "ops": ["min", "max", "mean", "norm", "nans"]
-        }
-      }
-    }
-    ```
-  - 代码使能示例：复用 [PyTorch 使能示例](#quickstart-pytorch)。
-- 输出说明：见 [`fsdp_grad.csv` 输出说明](#output-fsdp-grad-csv)。
-
-## 工具适用场景
-
-典型适用场景如下（按定位优先级由高到低）：
+**工具适用场景**
 
 - 当 loss 上扬或出现尖刺时，通过 `module` 观察模块前向输入/输出与反向梯度的数值分布，判断异常是否来自特定层/特定阶段。
 - 当 grad norm 异常时，通过 `weight_grad` 定位异常参数与异常阶段（`pre_grad`：反向累积期；`post_grad`：step 前）。
@@ -160,7 +18,7 @@
 - 当分布式训练出现同步/通信异常时，通过 `cc` 聚合通信算子统计，并结合代码行过滤缩小排查范围。
 - 在 PyTorch FSDP 场景中，通过 `fsdp_grad` 在 reduce 前抓取梯度，区分“本地计算异常”与“通信/聚合引入异常”。
 
-推荐启用策略：
+**推荐启用策略**
 - 首先长期启用 `weight_grad` 作为底座监测；随后在问题发生时按需启用 `module` / `cc` / `fsdp_grad`，并通过目标筛选降低开销。
 
 ## 使用前准备
@@ -255,6 +113,149 @@ mon.stop()
 - 若 grad norm 异常：优先启用 `weight_grad`，以 `pre_grad/post_grad` 将异常划分到反向累积期或 step 前。
 - 若怀疑通信相关：尽量在训练早期实例化并 `start()` `TrainerMonitorV2`，以降低加速库缓存原始通信 API 导致拦截不生效的风险；同时配合 `cc_codeline` 进行过滤。
 
+
+## 功能介绍
+
+`monitor_v2` 通过配置文件的 `monitors` 字段按需开启子功能。每个子功能独立启停、独立输出，便于按问题场景组合使用。
+
+### `module` 功能介绍（模块输入/输出与反向梯度）
+
+- 功能说明：采集指定模块的前向输入/输出，以及反向的 `grad_input/grad_output` 统计指标，用于定位“哪一层、哪一类张量”出现尖刺、NaN/Inf、尺度突变等问题。
+- 注意事项：
+  - 开销通常高于 `weight_grad`，建议优先缩小监测范围（通过 `targets` 只监测可疑模块）。
+  - 输出中的 `module_name` 会包含 `input/output/grad_input/grad_output`，用于区分采集位置。
+- 使用示例：
+  - 配置示例（片段，仅展示 `monitors.module`；需合并到完整 `monitor_v2_config.json`）：
+    ```json
+    {
+      "monitors": {
+        "module": {
+          "enabled": true,
+          "targets": ["encoder.layers.0", "mlp"],
+          "ops": ["min", "max", "mean", "norm", "nans"],
+          "eps": 1e-8
+        }
+      }
+    }
+    ```
+  - 代码使能示例：复用 [PyTorch 使能示例](#quickstart-pytorch) 或 [MindSpore 使能示例](#quickstart-mindspore)。
+- 输出说明：见 [`module.csv` 输出说明](#output-module-csv)。
+
+### `weight_grad` 功能介绍（权重梯度监测）
+
+- 功能说明：采集权重梯度统计指标，用于定位“哪个参数的梯度先异常、异常发生在反向累积期还是 step 前”。
+  - `pre_grad`：反向传播阶段采集（更贴近梯度生成过程）。
+  - `post_grad`：在调用 `optimizer.step()` 前采集（更贴近 step 前最终梯度形态）。
+- 注意事项：
+  - 若存在梯度累积/微步（micro-batch），建议通过 `grad_acc_steps` 或 `micro_batch_number` 告知微步数；需要微步粒度时开启 `monitor_mbs_grad`。
+  - 该功能通常开销较低，适合作为底座监测长期启用。
+- 使用示例：
+  - 配置示例（片段，仅展示 `monitors.weight_grad`；需合并到完整配置；微步不展开）：
+    ```json
+    {
+      "monitors": {
+        "weight_grad": {
+          "enabled": true,
+          "ops": ["min", "max", "mean", "norm", "nans"],
+          "monitor_mbs_grad": false
+        }
+      }
+    }
+    ```
+  - 配置示例（片段，仅展示 `monitors.weight_grad`；需合并到完整配置；微步展开）：
+    ```json
+    {
+      "monitors": {
+        "weight_grad": {
+          "enabled": true,
+          "monitor_mbs_grad": true,
+          "grad_acc_steps": 8
+        }
+      }
+    }
+    ```
+  - 代码使能示例：复用 [PyTorch 使能示例](#quickstart-pytorch) 或 [MindSpore 使能示例](#quickstart-mindspore)。
+- 输出说明：见 [`weight_grad.csv` 输出说明](#output-weight-grad-csv)。
+
+### `optimizer` 功能介绍（优化器动量 m/v 监测）
+
+- 功能说明：采集优化器状态的统计指标，当前以 Adam 类动量为主（`exp_avg` / `exp_avg_sq`），用于定位“优化器状态是否突变/是否出现异常分布”。
+- 注意事项：
+  - 仅在提供 `optimizer` 的前提下生效（`mon.start(model=..., optimizer=...)`）。
+  - 当前主要覆盖动量类信息（`mv_distribution`），其余扩展能力以版本为准。
+- 使用示例：
+  - 配置示例（片段，仅展示 `monitors.optimizer`；需合并到完整配置）：
+    ```json
+    {
+      "monitors": {
+        "optimizer": {
+          "enabled": true,
+          "mv_distribution": true,
+          "ops": ["min", "max", "mean", "norm", "nans"]
+        }
+      }
+    }
+    ```
+  - 代码使能示例：复用 [PyTorch 使能示例](#quickstart-pytorch) 或 [MindSpore 使能示例](#quickstart-mindspore)。
+- 输出说明：见 [`optimizer.csv` 输出说明](#output-optimizer-csv)。
+
+### `cc` 功能介绍（通信算子监测）
+
+- 功能说明：在分布式训练中采集通信算子的统计信息与日志，用于定位“异常通信调用/异常输入输出/与训练无关的通信”等问题，并可通过代码行过滤缩小排查范围。
+- 注意事项：
+  - 仅在分布式环境初始化后生效（例如 PyTorch `torch.distributed.is_initialized()` 为 true）。
+  - 建议尽量在训练早期实例化并 `start()`，避免部分加速库缓存原始通信 API 后导致拦截不生效。
+  - `cc_log_only=true` 适合用于“先打日志再收敛过滤规则”的场景，可能会中断训练，请谨慎使用。
+- 使用示例：
+  - 配置示例（片段，仅展示 `monitors.cc`；需合并到完整配置；采集通信统计）：
+    ```json
+    {
+      "monitors": {
+        "cc": {
+          "enabled": true,
+          "ops": ["min", "max", "mean", "norm", "nans"],
+          "cc_codeline": [],
+          "cc_pre_hook": false,
+          "cc_log_only": false
+        }
+      }
+    }
+    ```
+  - 配置示例（片段，仅展示 `monitors.cc`；需合并到完整配置；仅打印日志用于筛选 `cc_codeline`）：
+    ```json
+    {
+      "monitors": {
+        "cc": {
+          "enabled": true,
+          "cc_log_only": true
+        }
+      }
+    }
+    ```
+  - 代码使能示例：复用 [PyTorch 使能示例](#quickstart-pytorch) 或 [MindSpore 使能示例](#quickstart-mindspore)。
+- 输出说明：见 [`cc.csv` 输出说明](#output-cc-csv)。
+
+### `fsdp_grad` 功能介绍（PyTorch FSDP reduce 前梯度）
+
+- 功能说明：在 PyTorch FSDP 场景中，在 reduce 前抓取梯度并输出统计指标，用于将问题快速划分为“本地计算产生异常”或“通信/聚合引入异常”。
+- 注意事项：
+  - 仅 PyTorch 生效；FSDP1 场景需要 `use_orig_params=True` 才能尽可能还原参数名。
+- 使用示例：
+  - 配置示例（片段，仅展示 `monitors.fsdp_grad`；需合并到完整配置）：
+    ```json
+    {
+      "monitors": {
+        "fsdp_grad": {
+          "enabled": true,
+          "ops": ["min", "max", "mean", "norm", "nans"]
+        }
+      }
+    }
+    ```
+  - 代码使能示例：复用 [PyTorch 使能示例](#quickstart-pytorch)。
+- 输出说明：见 [`fsdp_grad.csv` 输出说明](#output-fsdp-grad-csv)。
+
+
 ## 输出结果
 
 ### 输出路径
@@ -298,7 +299,7 @@ mon.stop()
 - `scope`：监测范围/阶段（不同模块语义不同，见下文）
 - `micro_step`：仅在启用微步相关能力时出现（例如 `weight_grad.monitor_mbs_grad=true`）
 
-### 各模块输出语义（重点）
+### 各功能特有字段说明
 
 <a id="output-module-csv"></a>
 
@@ -355,7 +356,7 @@ mon.stop()
   - `config_path`：配置文件路径（JSON）。
   - `fr`：框架类型，可选（`pytorch` / `mindspore`，也支持 `pt/torch/ms`）；不传则读取配置文件的 `framework` 字段。
 - 返回值说明：返回 `TrainerMonitorV2` 实例。
-- 调用示例：见 [PyTorch 使能示例](#quickstart-pytorch) / [MindSpore 使能示意](#quickstart-mindspore)。
+- 调用示例：见 [PyTorch 使能示例](#quickstart-pytorch) / [MindSpore 使能示例](#quickstart-mindspore)。
 
 ### `TrainerMonitorV2.start`
 
@@ -369,7 +370,7 @@ mon.stop()
     - `grad_acc_steps` / `micro_batch_number`：梯度累积/微步数（影响 `weight_grad` 的 `micro_step` 语义）。
     - 其他自定义字段：会透传到各监测模块。
 - 返回值说明：无。
-- 调用示例：见 [PyTorch 使能示例](#quickstart-pytorch) / [MindSpore 使能示意](#quickstart-mindspore)。
+- 调用示例：见 [PyTorch 使能示例](#quickstart-pytorch) / [MindSpore 使能示例](#quickstart-mindspore)。
 
 ### `TrainerMonitorV2.step`
 
@@ -378,7 +379,7 @@ mon.stop()
   - `TrainerMonitorV2.step() -> None`
 - 参数说明：无。
 - 返回值说明：无。
-- 调用示例：见 [PyTorch 使能示例](#quickstart-pytorch) / [MindSpore 使能示意](#quickstart-mindspore)。
+- 调用示例：见 [PyTorch 使能示例](#quickstart-pytorch) / [MindSpore 使能示例](#quickstart-mindspore)。
 
 ### `TrainerMonitorV2.stop`
 
@@ -387,7 +388,7 @@ mon.stop()
   - `TrainerMonitorV2.stop() -> None`
 - 参数说明：无。
 - 返回值说明：无。
-- 调用示例：见 [PyTorch 使能示例](#quickstart-pytorch) / [MindSpore 使能示意](#quickstart-mindspore)。
+- 调用示例：见 [PyTorch 使能示例](#quickstart-pytorch) / [MindSpore 使能示例](#quickstart-mindspore)。
 
 
 ## 详细配置
