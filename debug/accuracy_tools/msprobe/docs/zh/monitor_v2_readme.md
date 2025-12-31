@@ -43,6 +43,8 @@
 
 ## 快速入门
 
+<a id="quickstart-config"></a>
+
 ### 1. 准备配置文件
 
 在训练脚本同目录创建 `monitor_v2_config.json`，示例（只采集 `weight_grad`，建议作为长期低开销监测项）：
@@ -127,7 +129,7 @@ mon.stop()
   - 开销通常高于 `weight_grad`，建议优先缩小监测范围（通过 `targets` 只监测可疑模块）。
   - 输出中的 `module_name` 会包含 `input/output/grad_input/grad_output`，用于区分采集位置。
 - 使用示例：
-  - 配置示例（片段，仅展示 `monitors.module`；需合并到完整 `monitor_v2_config.json`）：
+  - 配置示例（片段，仅展示 `monitors.module`；需合并到完整 `monitor_v2_config.json`，见[快速入门-准备配置文件](#quickstart-config)）：
     ```json
     {
       "monitors": {
@@ -153,7 +155,7 @@ mon.stop()
   - 若存在梯度累积/微步（micro-batch），建议通过 `grad_acc_steps` 或 `micro_batch_number` 告知微步数；需要微步粒度时开启 `monitor_mbs_grad`。
   - 该功能通常开销较低，适合作为底座监测长期启用。
 - 使用示例：
-  - 配置示例（片段，仅展示 `monitors.weight_grad`；需合并到完整配置；微步不展开）：
+  - 配置示例（片段，仅展示 `monitors.weight_grad`；需合并到完整配置，见[快速入门-准备配置文件](#quickstart-config)；微步不展开）：
     ```json
     {
       "monitors": {
@@ -165,7 +167,7 @@ mon.stop()
       }
     }
     ```
-  - 配置示例（片段，仅展示 `monitors.weight_grad`；需合并到完整配置；微步展开）：
+  - 配置示例（片段，仅展示 `monitors.weight_grad`；需合并到完整配置，见[快速入门-准备配置文件](#quickstart-config)；微步展开）：
     ```json
     {
       "monitors": {
@@ -188,7 +190,7 @@ mon.stop()
   - 仅在提供 `optimizer` 的前提下生效（`mon.start(model=..., optimizer=...)`）。
   - 当前主要覆盖动量类信息（`mv_distribution`），其余扩展能力以版本为准。
 - 使用示例：
-  - 配置示例（片段，仅展示 `monitors.optimizer`；需合并到完整配置）：
+  - 配置示例（片段，仅展示 `monitors.optimizer`；需合并到完整配置，见[快速入门-准备配置文件](#quickstart-config)）：
     ```json
     {
       "monitors": {
@@ -212,7 +214,7 @@ mon.stop()
   - 建议尽量在训练早期实例化并 `start()`，避免部分加速库缓存原始通信 API 后导致拦截不生效。
   - `cc_log_only=true` 适合用于“先打日志再收敛过滤规则”的场景，可能会中断训练，请谨慎使用。
 - 使用示例：
-  - 配置示例（片段，仅展示 `monitors.cc`；需合并到完整配置；采集通信统计）：
+  - 配置示例（片段，仅展示 `monitors.cc`；需合并到完整配置，见[快速入门-准备配置文件](#quickstart-config)；采集通信统计）：
     ```json
     {
       "monitors": {
@@ -226,7 +228,7 @@ mon.stop()
       }
     }
     ```
-  - 配置示例（片段，仅展示 `monitors.cc`；需合并到完整配置；仅打印日志用于筛选 `cc_codeline`）：
+  - 配置示例（片段，仅展示 `monitors.cc`；需合并到完整配置，见[快速入门-准备配置文件](#quickstart-config)；仅打印日志用于筛选 `cc_codeline`）：
     ```json
     {
       "monitors": {
@@ -247,7 +249,7 @@ mon.stop()
 - 注意事项：
   - 仅 PyTorch 生效；FSDP1 场景需要 `use_orig_params=True` 才能尽可能还原参数名。
 - 使用示例：
-  - 配置示例（片段，仅展示 `monitors.fsdp_grad`；需合并到完整配置）：
+  - 配置示例（片段，仅展示 `monitors.fsdp_grad`；需合并到完整配置，见[快速入门-准备配置文件](#quickstart-config)）：
     ```json
     {
       "monitors": {
