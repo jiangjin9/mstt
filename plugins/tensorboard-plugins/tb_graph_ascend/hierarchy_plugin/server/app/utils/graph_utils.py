@@ -366,7 +366,6 @@ class GraphUtils:
     def safe_check_save_file_path(file_path, is_dir=False):
         file_path = os.path.normpath(file_path)  # 标准化路径
         real_path = os.path.realpath(file_path)
-        safe_base_dir = GraphState.get_global_value('logdir')
         try:
             # 安全验证：路径长度检查
             if len(file_path) > FILE_PATH_MAX_LENGTH:
