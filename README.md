@@ -6,7 +6,7 @@
 [2025.12.31]：MindStudio昇腾平台训练工具链全面开源
 涉及代码仓：
 
-[MindStudio-Profiler](https://gitcode.com/cai-weiwei1989/mstt_1/tree/master/debug/accuracy_tools/msprobe)
+[MindStudio-Profiler](https://gitcode.com/Ascend/msprof)
 构建昇腾全场景性能调优基础能力，支持采集CANN和NPU性能数据，提升昇腾设备性能调优效率
 
 [MindStudio-Profiler-Analyze](https://gitcode.com/Ascend/msprof-analyze)
@@ -21,7 +21,7 @@
 [MindStudio-Monitor](https://gitcode.com/Ascend/msmonitor)
 一站式在线监控工具，支持落盘和在线性能数据采集，提供集群场景性能监测及定位能力。
 
-[MindStudio-Insight](https://gitcode.com/Ascend/msinsight/tree/master)
+[MindStudio-Insight](https://gitcode.com/Ascend/msinsight)
 MindStudio Insight可视化工具，支持系统级、算子级、服务化等多场景多维度性能分析，深度剖析性能数据，帮助开发者完成性能诊断。
 
 
