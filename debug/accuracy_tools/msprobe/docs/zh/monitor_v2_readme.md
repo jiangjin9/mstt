@@ -49,7 +49,7 @@
 
 在训练脚本同目录创建 `monitor_v2_config.json`，示例（只采集 `weight_grad`，建议作为长期低开销监测项）：
 
-更多配置字段与含义请参考：[详细配置](#config-details)（子功能配置见 `monitors.<name>` 小节）。
+更多配置字段与含义请参考：[详细配置](#config-details)。
 
 ```json
 {
