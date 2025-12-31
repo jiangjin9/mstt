@@ -39,6 +39,7 @@ import useGraphStore from '../../../../../store/useGraphStore';
 import { Button, Menu, Tag, type MenuProps } from 'antd';
 import { AimOutlined, NodeExpandOutlined, ShareAltOutlined, NodeCollapseOutlined } from '@ant-design/icons';
 import { calcColorByPrecision, renderGraph } from './useRenderGraph';
+import { useTranslation } from 'react-i18next';
 
 const DATA_COMMUNICATION_ICON = {
   send: <NodeExpandOutlined />,
@@ -55,6 +56,7 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
   const rootNameRef = useRef<string>('');
 
   // 从全局 store 获取必要状态
+  const { t } = useTranslation();
   const colors = useGraphStore((state) => state.colors);
   const messageApi = useGraphStore((state) => state.messageApi);
   const selectedNode = useGraphStore((state) => state.selectedNode);
@@ -488,7 +490,7 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
                 }}
                 icon={<AimOutlined />}
               >
-                定位对应侧节点
+                {t('expand_matched_node')}
               </Button>
             ),
             key: EXPAND_MATCHED_NODE,

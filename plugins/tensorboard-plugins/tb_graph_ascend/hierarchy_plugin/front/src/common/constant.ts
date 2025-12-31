@@ -62,6 +62,7 @@ export const MIN_GRAPH_WIDTH = 200;
 
 export const EXPAND_MATCHED_NODE = 1;
 export const DATA_COMMUNICATION = 2;
+
 export const DATA_COMMUNICATION_TYPE = {
   send: '数据发送',
   receive: '数据接收',
@@ -72,6 +73,28 @@ export const DATA_COMMUNICATION_ICON = {
   send: 'send',
   receive: 'receive',
   send_receive: 'send_receive',
+};
+
+export const INIT_CONVERT_GRAPH_ARGS = {
+  is_print_compare_log: false,
+  parallel_merge: {
+    npu: {
+      rank_size: 1,
+      tp: 1,
+      pp: 1,
+      vpp: 1,
+      order: 'tp-cp-ep-dp-pp',
+    },
+    bench: {
+      rank_size: 1,
+      tp: 1,
+      pp: 1,
+      vpp: 1,
+      order: 'tp-cp-ep-dp-pp',
+    },
+  },
+  overflow_check: false,
+  fuzzy_match: false,
 };
 
 export const defaultColorSetting = [

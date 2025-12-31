@@ -228,7 +228,7 @@ const useGraphStore = create<GraphStoreType>()((set, get) => ({
     if (success) {
       set({ colors: data?.colors });
       set({ tooltips: data?.tooltips });
-      set({ hasOverflow: data?.hasOverflow });
+      set({ hasOverflow: data?.overflowCheck });
       set({ isSingleGraph: data?.isSingleGraph });
       set({ task: data?.task });
       const matchedConfigFilesOptions = data?.matchedConfigFiles.map((item) => {

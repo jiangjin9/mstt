@@ -32,22 +32,23 @@ export type FileErrorListType = [
 ];
 
 export interface GraphConfigType {
-    tooltips: string;
-    colors: PrecisionColorType;
-    hasOverflow: boolean;
-    microSteps: number;
-    isSingleGraph: boolean;
-    matchedConfigFiles: string[];
-    task: string;
-    ranks: number[];
-    steps: number[];
+  tooltips: string;
+  colors: PrecisionColorType;
+  hasOverflow: boolean;
+  overflowCheck: boolean;
+  microSteps: number;
+  isSingleGraph: boolean;
+  matchedConfigFiles: string[];
+  task: string;
+  ranks: number[];
+  steps: number[];
 }
 
 export interface GraphAllNodeType {
-    npuNodeList: string[];
-    benchNodeList: string[];
-    npuUnMatchNodes: string[];
-    benchUnMatchNodes: string[];
-    npuMatchNodes: string[];
-    benchMatchNodes: string[];
+  npuNodeList: string[];
+  benchNodeList: string[];
+  npuUnMatchNodes: string[];
+  benchUnMatchNodes: string[];
+  npuMatchNodes: string[];
+  benchMatchNodes: string[];
 }

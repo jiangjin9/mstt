@@ -19,7 +19,7 @@ import { loadConvertedGraphData } from '../api/board';
 
 import type { ConvertModelDataType, ConvertParamsType } from './types/useVisualizedStore';
 import type { MessageInstance } from 'antd/es/message/interface';
-import { BUILD_STEP } from '../common/constant';
+import { BUILD_STEP, INIT_CONVERT_GRAPH_ARGS } from '../common/constant';
 
 export interface VisualizedState {
   npuPathItems: DefaultOptionType[];
@@ -37,27 +37,7 @@ export const useVisualizedStore = create<VisualizedState>()((set) => ({
   benchPathItems: [],
   layerMappingItems: [],
   currentBuildStep: BUILD_STEP.BUILD_CONFIG,
-  convertedGraphArgs: {
-    is_print_compare_log: false,
-    parallel_merge: {
-      npu: {
-        rank_size: 1,
-        tp: 1,
-        pp: 1,
-        vpp: 1,
-        order: 'tp - cp - ep - dp - pp',
-      },
-      bench: {
-        rank_size: 1,
-        tp: 1,
-        pp: 1,
-        vpp: 1,
-        order: 'tp - cp - ep - dp - pp',
-      },
-    },
-    overflow_check: false,
-    fuzzy_match: false,
-  } as ConvertParamsType,
+  convertedGraphArgs: INIT_CONVERT_GRAPH_ARGS as ConvertParamsType,
   setConvertedGraphArgs: (convertedGraphArgs: ConvertParamsType) => {
     set({ convertedGraphArgs });
   },

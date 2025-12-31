@@ -18,7 +18,7 @@ import { CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useVisualizedStore } from '../../../../store/useVisualizedStore';
 import useGlobalStore from '../../../../store/useGlobalStore';
-import { BUILD_STEP, CURRENT_PAGE, CURRENT_TAB } from '../../../../common/constant';
+import { BUILD_STEP, CURRENT_PAGE, CURRENT_TAB, INIT_CONVERT_GRAPH_ARGS } from '../../../../common/constant';
 import useGraphStore from '../../../../store/useGraphStore';
 import type { ConvertParamsType } from '../../../../store/types/useVisualizedStore';
 const { Paragraph } = Typography;
@@ -42,16 +42,20 @@ const BuildResult = (props: BuildProcessProps) => {
     setCurrentPage(CURRENT_PAGE.DASHBOARD);
     setCurrentTab(CURRENT_TAB.PRECISION_TAB);
     setCurrentBuildStep(BUILD_STEP.BUILD_CONFIG);
-    setConvertedGraphArgs({} as unknown as ConvertParamsType);
+    setConvertedGraphArgs(INIT_CONVERT_GRAPH_ARGS as ConvertParamsType);
   };
 
   const rebuild = () => {
     setCurrentBuildStep(BUILD_STEP.BUILD_CONFIG);
+    setConvertedGraphArgs({
+      ...INIT_CONVERT_GRAPH_ARGS,
+      ...convertedGraphArgs,
+    });
   };
 
   const backToBuildConfig = () => {
     setCurrentBuildStep(BUILD_STEP.BUILD_CONFIG);
-    setConvertedGraphArgs({} as unknown as ConvertParamsType);
+    setConvertedGraphArgs(INIT_CONVERT_GRAPH_ARGS as ConvertParamsType);
   };
 
   return (

@@ -1,9 +1,8 @@
 import * as d3 from 'd3';
-import { isEmpty, throttle } from 'lodash';
+import { isEmpty } from 'lodash';
 import {
   BASE_NODE_COLOR,
   BENCH_NODE_COLOR,
-  BENCH_PREFIX,
   BENCH_STROKE_COLOR,
   DURATION_TIME,
   GRAPH_TYPE,
@@ -11,7 +10,6 @@ import {
   NO_MATCHED_NODE_COLOR,
   NODE_TYPE,
   NODE_TYPE_STYLES,
-  NPU_PREFIX,
   OVERFLOW_COLOR,
   PREFIX_MAP,
   SELECTED_STROKE_COLOR,
