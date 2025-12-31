@@ -12,7 +12,7 @@
 [MindStudio-Profiler-Analyze](https://gitcode.com/Ascend/msprof-analyze)
 包含msOpGen和msOpST（MindStudio Ops System 昇腾性能分析工具，基于采集的性能数据进行分析，提供昇腾设备性能瓶颈快速识别能力
 
-[MindStudio-MemScop](https://gitcode.com/Ascend/msmemscope)
+[MindStudio-MemScope](https://gitcode.com/Ascend/msmemscope)
 针对昇腾显存调试调优场景的专用工具，提供整网级多维度显存数据采集、自动诊断、优化分析能力。
 
 [MindStudio-Probe](https://gitcode.com/Ascend/msprobe)
