@@ -45,6 +45,7 @@ class DataCollector:
         self.params_grad_record = {}
         self.optimizer_status = ""
         self.optimizer_status_first_start = {Const.OPTIMIZER: True, Const.CLIP_GRAD: True}
+        self.current_pid = os.getpid()
         atexit.register(self.write_json_at_exit)
 
     @property
@@ -83,6 +84,8 @@ class DataCollector:
         self.data_writer.write_json()
 
     def write_json_at_exit(self):
+        if self.current_pid != os.getpid():
+            return
         if self.config.async_dump and self.config.task == Const.TENSOR:
             self.data_processor.dump_async_data()
         self.data_writer.write_json()
