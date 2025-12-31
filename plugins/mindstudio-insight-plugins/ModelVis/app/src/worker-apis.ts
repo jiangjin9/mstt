@@ -95,8 +95,8 @@ export const workerToggleTheme = (theme: Theme): void =>
  * Need to explore a solution to better display the search results.
  * Users don't expect to see thousands of results for any random input.
  */
-export const workerSearch = (query: string): void =>
-    WebWorker.postMessage({ type: 'search', query });
+export const workerSearch = (query: string, isFuzzySearch: boolean = true): void =>
+    WebWorker.postMessage({ type: 'search', query,  isFuzzySearch});
 
 export const workerHitTest = (clientX: number, clientY: number): void =>
     WebWorker.postMessage({ type: 'hit-test', clientX, clientY });

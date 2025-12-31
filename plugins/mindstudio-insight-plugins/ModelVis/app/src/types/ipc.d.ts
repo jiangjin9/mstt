@@ -46,6 +46,7 @@ type NewProjectPayload = {
 type SearchPayload = {
     type: 'search'
     query: string
+    isFuzzySearch: boolean
 }
 
 type HitTestPayload = {

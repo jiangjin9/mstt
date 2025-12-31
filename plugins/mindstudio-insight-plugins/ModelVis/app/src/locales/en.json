@@ -1,6 +1,7 @@
 {
     "search": "Search",
     "searchNodeEdge": "Search for nodes and edges",
+    "fuzzySearch": "Fuzzy Search",
     "parseAndTransfer": "parse + transfer cost {time}ms",
     "control": {
         "showMinimap": "ShowMinimap",

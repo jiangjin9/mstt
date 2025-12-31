@@ -5,7 +5,7 @@
 const FallbackThreshold = 0.6;
 const MismatchPenalty = 0.8;
 
-export class FuzzySearch<T> {
+export class SearchEngine<T> {
     #collection: T[] = [];
     readonly #keys: (keyof T)[];
     readonly #threshold: number;
@@ -19,7 +19,11 @@ export class FuzzySearch<T> {
         this.#collection = collection;
     }
 
-    search(query: string): T[] {
+    search(query: string, isFuzzySearch: boolean = true): T[] {
+        return isFuzzySearch ? this.fuzzySearch(query) : this.exactSearch(query);
+    }
+
+    fuzzySearch(query: string): T[] {
         if (!query) {
             return [];
         }
@@ -48,13 +52,35 @@ export class FuzzySearch<T> {
         return ret.sort((lhs, rhs) => rhs.score - lhs.score).map(res => res.item);
     }
 
+    exactSearch(query: string): T[] {
+        if (query.length < 1) {
+            return [];
+        }
+
+        const normalizedQuery = query.toLowerCase();
+        const ret: T[] = [];
+
+        for (const item of this.#collection) {
+
+            for (const key of this.#keys) {
+                const text = <string>item[key];
+                if (text.toLowerCase().includes(normalizedQuery)) {
+                    ret.push(item);
+                    break;
+                }
+            }
+        }
+
+        return ret;
+    }
+
     private calcScore(text: string, query: string): number {
         if (text === query) {
             return 1;
         }
 
         const qlen = query.length;
-        if (qlen == 0) {
+        if (qlen === 0) {
             return 0;
         }
         let queryIndex = 0;
