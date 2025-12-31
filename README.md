@@ -10,7 +10,7 @@
 构建昇腾全场景性能调优基础能力，支持采集CANN和NPU性能数据，提升昇腾设备性能调优效率
 
 [MindStudio-Profiler-Analyze](https://gitcode.com/Ascend/msprof-analyze)
-昇腾亲和的性能数据采集接口，提供CANN和NPU性能数据采集能力，实现昇腾在线性能数据采集基础能力
+昇腾性能分析工具，基于采集的性能数据进行分析，提供昇腾设备性能瓶颈快速识别能力
 
 [MindStudio-MemScope](https://gitcode.com/Ascend/msmemscope)
 针对昇腾显存调试调优场景的专用工具，提供整网级多维度显存数据采集、自动诊断、优化分析能力。
