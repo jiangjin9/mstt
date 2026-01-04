@@ -4,3 +4,6 @@
 [submodule "msprobe"]
 	path = msprobe
 	url = https://gitcode.com/Ascend/msprobe
+[submodule "msmemscope"]
+	path = msmemscope
+	url = https://gitcode.com/Ascend/msmemscope
