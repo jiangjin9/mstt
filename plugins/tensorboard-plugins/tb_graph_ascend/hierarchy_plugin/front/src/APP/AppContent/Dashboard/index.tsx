@@ -85,7 +85,6 @@ const Dashboard = () => {
         const progressValue = data.done ? 1 : data.progress / 100.0;
         const size = formatBytes(data.size);
         const read = formatBytes(data.read);
-        // ✅ 使用 t() + 插值
         const info = t('dashboard.loading.fileProgress', {
           size,
           read,

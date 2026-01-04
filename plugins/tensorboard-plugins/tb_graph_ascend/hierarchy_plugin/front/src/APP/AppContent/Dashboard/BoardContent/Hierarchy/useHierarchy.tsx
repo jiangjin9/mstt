@@ -480,6 +480,7 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
       } else {
         const contextMenuItems: MenuProps['items'] = [];
         const selectedNode = target.getAttribute('name') || '';
+        const lang = useGraphStore.getState().currentLang;
         if (graphType !== 'Single') {
           contextMenuItems.push({
             label: (
@@ -490,7 +491,7 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
                 }}
                 icon={<AimOutlined />}
               >
-                {t('expand_matched_node')}
+                {lang == 'zh' ? '定位匹配节点' : 'Positioning matched node'}
               </Button>
             ),
             key: EXPAND_MATCHED_NODE,
