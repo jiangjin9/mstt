@@ -1,5 +1,7 @@
 #!/bin/bash
 # install.sh - 安装脚本
+USERNAME=$(id -un)
+USERGROUP=$(id -gn)
 
 # 颜色定义
 RED='\033[0;31m'
@@ -53,10 +55,32 @@ create_install_dir() {
     fi
 }
 
+function convert_install_path() {
+    local _install_path="$1"
+
+    # delete last "/" "/."，并将中间的"/./"替换成"/"
+    _install_path=`echo "${_install_path}" | sed -r "s/((\/)|(\/\.))*$//g" | sed -r "s|/\./|/|g"`
+    if [ -z "${_install_path}" ]; then
+        _install_path="/"
+    fi
+    # covert relative path to absolute path
+    local _prefix=`echo "${_install_path}" | cut -d"/" -f1`
+    if [ ! -z "${_prefix}" ] && [ "~" != "${_prefix}" ]; then
+        _install_path="${run_path}/${_install_path}"
+    fi
+    # covert '~' to home path
+    local _suffix_path=`echo "${_install_path}" | cut -d"~" -f2`
+    if [ "${_suffix_path}" != "${_install_path}" ]; then
+        local _home_path=`eval echo "~" | sed "s/\/*$//g"`
+        _install_path="${_home_path}${_suffix_path}"
+    fi
+    echo "${_install_path}"
+}
+
 # 主安装函数
 main_install() {
     # 设置安装目录
-    INSTALL_DIR=$(default_install_path)
+    INSTALL_DIR=$(get_install_path)
 
     if [[ "$SILENT_MODE" != "true" ]]; then
         echo "========================================="
@@ -77,7 +101,6 @@ main_install() {
     # 复制文件到安装目录
     if [[ "$SUDO_USED" == "true" ]]; then
         sudo cp -r "$PWD"/* "$INSTALL_DIR"/
-        sudo chown -R $(id -u):$(id -g) "$INSTALL_DIR"
     else
         cp -r "$PWD"/* "$INSTALL_DIR"/
     fi
@@ -87,12 +110,20 @@ main_install() {
 }
 
 
-function default_install_path() {
-    local _install_path
-    local _home_path=`eval echo "~"`
-    _home_path=`echo "${_home_path}" | sed "s/\/*$//g"`
-    _install_path="${_home_path}/Ascend"
-    echo "${_install_path}"
+function get_install_path() {
+    if [ -z "${input_install_path}" ]; then
+        local _install_path
+        local _home_path=`eval echo "~"`
+        _home_path=`echo "${_home_path}" | sed "s/\/*$//g"`
+        _install_path="${_home_path}/Ascend"
+    else
+        _install_path="${input_install_path}"
+    fi
+
+    install_path=$(convert_install_path "${_install_path}")
+    create_folder $install_path "${USERNAME}:${USERGROUP}" 750
+
+    echo "${install_path}"
 }
 
 # 主函数
@@ -103,6 +134,71 @@ main() {
     # 清理（makeself 会自动清理临时目录）
     exit 0
 }
+
+
+#参数初始化
+install_file=""
+input_install_path=""
+install_for_all=n
+install_flag=n
+uninstall_flag=n
+upgrade_flag=n
+quiet_flag=n
+version_flag=n
+check_flag=n
+pylocal=y
+force_flag=n
+
+#解析参数
+for arg in "$@"; do
+    case "$arg" in
+    --force)
+        force_flag=y
+        ;;
+    --check)
+        check_flag=y
+        ;;
+    --quiet)
+        quiet_flag=y
+        ;;
+    --install-path=*)
+        input_install_path=`echo "$arg" | cut -d"=" -f2`
+        ;;
+    --install-for-all)
+        install_for_all=y
+        ;;
+    --full)
+        install_flag=y
+        ;;
+    --install)
+        install_flag=y
+        ;;
+    --run)
+        install_flag=y
+        ;;
+    --devel)
+        install_flag=y
+        ;;
+    --uninstall)
+        uninstall_flag=y
+        ;;
+    --upgrade)
+        upgrade_flag=y
+        ;;
+    --version)
+        version_flag=y
+        ;;
+    -*)
+        echo "Unsupported parameters: $arg"
+        ;;
+    *)
+        if [ ! -z "$arg" ]; then
+            echo "Unsupported parameters: $arg"
+        fi
+        break
+        ;;
+    esac
+done
 
 # 执行主函数
 main
