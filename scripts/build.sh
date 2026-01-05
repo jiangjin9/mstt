@@ -25,6 +25,7 @@ RUN_SCRIPT_DIR=${TOP_DIR}/scripts/run_script
 CONF_DIR=${TOP_DIR}/scripts/conf
 FILTER_PARAM_SCRIPT=${CONF_DIR}/help.info
 MAIN_SCRIPT=main.sh
+COMMON_SCRIPT=common.sh
 INSTALL_SCRIPT=install.sh
 UTILS_SCRIPT=utils.sh
 
@@ -54,7 +55,7 @@ function create_temp_dir() {
 
     # run install scripts
     copy_script ${MAIN_SCRIPT} ${temp_dir}
-#    copy_script ${INSTALL_SCRIPT} ${temp_dir}
+    copy_script ${COMMON_SCRIPT} ${temp_dir}
 #    copy_script ${UTILS_SCRIPT} ${temp_dir}
 }
 
@@ -108,7 +109,7 @@ function check_file_exist() {
     check_package ${temp_dir}/ms_fmk_transplt ${PKG_LIMIT_SIZE}
 
     check_package ${temp_dir}/${MAIN_SCRIPT} ${PKG_LIMIT_SIZE}
-#    check_package ${temp_dir}/${INSTALL_SCRIPT} ${PKG_LIMIT_SIZE}
+    check_package ${temp_dir}/${COMMON_SCRIPT} ${PKG_LIMIT_SIZE}
 #    check_package ${temp_dir}/${UTILS_SCRIPT} ${PKG_LIMIT_SIZE}
 }
 
