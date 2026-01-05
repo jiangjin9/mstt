@@ -150,6 +150,8 @@ pylocal=y
 force_flag=n
 
 #解析参数
+shift 2
+
 for arg in "$@"; do
     case "$arg" in
     --force)
