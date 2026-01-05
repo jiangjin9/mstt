@@ -128,6 +128,10 @@ class TrainerMonitorV2:
             async_write=bool(self.config.get("async_write", False)),
         )
         self._writer_closed = False
+        self._optimizer = None
+        self._orig_step = None
+        self._step_patched = False
+        self._patch_optimizer_step = bool(self.config.get("patch_optimizer_step", False))
 
     def start(self, model: Any = None, optimizer: Any = None, **context: Any) -> None:
         """
@@ -143,6 +147,12 @@ class TrainerMonitorV2:
         static_ctx.update(context)
         for mon in self.monitors:
             mon.start(model=model, optimizer=optimizer, **static_ctx)
+        if optimizer is not None:
+            self._optimizer = optimizer
+            if "patch_optimizer_step" not in self.config:
+                self._patch_optimizer_step = True
+        if self._optimizer is not None and self._patch_optimizer_step:
+            self._patch_step_via_optimizer()
 
     def step(self) -> None:
         """
@@ -204,6 +214,7 @@ class TrainerMonitorV2:
             return
         for mon in self.monitors:
             mon.stop()
+        self._restore_optimizer_step()
         self._close_writer()
 
     def _build_monitors(self):
@@ -255,3 +266,30 @@ class TrainerMonitorV2:
             self.writer.close()
         finally:
             self._writer_closed = True
+
+    def _patch_step_via_optimizer(self) -> None:
+        if self._step_patched or self._optimizer is None:
+            return
+        step_fn = getattr(self._optimizer, "step", None)
+        if not callable(step_fn):
+            return
+        self._orig_step = step_fn
+
+        def wrapped_step(*args: Any, **kwargs: Any):
+            out = self._orig_step(*args, **kwargs)
+            try:
+                self.step()
+            except Exception as exc:
+                logger.warning(f"[monitor_v2] Failed to run step from optimizer patch: {exc}")
+            return out
+
+        self._optimizer.step = wrapped_step  # type: ignore[assignment]
+        self._step_patched = True
+
+    def _restore_optimizer_step(self) -> None:
+        if not self._step_patched or self._optimizer is None:
+            return
+        if self._orig_step is not None:
+            self._optimizer.step = self._orig_step  # type: ignore[assignment]
+        self._step_patched = False
+        self._orig_step = None

@@ -19,7 +19,7 @@ from typing import Any, Dict, Iterable, Optional, Tuple
 
 from msprobe.core.common.const import MonitorConst
 from msprobe.core.common.framework_adapter import FmkAdp
-from msprobe.core.common.logger import logger
+from msprobe.core.common.log import logger
 
 
 def iter_model_chunks(model: Any) -> Iterable[Tuple[Any, str]]:
