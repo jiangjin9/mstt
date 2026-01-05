@@ -227,7 +227,7 @@ const bindText: UseGraphType['bindText'] = (container, data) => {
 
 export const calcColorByPrecision = (precisionValue: number, colors: PreProcessDataConfigType['colors']) => {
   if (isNaN(precisionValue)) return BASE_NODE_COLOR;
-  for (const [color, config] of Object.entries(colors)) {
+  for (const [color, config] of Object.entries(colors || {})) {
     if (Array.isArray(config.value)) {
       const [min, max] = config.value;
       const isWithinRange = precisionValue >= min && precisionValue < max;
