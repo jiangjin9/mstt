@@ -23,7 +23,7 @@ mkdir -p "${OUTPUT_DIR}"
 
 RUN_SCRIPT_DIR=${TOP_DIR}/scripts/run_script
 CONF_DIR=${TOP_DIR}/scripts/conf
-FILTER_PARAM_SCRIPT=${CONF_DIR}/help.conf
+FILTER_PARAM_SCRIPT=${CONF_DIR}/help.info
 MAIN_SCRIPT=main.sh
 INSTALL_SCRIPT=install.sh
 UTILS_SCRIPT=utils.sh

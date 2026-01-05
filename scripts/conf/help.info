@@ -1,3 +1,6 @@
-  --install                         Install
-    --install-path=<path>           Install to the specified path
-    --install-for-all               Install for all users
+
+  --full                            Install full mode
+  --install                         Install run mode
+  --run                             Install run mode
+  --install-path=<path>             Install product to specific dir path
+  --install-for-all                 Install for all user
