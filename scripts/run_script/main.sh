@@ -3,6 +3,8 @@
 USERNAME=$(id -un)
 USERGROUP=$(id -gn)
 
+COMMON_SHELL_PATH="common.sh"
+
 # 颜色定义
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -135,7 +137,7 @@ main() {
     exit 0
 }
 
-
+source ${COMMON_SHELL_PATH}
 #参数初始化
 install_file=""
 input_install_path=""
