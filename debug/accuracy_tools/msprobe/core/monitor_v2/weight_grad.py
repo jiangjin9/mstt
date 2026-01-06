@@ -22,7 +22,7 @@ from msprobe.core.common.const import Const, MonitorConst
 from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.common.log import logger
 from msprobe.core.monitor_v2.base import BaseMonitorV2
-from msprobe.core.monitor_v2.utils import build_param2name, get_vpp_stage_from_tag
+from msprobe.core.monitor_v2.utils import build_param2name, get_vpp_stage_from_tag, iter_model_chunks
 
 
 class WeightGradMonitorV2(BaseMonitorV2, ABC):
@@ -233,6 +233,36 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
 
 
 class PyTorchWeightGradMonitorV2(WeightGradMonitorV2):
+    def __init__(self) -> None:
+        super().__init__()
+        self._fsdp_mode: bool = False
+        self._orig_autograd_backward = None
+        self._fsdp_backward_patched: bool = False
+        self._fsdp_micro_step: int = 0
+
+    def start(self, model: Any = None, optimizer: Any = None, **context: Any) -> None:
+        self.set_context(**context)
+        if self._optimizer is not None:
+            return
+        model = model or self._context.get("model")
+        self._fsdp_mode = self._detect_fsdp(model)
+        self._fsdp_micro_step = 0
+        super().start(model=model, optimizer=optimizer, **context)
+        if self._fsdp_mode:
+            self._patch_autograd_backward()
+
+    def stop(self) -> None:
+        self._restore_autograd_backward()
+        self._fsdp_mode = False
+        self._fsdp_micro_step = 0
+        super().stop()
+
+    def _register_pre_grad_hooks(self) -> None:
+        if self._fsdp_mode:
+            self._param_micro_steps.clear()
+            return
+        super()._register_pre_grad_hooks()
+
     def _create_param_hook(self, param: Any, name: str):
         try:
             import torch
@@ -258,6 +288,11 @@ class PyTorchWeightGradMonitorV2(WeightGradMonitorV2):
             grad = getattr(param, "grad", None)
         if grad is None:
             return None
+        if grad.__class__.__name__ == "DTensor":
+            try:
+                grad = grad.to_local()
+            except Exception as exc:
+                logger.warning(f"[monitor_v2] Failed to convert DTensor grad to local: {exc}")
         try:
             from msprobe.pytorch.common.utils import is_float8_tensor
 
@@ -274,6 +309,96 @@ class PyTorchWeightGradMonitorV2(WeightGradMonitorV2):
         from msprobe.pytorch.monitor.module_metric import get_metrics
 
         return get_metrics(self._ops, tag2tensor, self._eps, {})
+
+    def _detect_fsdp(self, model: Any) -> bool:
+        if model is None:
+            return False
+        try:
+            from torch.distributed.fsdp import FullyShardedDataParallel as FSDP  # type: ignore[import]
+        except Exception:
+            FSDP = None
+        for chunk, _prefix in iter_model_chunks(model):
+            if FSDP is not None and isinstance(chunk, FSDP):
+                if getattr(chunk, "_use_orig_params", False):
+                    return True
+            try:
+                for _param_name, param in chunk.named_parameters():
+                    if param.__class__.__name__ == "DTensor":
+                        return True
+            except Exception:
+                continue
+        return False
+
+    def _patch_autograd_backward(self) -> None:
+        if self._fsdp_backward_patched:
+            return
+        try:
+            import torch.autograd as _autograd
+        except Exception:
+            logger.warning("[monitor_v2] Failed to import torch.autograd, skipping FSDP grad patch.")
+            return
+
+        orig = getattr(_autograd, "backward", None)
+        if orig is None:
+            return
+
+        def wrapped_backward(*args: Any, **kwargs: Any):
+            out = orig(*args, **kwargs)
+            self._capture_fsdp_pre_grads()
+            return out
+
+        self._orig_autograd_backward = orig
+        _autograd.backward = wrapped_backward
+        self._fsdp_backward_patched = True
+
+    def _restore_autograd_backward(self) -> None:
+        if not self._fsdp_backward_patched or self._orig_autograd_backward is None:
+            self._fsdp_backward_patched = False
+            self._orig_autograd_backward = None
+            return
+        try:
+            import torch.autograd as _autograd
+
+            _autograd.backward = self._orig_autograd_backward
+        except Exception as exc:
+            logger.warning(f"[monitor_v2] Failed to restore torch.autograd.backward: {exc}")
+        self._fsdp_backward_patched = False
+        self._orig_autograd_backward = None
+
+    def _capture_fsdp_pre_grads(self) -> None:
+        if self._model is None:
+            return
+        current_idx = self._fsdp_micro_step + 1
+        self._fsdp_micro_step = current_idx
+
+        tag2tensor: Dict[str, Any] = {}
+        tag2micro: Dict[str, int] = {}
+        should_record = True
+        if self.monitor_mbs_grad:
+            micro_step_val = current_idx
+        else:
+            micro_step_val = self._micro_batch_number
+            if self._micro_batch_number > 0 and current_idx < self._micro_batch_number:
+                should_record = False
+
+        if should_record:
+            for param, name in self._param2name.items():
+                if not getattr(param, "requires_grad", True):
+                    continue
+                grad = self._fetch_param_grad(param)
+                if grad is None or not FmkAdp.is_tensor(grad):
+                    continue
+                clean_name = name.replace("_fsdp_wrapped_module.", "")
+                if self.monitor_mbs_grad:
+                    clean_name = f"{clean_name}{MonitorConst.NAME_SEP}{current_idx}"
+                tag = f"{clean_name}.pre_grad.0"
+                tag2tensor[tag] = grad
+                tag2micro[tag] = micro_step_val
+
+            self._record_grad_dict("pre_grad", tag2tensor, tag2micro)
+
+        if self._micro_batch_number > 0 and current_idx >= self._micro_batch_number:
+            self._fsdp_micro_step = 0
 
 
 class MindSporeWeightGradMonitorV2(WeightGradMonitorV2):
