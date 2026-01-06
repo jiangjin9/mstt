@@ -28,7 +28,7 @@ class CSVWriterV2:
     Minimal CSV writer for monitor_v2.
 
     - Each rank gets its own directory: <out_dir>/rank_<rank>/
-    - Each monitor writes to <slug>.csv
+    - Each monitor writes to <slug>_step<start>-<end>.csv
     - Row structure: step plus dynamic fields from rows (no ts/monitor/rank).
     """
 
@@ -66,7 +66,9 @@ class CSVWriterV2:
         monitor_name = monitor_data.get("monitor", "monitor")
         slug = monitor_data.get("slug", monitor_name)
         step = monitor_data.get("step", "unknown")
-        csv_path = os.path.join(self.rank_dir, f"{slug}.csv")
+        interval = self._safe_int(monitor_data.get("step_interval", 1), default=1)
+        start_step = self._safe_int(monitor_data.get("start_step", 0), default=0)
+        csv_path = self._resolve_csv_path(slug, step, interval, start_step)
 
         base_fields = ["vpp_stage", "step"]
         row_keys: List[str] = []
@@ -95,6 +97,27 @@ class CSVWriterV2:
                 writer.writerow(out)
 
         return csv_path
+
+    @staticmethod
+    def _safe_int(value: Any, default: int = 0) -> int:
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return default
+
+    def _resolve_csv_path(self, slug: str, step: Any, interval: int, start_step: int) -> str:
+        try:
+            step_val = int(step)
+        except (TypeError, ValueError):
+            return os.path.join(self.rank_dir, f"{slug}.csv")
+        interval = max(interval, 1)
+        relative = step_val - start_step
+        if relative < 0:
+            start = step_val
+        else:
+            start = start_step + (relative // interval) * interval
+        end = start + interval - 1
+        return os.path.join(self.rank_dir, f"{slug}_step{start}-{end}.csv")
 
     def _flatten_rows(self, rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         stat_ops: List[str] = []
