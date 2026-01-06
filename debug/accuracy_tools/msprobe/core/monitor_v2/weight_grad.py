@@ -110,7 +110,7 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
         tag_name = name
         should_record = True
         if self.monitor_mbs_grad:
-            tag_name = f"{name}{MonitorConst.NAME_SEP}{current_idx}"
+            tag_name = name
         elif self._micro_batch_number > 0 and current_idx < self._micro_batch_number:
             should_record = False
 
@@ -389,8 +389,6 @@ class PyTorchWeightGradMonitorV2(WeightGradMonitorV2):
                 if grad is None or not FmkAdp.is_tensor(grad):
                     continue
                 clean_name = name.replace("_fsdp_wrapped_module.", "")
-                if self.monitor_mbs_grad:
-                    clean_name = f"{clean_name}{MonitorConst.NAME_SEP}{current_idx}"
                 tag = clean_name
                 tag2tensor[tag] = grad
                 tag2micro[tag] = micro_step_val
