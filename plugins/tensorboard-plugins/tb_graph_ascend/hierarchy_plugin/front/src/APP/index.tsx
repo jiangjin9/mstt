@@ -46,8 +46,10 @@ const App = () => {
   useEffect(() => {
     if (i18n.language === 'zh') {
       dayjs.locale('zh-cn');
+      setCurrentLang('zh');
     } else {
       dayjs.locale('en');
+      setCurrentLang('en');
     }
   }, [i18n.language]);
 
@@ -85,8 +87,8 @@ const App = () => {
         token: themeToken,
         cssVar: true,
         components: {
-          Segmented: { algorithm: true }
-        }
+          Segmented: { algorithm: true },
+        },
       }}
     >
       {contextHolder}

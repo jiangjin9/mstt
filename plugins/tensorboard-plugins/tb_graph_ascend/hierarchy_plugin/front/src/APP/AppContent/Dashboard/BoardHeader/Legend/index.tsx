@@ -43,7 +43,7 @@ const Legend = () => {
       </div>
       <div className="legend-item">
         <svg className="fusion-node">
-          <rect width="30" height="16" rx="8" ry="8" x="0" y="0" />
+          <rect width="30" height="15" rx="8" ry="8" x="0" y="0" />
         </svg>
         <Text className="legend-item-value">{t('legend.multiCollection')}</Text>
         <Tooltip placement="right" title={t('tooltip.fusionNode')}>

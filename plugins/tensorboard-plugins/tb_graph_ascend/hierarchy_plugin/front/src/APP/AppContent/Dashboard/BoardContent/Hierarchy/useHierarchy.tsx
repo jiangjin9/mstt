@@ -20,7 +20,6 @@ import { isEmpty, throttle } from 'lodash';
 import {
   BENCH_PREFIX,
   DATA_COMMUNICATION,
-  DATA_COMMUNICATION_TYPE,
   EXPAND_MATCHED_NODE,
   GRAPH_TYPE,
   initTransform,
@@ -39,7 +38,7 @@ import useGraphStore from '../../../../../store/useGraphStore';
 import { Button, Menu, Tag, type MenuProps } from 'antd';
 import { AimOutlined, NodeExpandOutlined, ShareAltOutlined, NodeCollapseOutlined } from '@ant-design/icons';
 import { calcColorByPrecision, renderGraph } from './useRenderGraph';
-import { useTranslation } from 'react-i18next';
+import { resources } from '../../../../../common/i18n';
 
 const DATA_COMMUNICATION_ICON = {
   send: <NodeExpandOutlined />,
@@ -54,9 +53,7 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
   const cleanEventListener = useRef<() => void>(undefined);
   const hierarchyObjectRef = useRef<HierarchyObjectType>({});
   const rootNameRef = useRef<string>('');
-
   // 从全局 store 获取必要状态
-  const { t } = useTranslation();
   const colors = useGraphStore((state) => state.colors);
   const messageApi = useGraphStore((state) => state.messageApi);
   const selectedNode = useGraphStore((state) => state.selectedNode);
@@ -475,12 +472,14 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
       event.preventDefault();
       const target = event.target as HTMLElement;
       // 图外点击，不显示右键菜单
+      const lang = useGraphStore.getState().currentLang;
+      const translation = resources[lang].translation;
       if (target.tagName.toLowerCase() !== 'rect' && target.tagName.toLowerCase() !== 'text') {
         event.stopPropagation();
       } else {
         const contextMenuItems: MenuProps['items'] = [];
         const selectedNode = target.getAttribute('name') || '';
-        const lang = useGraphStore.getState().currentLang;
+
         if (graphType !== 'Single') {
           contextMenuItems.push({
             label: (
@@ -491,7 +490,7 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
                 }}
                 icon={<AimOutlined />}
               >
-                {lang == 'zh' ? '定位匹配节点' : 'Positioning matched node'}
+                {translation.positionMatchNode}
               </Button>
             ),
             key: EXPAND_MATCHED_NODE,
@@ -512,7 +511,7 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
             const communicateNodeName = communicateNode?.[1]; // 通信节点名称
             const prefix = PREFIX_MAP[graphType];
             const communicateNodeLabel = `${prefix}${communicateNodeName}`;
-            const { colors } = useGraphStore.getState(); // 从事不要用外层的color，闭包会导致拿不到最新的数据
+            const { colors } = useGraphStore.getState(); // 不要用外层的color，闭包会导致拿不到最新的数据
             const communicateNodePrecisionColor = calcColorByPrecision(precision_index, colors);
             return {
               key: `${rankId}-${communicateNodeLabel}`,
@@ -524,11 +523,12 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
               ),
             };
           });
+          const dataCommunication = translation.dataCommunication;
           const options: Required<MenuProps>['items'] = [
             {
               key: communicationsType,
               icon: DATA_COMMUNICATION_ICON[communicationsType],
-              label: DATA_COMMUNICATION_TYPE[communicationsType],
+              label: dataCommunication[communicationsType],
               children,
             },
           ];
@@ -567,6 +567,10 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
       }
     }
   };
+
+  useEffect(() => {
+    renderGraph(hierarchyObjectRef.current, selectedNode, transform, containerRef.current, graphType, colors);
+  }, [transform]);
 
   // 自动重绘
   useEffect(() => {
