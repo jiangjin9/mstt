@@ -21,7 +21,6 @@ from msprobe.core.monitor_v2.module import (
     MindSporeModuleMonitorV2,
     PyTorchModuleMonitorV2,
 )
-from msprobe.core.monitor_v2.fsdp import PyTorchFSDPGradMonitorV2
 from msprobe.core.monitor_v2.cc import PyTorchCCMonitorV2, MindSporeCCMonitorV2
 from msprobe.core.monitor_v2.optimizer import (
     MindSporeOptimizerMonitorV2,
@@ -45,7 +44,6 @@ class MonitorFactory:
             "module": PyTorchModuleMonitorV2,
             "weight_grad": PyTorchWeightGradMonitorV2,
             "optimizer": PyTorchOptimizerMonitorV2,
-            "fsdp_grad": PyTorchFSDPGradMonitorV2,
             "cc": PyTorchCCMonitorV2,
         },
         "mindspore": {
