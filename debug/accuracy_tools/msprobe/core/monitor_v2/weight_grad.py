@@ -165,7 +165,7 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
             grad = self._fetch_param_grad(param)
             if grad is None or not FmkAdp.is_tensor(grad):
                 continue
-            tag = f"{name}.{kind}.0"
+            tag = f"{name}.0"
             tag2tensor[tag] = grad
             tag2micro[tag] = micro_step_val
         self._record_grad_dict(kind, tag2tensor, tag2micro)
@@ -191,7 +191,7 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
     def _record_grad(self, kind: str, name: str, grad: Any, micro_step: Optional[int] = None) -> None:
         if grad is None or not FmkAdp.is_tensor(grad):
             return
-        tag = f"{name}.{kind}.0"
+        tag = f"{name}.0"
         micro_map = {tag: micro_step} if micro_step is not None else None
         self._record_grad_dict(kind, {tag: grad}, micro_map)
 
@@ -391,7 +391,7 @@ class PyTorchWeightGradMonitorV2(WeightGradMonitorV2):
                 clean_name = name.replace("_fsdp_wrapped_module.", "")
                 if self.monitor_mbs_grad:
                     clean_name = f"{clean_name}{MonitorConst.NAME_SEP}{current_idx}"
-                tag = f"{clean_name}.pre_grad.0"
+                tag = f"{clean_name}.0"
                 tag2tensor[tag] = grad
                 tag2micro[tag] = micro_step_val
 
