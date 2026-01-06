@@ -39,33 +39,70 @@ MindStudio Training Tools（msTT，MindStudio训练工具链）聚焦您在模�
 
 ![training_process](docs/zh/figures/training_process.png)
 
+## 目录结构
+
+关键目录如下。
+
+```
+├── debug	         // msProbe精度调试工具源码目录(历史版本)
+├── docs		     // 文档目录
+├── msfmktransplt	 // msfmktransplt分析迁移工具源码目录
+├── msmoniter		 // msMonitor在线监控工具源码目录
+├── profiler		 // 性能工具源码目录(历史版本)
+├── msinsight	     // msInsight可视化调优工具源码目录
+├── msmemscope	     // msMemScope内存检测工具源码目录
+├── msprobe	         // msProbe精度调试工具源码目录
+└── README.md	     // 整体仓代码说明
+```
+
 ## 功能介绍
+
+### 分析迁移工具
+
+[MindStudio Analysis and Migration Tool（msfmktransplt，MindStudio分析迁移工具）](https://gitcode.com/Ascend/mstt/tree/master/msfmktransplt)
+
+PyTorch训练脚本一键式迁移至昇腾NPU的功能，开发者可做到少量代码修改或零代码完成迁移。
 
 ### 精度工具
 
-[MindStudio Probe（msprobe，MindStudio 精度调试工具）](https://gitcode.com/Ascend/mstt/tree/master/debug/accuracy_tools/msprobe)。
+[MindStudio Probe（msProbe，MindStudio精度调试工具）](https://gitcode.com/Ascend/msprobe)
 
 基于采集的精度数据进行分析，识别AI作业中的精度问题。
 
 ### 性能工具
 
-- [msprof-analyze（MindStudio Profiler Analyze 性能分析工具）](https://gitcode.com/Ascend/mstt/tree/master/profiler/msprof_analyze)
+- [MindStudio Profiler（msProf，MindStudio模型调优工具）](https://gitcode.com/Ascend/msprof)
+
+  构建昇腾全场景性能调优基础能力，支持采集CANN和NPU性能数据，提升昇腾设备性能调优效率。
+
+- [MindStudio Profiler Analyze（msprof-analyze，MindStudio性能分析工具）](https://gitcode.com/Ascend/msprof-analyze)
 
   基于采集的性能数据进行分析，识别AI作业中的性能瓶颈。
 
+- [msMemScope（MindStudio内存检测工具）](https://gitcode.com/Ascend/msmemscope)
+
+  针对昇腾显存调试调优场景的专用工具，提供整网级多维度显存数据采集、自动诊断、优化分析能力。
+
+- [MindStudio Monitor（msMonitor，MindStudio一站式在线监控工具）](https://gitcode.com/Ascend/msmonitor)
+
+  一站式在线监控工具，支持落盘和在线性能数据采集，提供集群场景性能监测及定位能力。
+  
 - [bind_core](https://gitcode.com/Ascend/mstt/tree/master/profiler/affinity_cpu_bind)
 
   绑核脚本，支持非侵入修改工程代码，实现一键式绑核功能。
 
-- [msMonitor](https://gitcode.com/Ascend/mstt/tree/master/msmonitor)
+### 可视化工具
 
-  MindStudio一站式在线监控工具。
+- [MindStudio Insight](https://gitcode.com/Ascend/msinsight)
 
-### Tensorboard
+  支持系统级、算子级、服务化等多场景多维度性能分析，深度剖析性能数据，帮助开发者完成性能诊断。
 
-Tensorboard支持模型结构进行分级可视化展示的插件tb-graph-ascend，具体请参见[tb_graph_ascend](plugins/tensorboard-plugins/tb_graph_ascend)。
+- [Tensorboard](plugins/tensorboard-plugins)
 
-可将模型的层级关系、精度数据进行可视化，并支持将调试模型和标杆模型进行分视图展示和关联比对，方便用户快速定位精度问题。
+  Tensorboard支持模型结构进行分级可视化展示的插件tb-graph-ascend，具体请参见[tb_graph_ascend](plugins/tensorboard-plugins/tb_graph_ascend)。
+
+  可将模型的层级关系、精度数据进行可视化，并支持将调试模型和标杆模型进行分视图展示和关联比对，方便用户快速定位精度问题。
+
 
 
 ## 安全声明
