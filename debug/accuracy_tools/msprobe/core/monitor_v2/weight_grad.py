@@ -116,7 +116,7 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
 
         if should_record:
             micro_step_val = current_idx if self.monitor_mbs_grad else self._micro_batch_number
-            self._record_grad("pre_grad", tag_name, grad, micro_step=micro_step_val)
+            self._record_grad("unreduced", tag_name, grad, micro_step=micro_step_val)
 
         if self._micro_batch_number > 0 and current_idx >= self._micro_batch_number:
             self._param_micro_steps[param] = 0
@@ -140,7 +140,7 @@ class WeightGradMonitorV2(BaseMonitorV2, ABC):
         self._orig_step = self._optimizer.step
 
         def patched_step(*args: Any, **kwargs: Any):
-            self._capture_grads("post_grad")
+            self._capture_grads("reduced")
             return self._orig_step(*args, **kwargs)
 
         self._optimizer.step = patched_step  # type: ignore[assignment]
@@ -393,7 +393,7 @@ class PyTorchWeightGradMonitorV2(WeightGradMonitorV2):
                 tag2tensor[tag] = grad
                 tag2micro[tag] = micro_step_val
 
-            self._record_grad_dict("pre_grad", tag2tensor, tag2micro)
+            self._record_grad_dict("unreduced", tag2tensor, tag2micro)
 
         if self._micro_batch_number > 0 and current_idx >= self._micro_batch_number:
             self._fsdp_micro_step = 0
