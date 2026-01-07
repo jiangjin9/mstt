@@ -163,6 +163,7 @@ class TrainerMonitorV2:
         """
         if not self._is_target_rank():
             return
+        step_val = self.current_step
         self.current_step += 1
 
         # step_interval 语义：每隔多少个 step 写一次。
@@ -204,7 +205,7 @@ class TrainerMonitorV2:
             if "rank" not in out:
                 out["rank"] = self.rank
             if "step" not in out:
-                out["step"] = self.current_step
+                out["step"] = step_val
             if "step_interval" not in out:
                 out["step_interval"] = self.step_interval
             if "step_count_per_record" not in out:
