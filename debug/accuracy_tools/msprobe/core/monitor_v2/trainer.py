@@ -60,7 +60,7 @@ class TrainerMonitorV2:
           "output_dir": "./monitor_v2_out",
           "rank": [0, 1],                # optional, list of ranks to monitor
           "start_step": 0,               # optional, first step to write
-          "step_interval": 1,            # optional, write every N steps
+          "step_interval": 1,            # optional, steps per output file
           "monitors": {
             "module": {
               "enabled": true,
@@ -100,7 +100,7 @@ class TrainerMonitorV2:
             self._target_ranks = set()
 
         # Step control: start_step / stop_step define active window,
-        # step_interval controls how often we write to disk.
+        # step_interval controls how many steps go into one output file.
         self.start_step = int(self.config.get("start_step", 0))
         self.step_interval = int(self.config.get("step_interval", 1))
         # collect_times: 最大采集次数，达到后停止写出；默认大值表示“几乎一直采集”
@@ -113,7 +113,7 @@ class TrainerMonitorV2:
             self.stop_step = int(explicit_stop)
         else:
             # start_step + collect_times * interval 对齐“采集次数”语义
-            self.stop_step = self.start_step + self.collect_times * max(self.step_interval, 1)
+            self.stop_step = self.start_step + self.collect_times
         self.current_step = 0
         self._collected_steps = 0
         self.output_dir = self.config.get("output_dir", "./")
@@ -162,8 +162,7 @@ class TrainerMonitorV2:
             return
         self.current_step += 1
 
-        # step_interval 语义：每隔多少个 step 写一次磁盘。
-        # 这里只控制“写出”，各个 monitor 仍然可以在 collect 中按 step 聚合状态。
+        # step_interval 语义：每多少个 step 写到一个 csv 文件。
         if not self._should_collect_step():
             for mon in self.monitors:
                 collect_fn = getattr(mon, "collect", None)
@@ -202,6 +201,10 @@ class TrainerMonitorV2:
                 out["rank"] = self.rank
             if "step" not in out:
                 out["step"] = self.current_step
+            if "step_interval" not in out:
+                out["step_interval"] = self.step_interval
+            if "start_step" not in out:
+                out["start_step"] = self.start_step
             self.writer.write_monitor_data(out)
         # 仅在实际写出数据时增加采集次数
         self._collected_steps += 1
@@ -240,7 +243,6 @@ class TrainerMonitorV2:
         """
         Global step filter for monitor_v2:
         - Only write when start_step <= step < stop_step
-        - And (step - start_step) % step_interval == 0 when interval > 1
         - Respect collect_times: stop after N successful writes
         """
         if self.collect_times > 0 and self._collected_steps >= self.collect_times:
@@ -248,9 +250,7 @@ class TrainerMonitorV2:
         step = self.current_step
         if not (self.start_step <= step < self.stop_step):
             return False
-        if self.step_interval <= 1:
-            return True
-        return (step - self.start_step) % self.step_interval == 0
+        return True
 
     def _is_target_rank(self) -> bool:
         """
