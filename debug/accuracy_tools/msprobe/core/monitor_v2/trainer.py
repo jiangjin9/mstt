@@ -163,7 +163,7 @@ class TrainerMonitorV2:
         """
         if not self._is_target_rank():
             return
-        self.current_step += 1
+        step_val = self.current_step
 
         # step_interval 语义：每隔多少个 step 写一次。
         # step_count_per_record 语义：每多少个 step 写到一个 csv 文件。
@@ -177,6 +177,8 @@ class TrainerMonitorV2:
                 except Exception as exc:
                     # 收集失败不影响训练流程，直接跳过该 monitor
                     logger.warning(f"[monitor_v2] Failed to collect data '{mon.__class__.__name__}': {exc}")
+            self.current_step += 1
+
             return
 
         for mon in self.monitors:
@@ -204,7 +206,7 @@ class TrainerMonitorV2:
             if "rank" not in out:
                 out["rank"] = self.rank
             if "step" not in out:
-                out["step"] = self.current_step
+                out["step"] = step_val
             if "step_interval" not in out:
                 out["step_interval"] = self.step_interval
             if "step_count_per_record" not in out:
@@ -214,6 +216,7 @@ class TrainerMonitorV2:
             self.writer.write_monitor_data(out)
         # 仅在实际写出数据时增加采集次数
         self._collected_steps += 1
+        self.current_step += 1
 
     def stop(self) -> None:
         """
