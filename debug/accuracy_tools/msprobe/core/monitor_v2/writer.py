@@ -66,7 +66,7 @@ class CSVWriterV2:
         monitor_name = monitor_data.get("monitor", "monitor")
         slug = monitor_data.get("slug", monitor_name)
         step = monitor_data.get("step", "unknown")
-        interval = self._safe_int(monitor_data.get("step_interval", 1), default=1)
+        interval = self._safe_int(monitor_data.get("step_count_per_record", 1), default=1)
         start_step = self._safe_int(monitor_data.get("start_step", 0), default=0)
         csv_path = self._resolve_csv_path(slug, step, interval, start_step)
 
