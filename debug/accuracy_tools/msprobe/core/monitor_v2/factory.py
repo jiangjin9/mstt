@@ -26,6 +26,10 @@ from msprobe.core.monitor_v2.optimizer import (
     MindSporeOptimizerMonitorV2,
     PyTorchOptimizerMonitorV2,
 )
+from msprobe.core.monitor_v2.param import (
+    MindSporeParamMonitorV2,
+    PyTorchParamMonitorV2,
+)
 from msprobe.core.monitor_v2.weight_grad import (
     MindSporeWeightGradMonitorV2,
     PyTorchWeightGradMonitorV2,
@@ -44,12 +48,14 @@ class MonitorFactory:
             "module": PyTorchModuleMonitorV2,
             "weight_grad": PyTorchWeightGradMonitorV2,
             "optimizer": PyTorchOptimizerMonitorV2,
+            "param": PyTorchParamMonitorV2,
             "cc": PyTorchCCMonitorV2,
         },
         "mindspore": {
             "module": MindSporeModuleMonitorV2,
             "weight_grad": MindSporeWeightGradMonitorV2,
             "optimizer": MindSporeOptimizerMonitorV2,
+            "param": MindSporeParamMonitorV2,
             "cc": MindSporeCCMonitorV2,
         },
     }
