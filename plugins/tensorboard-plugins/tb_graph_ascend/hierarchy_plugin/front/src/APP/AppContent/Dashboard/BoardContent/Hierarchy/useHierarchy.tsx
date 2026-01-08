@@ -250,6 +250,7 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
       const hierarchyObject = hierarchyObjectRef.current;
       //判断是点击展开，还是同步展开
       const isClickGraph = isEmpty(event.detail?.nodeName);
+
       if (isClickGraph) {
         target = event.target as HTMLElement;
         selectedNode = target.getAttribute('name');
@@ -288,7 +289,6 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
             graphType: graphType,
           },
           bubbles: true, // 允许事件冒泡
-          composed: true, // 允许跨 Shadow DOM 边界
         });
         container.dispatchEvent(changeMatchNodeExpandState);
       }
@@ -298,9 +298,10 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
       event.preventDefault();
     };
     const throttleDoubleClickNodeEvent = throttle(onDoubleClickNodeEvent, 16);
+    container.addEventListener('dblclick', throttleDoubleClickNodeEvent); // 防止双击选中文本
+    graph?.addEventListener('dblclick', onDoubleClickGraphEvent);
     document.addEventListener('changeMatchNodeExpandState', throttleDoubleClickNodeEvent);
-    container.addEventListener('dblclick', throttleDoubleClickNodeEvent);
-    graph?.addEventListener('dblclick', onDoubleClickGraphEvent); // 防止双击选中文本
+
     return () => {
       container.removeEventListener('dblclick', throttleDoubleClickNodeEvent);
       graph?.removeEventListener('dblclick', onDoubleClickGraphEvent);
@@ -568,11 +569,19 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
     }
   };
 
+  // 节点卸载时，清空监听事件，避免内存泄漏
+  useEffect(() => {
+    return () => {
+      cleanEventListener.current?.();
+    };
+  }, []);
+
+  // 监听小视图更新transform，大视图同步更新
   useEffect(() => {
     renderGraph(hierarchyObjectRef.current, selectedNode, transform, containerRef.current, graphType, colors);
   }, [transform]);
 
-  // 自动重绘
+  // 图节点更新，自动重回
   useEffect(() => {
     const hierarchyObject = hierarchyObjectRef.current;
     if (!isEmpty(hierarchyObject)) {
@@ -580,18 +589,18 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
       renderGraph(hierarchyObject, selectedNode, transform, containerRef.current, graphType, colors);
     }
   }, [hierarchyObjectRef.current, colors, selectedNode, graphType]);
-
+  // 高亮匹配节点
   useEffect(() => {
     const hierarchyObject = hierarchyObjectRef.current;
     const hightLightNodeName = hightLightMatchedNode[graphType];
     renderGraph(hierarchyObject, hightLightNodeName || '', transform, containerRef.current, graphType, colors);
   }, [hightLightMatchedNode, graphType]);
 
+  // 切换文件或者目录等，重新加载图
   useEffect(() => {
     if (!currentMetaDir || !currentMetaFile || currentMetaRank == undefined || currentMetaStep === undefined) return;
     setTimeout(() => {
       setTransform(initTransform);
-
       initHierarchy(getCurrentSelection());
       updateTransform(containerRef.current as unknown as HTMLElement, initTransform);
     }, 100); // 延迟初始化，等待s数据加载完成
@@ -604,7 +613,6 @@ export const useHierarchyGraph = (graphType: GRAPH_TYPE) => {
     containerRef,
     contextMenuItems,
     hierarchyObjectRef,
-
     setTransform,
   };
 };
