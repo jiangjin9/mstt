@@ -168,7 +168,7 @@ class TrainerMonitorV2:
 
         # step_interval 语义：每隔多少个 step 写一次。
         # step_count_per_record 语义：每多少个 step 写到一个 csv 文件。
-        if not self._should_collect_step():
+        if not self._should_collect_step(step_val):
             for mon in self.monitors:
                 collect_fn = getattr(mon, "collect", None)
                 if not callable(collect_fn):
@@ -246,7 +246,7 @@ class TrainerMonitorV2:
 
         return monitors
 
-    def _should_collect_step(self) -> bool:
+    def _should_collect_step(self, step: int) -> bool:
         """
         Global step filter for monitor_v2:
         - Only write when start_step <= step < stop_step
@@ -255,7 +255,6 @@ class TrainerMonitorV2:
         """
         if self.collect_times > 0 and self._collected_steps >= self.collect_times:
             return False
-        step = self.current_step
         if not (self.start_step <= step < self.stop_step):
             return False
         if self.step_interval <= 1:
