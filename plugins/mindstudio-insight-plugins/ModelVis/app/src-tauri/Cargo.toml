@@ -17,20 +17,26 @@ crate-type = ["lib", "cdylib", "staticlib"]
 tauri-build = { version = "2.0.5", features = [] }
 build_errors = { path = "../../rust/build_errors" }
 
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "test-util"] }
+
 [dependencies]
 tauri = { version = "2.5.1", features = ["unstable", "devtools"] }
 tauri-plugin-dialog = "2.2.1"
 tauri-plugin-shell = "2.2.1"
+tauri-plugin-log = "2.7.1"
 tokio = { version = "1.45.0", features = ["sync", "macros"] }
+blake3 = "1.6.1"
+chrono = "0.4.39"
 smartstring = { workspace = true }
 ahash = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 anyhow = { workspace = true }
 thiserror = { workspace = true }
+bincode = { workspace = true }
 path_validator = { path = "../../rust/path-validator" }
 csv_parser = { path = "../../rust/csv_parser" }
 parser = { path = "../../rust/parser" }
-layout = { path = "../../rust/layout" }
 fsg = { path = "../../rust/fsg" }
 build_errors = { path = "../../rust/build_errors" }

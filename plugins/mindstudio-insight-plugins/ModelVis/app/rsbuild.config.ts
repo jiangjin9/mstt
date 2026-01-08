@@ -16,13 +16,16 @@
 import { defineConfig } from "@rsbuild/core"
 import { pluginReact } from "@rsbuild/plugin-react"
 import { pluginSvgr } from "@rsbuild/plugin-svgr"
-import pluginJoinCls from "./joinClsPlugin"
 
 export default defineConfig({
-    plugins: [pluginJoinCls(), pluginReact(), pluginSvgr()],
+    plugins: [pluginReact(), pluginSvgr()],
     tools: {
         rspack(_, { addRules }) {
-            addRules([{ test: /\.lottie$/, type: "asset/resource" }])
+            addRules([
+                { test: /\.lottie$/, type: "asset/resource" },
+                { test: /\.wgsl$/, type: 'asset/source', },
+                { test: /\.glsl$/, type: "asset/source" }
+            ])
         },
         postcss: (_, { addPlugins }) => {
             addPlugins(require("@tailwindcss/postcss"))

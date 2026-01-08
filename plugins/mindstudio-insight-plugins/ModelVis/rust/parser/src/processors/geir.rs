@@ -14,12 +14,13 @@
 // limitations under the License.
 
 
-mod geir {
+pub(crate) mod geir {
     include!(concat!(env!("OUT_DIR"), "/geir.rs"));
 }
 
 use anyhow::Result;
 use ahash::{HashMap, HashMapExt};
+use serde::Deserialize;
 use geir::{AttrDef, DataType, ModelDef, TensorDef, TensorDescriptor};
 use smartstring::alias::String;
 
@@ -38,7 +39,7 @@ impl From<ModelDef> for Model {
             let name = String::from(&op.name);
             let op_type = String::from(&op.r#type);
             let mut attributes = HashMap::new();
-            let input = String::from_slice(&op.input_name);
+            let input = String::from_slice(&op.src_name);
             for (name, attr) in &op.attr {
                 if let Some(val) = parse_attr(attr) {
                     attributes.insert(String::from(name), val);
@@ -63,6 +64,7 @@ impl From<ModelDef> for Model {
             edges: vec![],
             parameters,
             subgraphes: HashMap::new(),
+            clusters: HashMap::new(),
         }
     }
 }

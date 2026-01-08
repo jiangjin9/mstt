@@ -16,7 +16,7 @@
 import { useRef } from 'react'
 
 export type ResizerType = {
-    style?: object
+    style?: React.CSSProperties
     callback?: (moveWidthLength: number, moveHeightLength: number) => void
 }
 
@@ -58,5 +58,13 @@ export const Resizer = ({ style, callback }: ResizerType): JSX.Element => {
     };
 
     return <div ref={resizeRef} onMouseDown={handleMouseDown}
-        style={{ position: 'absolute', top: 0, right: -1, width: 3, height: '100%', cursor: 'w-resize', ...style }} />;
+        style={{
+            position: 'absolute',
+            width: 3,
+            height: '100%',
+            cursor: 'w-resize',
+            ...(style?.left !== undefined ? {} : { right: -1 }),
+            ...(style?.bottom !== undefined ? {} : { top: 0 }),
+            ...style,
+        }} />;
 };

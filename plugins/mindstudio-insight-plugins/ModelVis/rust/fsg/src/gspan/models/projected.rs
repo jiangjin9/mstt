@@ -50,4 +50,13 @@ impl<'a> Projected<'a> {
     pub fn to_edges_list(&self) -> Vec<Vec<&Edge>> {
         self.projections.iter().map(|p| p.get_edges()).collect()
     }
+    
+    pub fn to_vertexes_edges_id_list(&self) -> Vec<(FxHashSet<(usize, usize)>, Vec<(usize, usize)>)> {
+        self.projections.iter()
+            .map(|p| (
+                p.get_vertex_names(),
+                p.get_edges().iter().map(|&e| (e.from, e.to)).collect()
+            ))
+            .collect()
+    }
 }

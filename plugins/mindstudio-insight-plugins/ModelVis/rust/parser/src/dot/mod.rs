@@ -13,6 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+pub mod record_field;
 
 use std::{
     fs::File,
@@ -27,7 +28,11 @@ use graphviz_rust::dot_structures::{
 };
 use smartstring::alias::String;
 
-use crate::{AttrValue, Model, Node, StdString, Subgraph};
+use crate::{AttrValue, Model, Node, StdString};
+use crate::dot::record_field::parse_record_label;
+
+static IGNORE_NODE_ATTRS: [&'static str; 7] = ["pos", "fillcolor", "fontcolor", "height", "rects",
+    "style", "width"];
 
 pub fn read_dot(path: &str) -> Result<StdString> {
     let file = File::open(path)?;
@@ -61,7 +66,8 @@ impl DotParsingContext {
             nodes: self.nodes,
             edges: self.edges,
             parameters: self.graph_attributes,
-            subgraphes: self.subgraphs,
+            subgraphes: HashMap::new(),
+            clusters: self.subgraphs,
         }
     }
 
@@ -79,7 +85,6 @@ impl DotParsingContext {
 
     fn process_subgraph(&mut self, sg: &DotSubgraph) -> Result<()> {
         let name = plain_id(&sg.id)?;
-        
         let mut ctx = DotParsingContext::new();
         for stmt in &sg.stmts {
             ctx.process_statement(stmt)?;
@@ -96,22 +101,41 @@ impl DotParsingContext {
     fn process_node(&mut self, n: &DotNode) -> Result<()> {
         let node_id = plain_id(&n.id.0)?;
 
-        let mut op_type = node_id.clone();
+        let op_type: String = if let Some(pos) = node_id.rfind('_') {
+            &node_id[0..pos]
+        } else {
+            &node_id
+        }.to_string().into();
         let mut attributes = HashMap::new();
+        let mut is_record = false;
+        let mut label_raw: String = String::new();
 
         for attr in &n.attributes {
             let key = plain_id(&attr.0)?;
-            if &key == "pos" {
-                return Ok(());
+            if IGNORE_NODE_ATTRS.contains(&key.as_str()) {
+                continue;
             }
-
             let value = plain_id(&attr.1)?;
-
-            if key == "label" {
-                op_type = value.clone();
+            // shape=record 是记录式节点，label 将会是：label="{{Name=a|Age=b}|{Math=c|Physics=d|Chem=e}|Grade=f}"
+            if key == "shape" && value == "record" {
+                is_record = true;
+                continue;
             }
+            if key != "label" {
+                attributes.insert(key, AttrValue::StringLike(value));
+                continue;
+            }
+            label_raw = value;
+        }
 
-            attributes.insert(key, AttrValue::StringLike(value));
+        if is_record {
+            // 解析 label 的值
+            let structured = parse_record_label(label_raw.as_str())?;
+            for kv in structured.into_iter() {
+                attributes.insert(kv.key, AttrValue::StringLike(kv.value));
+            }
+        } else {
+            attributes.insert(String::from("label"), AttrValue::StringLike(label_raw));
         }
 
         let node = Node {
@@ -129,19 +153,34 @@ impl DotParsingContext {
         Ok(())
     }
 
-    fn ensure_node_exists(&mut self, node_id: String) {
-        if !self.nodes.contains_key(&node_id) {
-            let node = Node {
-                name: node_id.clone(),
-                opType: node_id.clone(),
-                input: Vec::new(),
-                output: Vec::new(),
-                attributes: HashMap::new(),
-                tensors: Vec::new(),
-                dynamic: false,
-            };
-            self.nodes.insert(node_id.clone(), node);
+    fn ensure_node_exists(&mut self, node_id: &str) {
+        // 1. 当前图查找
+        if self.nodes.contains_key(node_id) {
+            return;
         }
+
+        // 2. 在子图中查找
+        if self.subgraphs.iter().any(|s| has_node_in_model(s.1, node_id)) {
+            return;
+        }
+
+        // 3. 都没找到，则在当前图中创建
+        let op_type: String = if let Some(pos) = node_id.find('_') {
+            &node_id[0..pos]
+        } else {
+            &node_id
+        }.to_string().into();
+
+        let node = Node {
+            name: node_id.to_string().parse().unwrap(),
+            opType: op_type,
+            input: Vec::new(),
+            output: Vec::new(),
+            attributes: HashMap::new(),
+            tensors: Vec::new(),
+            dynamic: false,
+        };
+        self.nodes.insert(String::from(node_id), node);
     }
 
     fn process_edge(&mut self, e: &DotEdge) -> Result<()> {
@@ -151,8 +190,8 @@ impl DotParsingContext {
                     let src_id = plain_id(&src.0)?;
                     let tgt_id = plain_id(&tgt.0)?;
 
-                    self.ensure_node_exists(src_id.clone());
-                    self.ensure_node_exists(tgt_id.clone());
+                    self.ensure_node_exists(&src_id);
+                    self.ensure_node_exists(&tgt_id);
 
                     self.edges.push((src_id, tgt_id));
 
@@ -169,8 +208,8 @@ impl DotParsingContext {
                         let src_id = plain_id(&src.0)?;
                         let tgt_id = plain_id(&tgt.0)?;
 
-                        self.ensure_node_exists(src_id.clone());
-                        self.ensure_node_exists(tgt_id.clone());
+                        self.ensure_node_exists(&src_id);
+                        self.ensure_node_exists(&tgt_id);
 
                         self.edges.push((src_id, tgt_id));
                     }
@@ -211,22 +250,62 @@ impl DotParsingContext {
         Ok(())
     }
 
+    /// 特殊处理，对于 dot 文件可能有部分 node 存在 subgraph 中
     fn populate_node_connections(&mut self) {
         for (src, tgt) in &self.edges {
-            if let Some(src_node) = self.nodes.get_mut(src) {
+            if let Some(src_node) =
+                Self::find_node_by_key_mut(&mut self.nodes, &mut self.subgraphs, src) {
                 src_node.output.push(tgt.clone());
             }
-            if let Some(tgt_node) = self.nodes.get_mut(tgt) {
+            if let Some(tgt_node) =
+                Self::find_node_by_key_mut(&mut self.nodes, &mut self.subgraphs, tgt) {
                 tgt_node.input.push(src.clone());
             }
         }
     }
+    
+    fn find_node_by_key_mut<'a>(nodes: &'a mut HashMap<String, Node>, 
+                                subgraphs: &'a mut HashMap<String, Model>,
+                                key: &str) -> Option<&'a mut Node> {
+        let n = nodes.get_mut(key);
+        if n.is_some() {
+            return n;
+        }
+        for model in subgraphs.values_mut() {
+            let res = model.find_node_by_key_mut(key);
+            if res.is_some() {
+                return res;
+            }
+        }
+        None
+    }
+}
+
+fn has_node_in_model(model: &Model, node_id: &str) -> bool {
+    let mut queue: Vec<&Model> = vec![model];
+    while queue.len() > 0 {
+        let m = queue.pop().unwrap();
+        if m.nodes.contains_key(node_id) {
+            return true;
+        }
+        for x in m.subgraphes.values() {
+            queue.push(x);
+        }
+    }
+    false
 }
 
 fn plain_id(id: &Id) -> Result<String> {
     match id {
         Id::Plain(p) => Ok(String::from(p)),
-        Id::Escaped(e) => Ok(String::new()),
+        Id::Escaped(s) => {
+            let s = s.trim();
+            if s.starts_with('"') && s.ends_with('"') && s.len() >= 2 {
+                Ok(String::from(&s[1..s.len() - 1]))
+            } else {
+                Ok(String::from(s))
+            }
+        },
         _ => Err(anyhow!(format!("Only Plaint Text id is supported, actual: {id}"))),
     }
 }

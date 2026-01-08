@@ -15,19 +15,24 @@
 
 import { message } from 'antd'
 import { useAtomValue } from 'jotai'
+import { useCallback } from 'react'
 import { langAtom } from "stores"
 
 export const useMessage = () => {
     const language = useAtomValue(langAtom)
-    const error = (err: RequestError) => {
-        const { File = {}, FSG = {}, Anyhow = {} } = err
-        const { message_en = '', message_cn = '', backtrace = undefined } = { ...File, ...FSG, ...Anyhow }
+    const error = useCallback((err: RequestError) => {
+        let errorInfo: ErrorItem = { message_en: '', message_cn: '', code: 0 }
+        for (const obj of Object.values(err)) {
+            errorInfo = { ...errorInfo, ...obj }
+        }
+        const { message_en, message_cn, backtrace } = errorInfo
         const additionalInfo = backtrace === undefined ? '' : `: ${backtrace}`
         const content = `${language.code === 'en' ? message_en : message_cn}${additionalInfo}`
+
         message.error({
             content,
             className: 'dark:text-white dark:[&_div]:!bg-dark-light',
         })
-    }
+    }, [language.code])
     return { error }
 }

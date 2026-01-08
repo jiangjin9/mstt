@@ -86,6 +86,12 @@ class GraphsPlugin(base_plugin.TBPlugin):
             PLUGIN_NAME_RUN_METADATA_WITH_GRAPH,
         )
 
+    def data_plugin_names(self):
+        return (
+            PLUGIN_NAME,
+            PLUGIN_NAME_RUN_METADATA_WITH_GRAPH,
+        )
+
     def frontend_metadata(self):
         return base_plugin.FrontendMetadata(
             es_module_path='/index.js',

@@ -33,8 +33,14 @@ pub struct NodeId {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+pub struct EdgeIdInfo {
+    pub from: String,
+    pub to: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Instance {
     pub node_num: usize,
     pub node_ids: Vec<NodeId>,
-    pub edges: Vec<Edge>,
+    pub edges: Vec<EdgeIdInfo>,
 }

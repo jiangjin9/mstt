@@ -28,12 +28,14 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useRef,
   useState
 } from "react"
 import {
-  modelPathAtom,
+  currentGraphAtom,
   searchResultAtom,
   searchVisibleAtom,
+  useSelectionHistory,
   zoomAtom,
 } from "stores"
 import { workerHighlight, workerSearch } from "worker-apis"
@@ -46,13 +48,15 @@ type NodeProps = {
 const NodeCandidate = ({ node, startAnimation }: NodeProps) => {
   const { id, opType, x, y, width, height } = node
   const zoom = useAtomValue(zoomAtom)
+  const { update } = useSelectionHistory()
 
   const scrollToOp = () => {
     startAnimation({
       x: innerWidth / 2 - (x + width / 2) * zoom,
       y: innerHeight / 2 - (y + height / 2) * zoom
     }, 500)
-    workerHighlight(node)
+    workerHighlight([{ type: "node", data: node }])
+    update(node.id)
   }
 
   return <div
@@ -69,7 +73,7 @@ const NodeCandidate = ({ node, startAnimation }: NodeProps) => {
 
 export const SearchModal = () => {
   const [query, setQuery] = useState("")
-  const path = useAtomValue(modelPathAtom)
+  const currentGraph = useAtomValue(currentGraphAtom)
   const deferredQuery = useDeferredValue(query)
 
   const nodes = useAtomValue(searchResultAtom)
@@ -80,7 +84,7 @@ export const SearchModal = () => {
 
   const close = useCallback(() => setVisible(false), [])
   const ref = useClickOutside<HTMLDivElement>(close)
-
+  const inputRef = useRef<HTMLInputElement>(null)
   const startAnimation = useAnimatedTranslate()
 
   const handleChange = (ev: ChangeEvent<HTMLInputElement>) =>
@@ -93,7 +97,13 @@ export const SearchModal = () => {
 
   useEffect(() => {
     setQuery("")
-  }, [path])
+  }, [currentGraph.paths])
+
+  useEffect(() => {
+    if (visible) {
+      inputRef.current?.focus()
+    }
+  }, [visible])
 
   return <div
     ref={ref}
@@ -106,10 +116,10 @@ export const SearchModal = () => {
   >
     <div className="relative mb-8">
       <input
+        ref={inputRef}
         type="text"
         value={query}
         onChange={handleChange}
-        autoFocus
         placeholder={t("searchNodeEdge")}
         className={joinCls(
           "h-12 w-full pr-3 pl-9 text-sm lg:h-14 lg:pl-12 lg:text-base",

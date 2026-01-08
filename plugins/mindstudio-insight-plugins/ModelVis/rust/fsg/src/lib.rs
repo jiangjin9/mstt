@@ -19,9 +19,9 @@ use crate::{
 };
 use crate::gspan::gspan::GSpan;
 
-fn get_context(model: &Model) -> Context {
+fn get_context(model: &Model, strict_coincide: bool) -> Context {
     let mut ctx = Context::new();
-    ctx.generate_context(model);
+    ctx.generate_context(model, strict_coincide);
     ctx
 }
 
@@ -33,15 +33,15 @@ pub fn fsgs_bin(
 ) -> Result<Vec<JSONResult>> {
     let model = parse_bin(path)?;
 
-    let mut context = get_context(&model);
+    let mut context = get_context(&model, false);
     if !context.is_available() {
         return Ok(vec![]);
     }
-    let graph = Graph::from_model_graph(&model, &mut context, true);
+    let graph = Graph::from_model_graph(&model, &mut context, true, false);
 
     let gspan = GSpan::new(vec![graph], 1, min_inner_support, min_vertices, max_vertices, true);
 
-    let (_, result) = gspan.run();
+    let result = gspan.run();
 
     Ok(result.get_result(&context))
 }
@@ -52,16 +52,17 @@ pub fn fsgs_model(
     min_vertices: usize,
     max_vertices: usize,
 ) -> Result<Vec<JSONResult>> {
-    let mut context = get_context(model);
+
+    let mut context = get_context(model, false);
     if !context.is_available() {
         return Ok(vec![]);
     }
 
-    let graph = Graph::from_model_graph(model, &mut context, true);
+    let graph = Graph::from_model_graph(model, &mut context, true, false);
 
     let gspan = GSpan::new(vec![graph], 1, min_inner_support, min_vertices, max_vertices, true);
 
-    let (_, result) = gspan.run();
+    let result = gspan.run();
 
     Ok(result.get_result(&context))
 }

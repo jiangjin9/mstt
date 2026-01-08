@@ -1,0 +1,14 @@
+# ELK layout 模块错误码
+meta:
+  source_type: LayoutErrorEnum
+  target_variant: Layout
+  start: 3000
+  end: 3999
+
+# 错误定义
+errors:
+  ELKRunFail:
+    code: 3101
+    en: "Run ELK failed."
+    zh: "运行 ELK 程序布局失败。"
+    fields: []

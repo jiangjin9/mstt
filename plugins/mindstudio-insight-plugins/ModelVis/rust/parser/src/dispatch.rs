@@ -15,10 +15,13 @@
 
 use self::FileType::*;
 
-pub(crate) enum FileType {
+pub enum FileType {
     ONNX,
     MindIR,
     GeIR,
+    PBTXT,
+    DOT,
+    OmJson,
     Unsupported,
 }
 
@@ -30,7 +33,27 @@ impl From<&str> for FileType {
             return MindIR;
         } else if value.ends_with(".geir") {
             return GeIR;
+        } else if value.ends_with(".pbtxt") {
+            return PBTXT;
+        } else if value.ends_with(".dot") {
+            return DOT;
+        } else if value.ends_with(".json") {
+            return OmJson;
         }
         Unsupported
+    }
+}
+
+impl FileType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ONNX => "ONNX",
+            MindIR => "MindIR",
+            GeIR => "GeIR",
+            PBTXT => "PBTXT",
+            DOT => "DOT",
+            OmJson => "OmJson",
+            Unsupported => "Unsupported",
+        }
     }
 }

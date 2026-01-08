@@ -5,12 +5,12 @@ use smartstring::alias::String;
 
 use crate::{
     context::Context, gspan::{
-        misc::{is_inner_support_greater, support},
         models::{dfs_code::DFSCode, projected::Projected},
     }, io::output::{Instance, NodeId, Structure}
 };
 use rustc_hash::FxHashSet;
 use serde::{Deserialize, Serialize};
+use crate::output::EdgeIdInfo;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct JSONResult {
@@ -29,7 +29,7 @@ pub struct MaxDFSCodeGraphResult {
     inner_min_sup: usize,
     max_pat_min: usize, // Minimum number of vertices
     max_pat_max: usize, // Maximum number of vertices
-    value: Vec<(DFSCode, Vec<FxHashSet<(usize, usize)>>)>,
+    value: Vec<(DFSCode, Vec<(FxHashSet<(usize, usize)>, Vec<(usize, usize)>)>)>,
 }
 
 impl MaxDFSCodeGraphResult {
@@ -47,48 +47,39 @@ impl MaxDFSCodeGraphResult {
     }
 
     pub fn add_value(&mut self, dfs_code: &DFSCode, projected: &Projected) -> bool {
-        // Check if the pattern is frequent enough, between graphs
-        let sup: usize = support(projected);
-        if sup < self.min_sup {
-            return false;
-        }
-        // Check if the pattern is frequent enough, inner graph
-        if !is_inner_support_greater(projected, self.inner_min_sup) {
-            return false;
-        }
-        // Check if the dfs_code vertices.len in [max_pat_min, max_pat_max]
-        if self.max_pat_max >= self.max_pat_min && dfs_code.count_node() > self.max_pat_max {
-            return false;
-        }
         if self.max_pat_min > 0 && dfs_code.count_node() < self.max_pat_min {
             return false;
         }
-        let item = (dfs_code.clone(), projected.to_vertex_names_list());
-       
+        let item =
+            (dfs_code.clone(), projected.to_vertexes_edges_id_list());
+
         self.value.push(item);
         true
     }
 
     pub fn get_result(&self, ctx: &Context) -> Vec<JSONResult> {
-        self.value
-            .iter()
-            .map(|v| {
+        self.value.iter().enumerate()
+            .map(|(idx, v)| {
                 let mut optype_struct = String::new();
                 if let Some(first) = v.1.iter().next() {
-                    if let Some(graph_id) = first.iter().next().map(|(gid, _)| *gid) {
-                        let g = v.0.to_graph(graph_id, false);
+                    if let Some(graph_id) = first.0.iter().next().map(|(gid, _)| *gid) {
+                        let g = v.0.to_graph(graph_id, true);
                         optype_struct = g.vertices.iter()
                             .map(|v| ctx.opkey_op[&v.label].clone()).collect::<Vec<String>>().join(",").into();
                     }
                 }
                 let instances =
                     v.1.iter()
-                        .map(|set| {
+                        .map(|(set, edges)| {
                             let node_ids = set
                                 .iter()
                                 .map(|p| NodeId { gid: p.0, nid: ctx.key_name[&p.1].clone() })
                                 .collect::<Vec<NodeId>>();
-                            return Instance { node_num: node_ids.len(), node_ids, edges: vec![] };
+                            let edges = edges
+                                .into_iter()
+                                .map(|(from, to)| EdgeIdInfo { from: ctx.key_name[from].clone(), to: ctx.key_name[to].clone() })
+                                .collect();
+                            return Instance { node_num: node_ids.len(), node_ids, edges };
                         })
                         .collect::<Vec<Instance>>();
                 return JSONResult {
@@ -97,10 +88,22 @@ impl MaxDFSCodeGraphResult {
                     inner_min_sup: 0,
                     inner_max_sup: 0,
                     total: instances.len(),
-                    structure: Structure { tid: 0, vertices: vec![], edges: vec![] },
+                    structure: Structure { tid: idx, vertices: vec![], edges: vec![] },
                     instances,
                 };
             })
             .collect::<Vec<JSONResult>>()
+    }
+
+    pub fn get_value_len(&self) -> usize {
+        self.value.len()
+    }
+
+    pub fn get_sum_subgraphs(&self) -> usize {
+        self.value.iter().map(|e| e.1.len()).sum()
+    }
+
+    pub fn merge(&mut self, other: &MaxDFSCodeGraphResult) {
+        self.value.extend(other.value.iter().cloned());
     }
 }

@@ -1,0 +1,17 @@
+<svg width="15" height="15" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+  <!-- 背景圆环 (用于显示轨道) -->
+  <circle cx="24" cy="24" r="20" fill="none" stroke="#e0e0e0" stroke-width="4" />
+
+  <!-- 旋转的弧线 (加载指示器) -->
+  <path d="M24 4 A20 20 0 0 1 44 24" fill="none" stroke="#1890ff" stroke-width="4" stroke-linecap="round">
+    <animateTransform
+      attributeName="transform"
+      attributeType="XML"
+      type="rotate"
+      from="0 24 24"
+      to="360 24 24"
+      dur="1.2s"
+      repeatCount="indefinite"
+    />
+  </path>
+</svg>

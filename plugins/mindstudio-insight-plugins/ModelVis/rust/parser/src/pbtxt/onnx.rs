@@ -58,6 +58,7 @@ fn transform_model(ctx: RecursiveGraphParsingContext) -> Model {
             .into_iter()
             .map(|k| (String::from(k.name), transform_model(*k)))
             .collect(),
+        clusters: HashMap::new(),
     };
 }
 

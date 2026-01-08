@@ -51,6 +51,7 @@ impl From<ModelProto> for Model {
             edges: ctx.edges,
             parameters: ctx.parameters,
             subgraphes: HashMap::new(),
+            clusters: HashMap::new(),
         }
     }
 }
