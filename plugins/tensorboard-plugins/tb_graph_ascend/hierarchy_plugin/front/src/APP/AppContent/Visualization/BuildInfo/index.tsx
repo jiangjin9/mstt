@@ -142,7 +142,6 @@ const BuildInfo = () => {
               <Form.Item name="is_parallel_merge" valuePropName="checked">
                 <Checkbox>{t('checkbox_parallel_merge')}</Checkbox>
               </Form.Item>
-
               {isParallelMerge && (
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <div className={styles.parallelMergeWrapper}>
@@ -186,7 +185,6 @@ const BuildInfo = () => {
                       <Input placeholder={t('placeholder_input')} />
                     </Form.Item>
                   </div>
-
                   {benchPathValue && (
                     <div className={styles.parallelMergeWrapper}>
                       <div className={styles.parallelMergeTitle}>{t('benchmark_side')}</div>
@@ -232,7 +230,6 @@ const BuildInfo = () => {
                   )}
                 </div>
               )}
-
               <div className={styles.subTitle}>{t('more_options')}</div>
               <Form.Item label={t('label_layer_mapping')} name="layer_mapping">
                 <Select allowClear options={layerMappingItems} placeholder={t('placeholder_select')} />

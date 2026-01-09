@@ -15,14 +15,12 @@
  */
 
 import { CURRENT_PAGE } from '../../common/constant';
-
 import Dashboard from './Dashboard';
 import Visualization from './Visualization';
 import useGlobalStore from '../../store/useGlobalStore';
 
 const AppContent = () => {
   const currentPage = useGlobalStore((state) => state.currentPage);
-
   const showContent = () => {
     switch (currentPage) {
       case CURRENT_PAGE.DASHBOARD:

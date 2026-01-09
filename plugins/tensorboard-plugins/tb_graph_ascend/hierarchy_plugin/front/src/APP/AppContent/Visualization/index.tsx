@@ -19,7 +19,6 @@ import { useVisualizedStore } from '../../../store/useVisualizedStore';
 import BuildInfo from './BuildInfo';
 import BuildProcess from './BuildProcess';
 import BuildResult from './BuildResult';
-
 const Visualization = () => {
   const currentBuildStep = useVisualizedStore((state) => state.currentBuildStep);
   const [resultStatus, setResultStatus] = useState(false);

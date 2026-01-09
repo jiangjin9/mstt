@@ -26,7 +26,6 @@ import enUS from 'antd/locale/en_US';
 import zhCN from 'antd/locale/zh_CN';
 import dayjs from 'dayjs';
 import 'dayjs/locale/zh-cn'; // 导入中文 locale
-
 import '../common/i18n';
 import { useTranslation } from 'react-i18next';
 
@@ -37,11 +36,9 @@ const App = () => {
   const { i18n, t } = useTranslation();
   const [modal, contextHolder] = Modal.useModal();
   const { themeType, themeToken, toggleTheme } = useTheme();
-
   const fetchFileInfoList = useGraphStore((store) => store.fetchFileInfoList);
   const fileErrorList = useGraphStore((store) => store.fileErrorList);
   const setCurrentLang = useGraphStore((store) => store.setCurrentLang);
-
   // 同步 dayjs 语言（用于 DatePicker 等组件）
   useEffect(() => {
     if (i18n.language === 'zh') {
@@ -52,10 +49,8 @@ const App = () => {
       setCurrentLang('en');
     }
   }, [i18n.language]);
-
   // 根据当前语言选择 Antd 的 locale
   const antdLocale = i18n.language === 'zh' ? zhCN : enUS;
-
   const toggleLanguage = () => {
     const newLang = i18n.language === 'zh' ? 'en' : 'zh';
     i18n.changeLanguage(newLang);
@@ -64,7 +59,6 @@ const App = () => {
   useEffect(() => {
     fetchFileInfoList(); // fetch metadata when the app is mounted
   }, []);
-
   useEffect(() => {
     if (fileErrorList.length > 0) {
       modal.warning({
@@ -78,7 +72,6 @@ const App = () => {
       });
     }
   }, [fileErrorList]);
-
   return (
     <ConfigProvider
       locale={antdLocale}

@@ -34,9 +34,7 @@ const BuildProcess = (props: BuildProcessProps) => {
   const [modal, contextHolder] = Modal.useModal();
   const convertedGraphArgs = useVisualizedStore((state) => state.convertedGraphArgs);
   const setCurrentBuildStep = useVisualizedStore((state) => state.setCurrentBuildStep);
-
   const [progressValue, setProgressValue] = useState(0);
-
   const handleCancel = () => {
     modal.info({
       title: t('cancel_build_title'),
@@ -58,7 +56,6 @@ const BuildProcess = (props: BuildProcessProps) => {
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
     }
-
     eventSourceRef.current = new EventSource(`getConvertProgress`);
     eventSourceRef.current.onmessage = (e: MessageEvent) => {
       const data = safeJSONParse(e.data);
@@ -80,7 +77,6 @@ const BuildProcess = (props: BuildProcessProps) => {
         setCurrentBuildStep(BUILD_STEP.BUILD_RESULT);
       }
     };
-
     eventSourceRef.current.onerror = () => {
       eventSourceRef.current?.close();
       eventSourceRef.current = null;
