@@ -20,6 +20,7 @@ from typing import Any, Dict, Optional
 from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.common.file_utils import load_json
 from msprobe.core.common.log import logger
+from msprobe.core.monitor.utils import validate_int_arg, validate_step_count_per_record, validate_ranks
 from msprobe.core.monitor_v2.base import BaseMonitorV2
 from msprobe.core.monitor_v2.factory import MonitorFactory
 from msprobe.core.monitor_v2.writer import CSVWriterV2
@@ -96,22 +97,31 @@ class TrainerMonitorV2:
         if isinstance(rank_cfg, int):
             self._target_ranks = {rank_cfg}
         elif isinstance(rank_cfg, list):
-            self._target_ranks = {int(r) for r in rank_cfg}
+            try:
+                validate_ranks(rank_cfg)
+                self._target_ranks = {int(r) for r in rank_cfg}
+            except Exception as exc:
+                logger.warning(f"[monitor_v2] Validate rank list failed: {exc}; fallback to all ranks.")
+                self._target_ranks = set()
         else:
+            logger.warning("[monitor_v2] Rank config should be int or list; fallback to all ranks.")
             self._target_ranks = set()
 
         # Step control: start_step / stop_step define active window,
         # step_interval controls how often we write.
         # step_count_per_record controls how many steps go into one output file.
-        self.start_step = int(self.config.get("start_step", 0))
-        self.step_interval = int(self.config.get("step_interval", 1))
-        self.step_count_per_record = int(self.config.get("step_count_per_record", 1))
+        self.start_step = validate_int_arg(self.config.get("start_step"), "start_step", 0, 0)
+        self.step_interval = validate_int_arg(self.config.get("step_interval"), "step_interval", 1, 1)
+        try:
+            validate_step_count_per_record(self.config.get("step_count_per_record", 1))
+            self.step_count_per_record = int(self.config.get("step_count_per_record", 1))
+        except Exception as exc:
+            logger.warning(f"[monitor_v2] Validate step_count_per_record failed: {exc}; fallback to 1.")
+            self.step_count_per_record = 1
         # collect_times: 最大采集次数，达到后停止写出；默认大值表示“几乎一直采集”
-        self.collect_times = int(self.config.get("collect_times", 100_000_000))
-        if self.collect_times <= 0:
-            self.collect_times = 100_000_000
         # stop_step：优先使用显式配置，其次由 collect_times 推导，最后使用一个极大默认值
-        explicit_stop = self.config.get("stop_step", None)
+        self.collect_times = validate_int_arg(self.config.get("collect_times"), "collect_times", 1, 100_000_000)
+        explicit_stop = validate_int_arg(self.config.get("stop_step"), "stop_step", self.start_step, None)
         if explicit_stop is not None:
             self.stop_step = int(explicit_stop)
         else:
@@ -135,6 +145,7 @@ class TrainerMonitorV2:
         self._orig_step = None
         self._step_patched = False
         self._patch_optimizer_step = bool(self.config.get("patch_optimizer_step", False))
+        self._warned_manual_step_with_optimizer = False
 
     def start(self, model: Any = None, optimizer: Any = None, **context: Any) -> None:
         """
@@ -157,11 +168,20 @@ class TrainerMonitorV2:
         if self._optimizer is not None and self._patch_optimizer_step:
             self._patch_step_via_optimizer()
 
-    def step(self) -> None:
+    def step(self, from_optimizer: bool = False) -> None:
         """
         Increment step counter and collect/write data from monitors.
         """
         if not self._is_target_rank():
+            return
+        if self._patch_optimizer_step and self._optimizer is not None and not from_optimizer:
+            if not self._warned_manual_step_with_optimizer:
+                logger.warning(
+                    "[monitor_v2] step() called manually while optimizer patch is enabled; "
+                    "skip to avoid double increment. Set patch_optimizer_step=false to "
+                    "manage steps manually."
+                )
+                self._warned_manual_step_with_optimizer = True
             return
         step_val = self.current_step
         self.current_step += 1
@@ -228,7 +248,10 @@ class TrainerMonitorV2:
         self._close_writer()
 
     def _build_monitors(self):
-        monitors_cfg = self.config.get("monitors", {}) or {}
+        monitors_cfg = self.config.get("monitors", {})
+        if not isinstance(monitors_cfg, dict):
+            logger.warning("[monitor_v2] Monitors config should be a dict; using empty config.")
+            monitors_cfg = {}
         monitors = []
 
         for name, cfg in monitors_cfg.items():
@@ -287,7 +310,7 @@ class TrainerMonitorV2:
         def wrapped_step(*args: Any, **kwargs: Any):
             out = self._orig_step(*args, **kwargs)
             try:
-                self.step()
+                self.step(from_optimizer=True)
             except Exception as exc:
                 logger.warning(f"[monitor_v2] Failed to run step from optimizer patch: {exc}")
             return out
