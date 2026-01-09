@@ -15,12 +15,14 @@
 
 import csv
 import os
+import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
 from msprobe.core.common.const import Const
 from msprobe.core.common.framework_adapter import FmkAdp
 from msprobe.core.common.file_utils import make_dir
+from msprobe.core.common.log import logger
 
 
 class CSVWriterV2:
@@ -36,6 +38,8 @@ class CSVWriterV2:
         self.out_dir = out_dir
         self.rank = rank
         self.async_write = async_write  # reserved, currently synchronous
+        if self.async_write:
+            logger.warning("[monitor_v2] async_write is not supported yet; falling back to sync writes.")
 
         self.rank_dir = os.path.join(self.out_dir, f"rank_{self.rank}")
         make_dir(self.rank_dir)
@@ -64,7 +68,7 @@ class CSVWriterV2:
             return None
 
         monitor_name = monitor_data.get("monitor", "monitor")
-        slug = monitor_data.get("slug", monitor_name)
+        slug = self._safe_slug(monitor_data.get("slug", monitor_name))
         step = monitor_data.get("step", "unknown")
         interval = self._safe_int(monitor_data.get("step_count_per_record", 1), default=1)
         start_step = self._safe_int(monitor_data.get("start_step", 0), default=0)
@@ -78,15 +82,17 @@ class CSVWriterV2:
                     row_keys.append(k)
         fields = base_fields + row_keys
 
+        file_exists = os.path.exists(csv_path)
         existing = self._known_fields.get(slug)
         if existing:
-            for k in fields:
-                if k not in existing:
-                    existing.append(k)
+            if not file_exists:
+                for k in fields:
+                    if k not in existing:
+                        existing.append(k)
             fields = existing
-        self._known_fields[slug] = fields
+        else:
+            self._known_fields[slug] = fields
 
-        file_exists = os.path.exists(csv_path)
         with open(csv_path, "a", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
             if not file_exists:
@@ -104,6 +110,16 @@ class CSVWriterV2:
             return int(value)
         except (TypeError, ValueError):
             return default
+
+    @staticmethod
+    def _safe_slug(slug: Any) -> str:
+        text = str(slug) if slug is not None else "monitor"
+        text = text.replace(os.sep, "_")
+        if os.altsep:
+            text = text.replace(os.altsep, "_")
+        text = text.replace("..", "_")
+        text = re.sub(r"[^A-Za-z0-9_.-]+", "_", text).strip("._")
+        return text or "monitor"
 
     def _resolve_csv_path(self, slug: str, step: Any, interval: int, start_step: int) -> str:
         try:
@@ -153,7 +169,9 @@ class CSVWriterV2:
             if missing or not tensors:
                 stacked[op] = [float("nan")] * total
                 continue
-            stacked_tensor = self._stack_tensors(tensors).cpu()
+            stacked_tensor = self._stack_tensors(tensors)
+            if FmkAdp.fmk == Const.PT_FRAMEWORK:
+                stacked_tensor = stacked_tensor.cpu()
             numpy_vals = FmkAdp.asnumpy(stacked_tensor).reshape(-1)
             stacked[op] = [float(value) for value in numpy_vals.tolist()]
         return stacked

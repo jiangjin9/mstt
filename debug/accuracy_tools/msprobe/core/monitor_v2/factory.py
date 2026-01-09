@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional, Type
 
+from msprobe.core.common.log import logger
 from msprobe.core.monitor_v2.module import (
     MindSporeModuleMonitorV2,
     PyTorchModuleMonitorV2,
@@ -62,8 +63,13 @@ class MonitorFactory:
 
     @classmethod
     def create(cls, framework: str, name: str) -> Optional[Any]:
-        fwk = cls._REGISTRY.get(framework.lower(), {})
+        fwk = cls._REGISTRY.get(framework.lower())
+        if not fwk:
+            logger.warning(f"[monitor_v2] Unsupported framework '{framework}'.")
+            return None
         mon_cls = fwk.get(name.lower())
+        if mon_cls is None:
+            logger.warning(f"[monitor_v2] Unsupported monitor '{name}' for framework '{framework}'.")
         return mon_cls() if mon_cls else None
 
     @classmethod

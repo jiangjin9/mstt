@@ -18,6 +18,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any, Dict, Iterable, List, Optional
 
+from msprobe.core.common.log import logger
+
 
 class BaseMonitorV2(ABC):
     """
@@ -39,8 +41,6 @@ class BaseMonitorV2(ABC):
         self._rows: List[Dict[str, Any]] = []
 
     def set_config(self, config: Dict[str, Any]) -> None:
-        if not isinstance(config, dict):
-            raise TypeError("Monitor config must be a dictionary.")
         self.config = config
         self._configure_ops(config.get("ops") if isinstance(config, dict) else None)
 
@@ -67,6 +67,19 @@ class BaseMonitorV2(ABC):
         ...
 
     def _configure_ops(self, ops: Optional[Iterable[str]] = None) -> None:
-        requested = list(ops) if isinstance(ops, Iterable) else self.DEFAULT_OPS
+        if ops is None or not isinstance(ops, Iterable):
+            self._ops = list(self.DEFAULT_OPS)
+            return
+        if isinstance(ops, str):
+            requested = [ops]
+        else:
+            requested = list(ops)
+        invalid_ops = [op for op in requested if op not in self.DEFAULT_OPS]
+        if invalid_ops:
+            logger.warning(
+                f"[monitor_v2] Unsupported ops {invalid_ops}; supported: {self.DEFAULT_OPS}."
+            )
         filtered = [op for op in requested if op in self.DEFAULT_OPS]
+        if not filtered:
+            logger.warning("[monitor_v2] No valid ops provided; fallback to default ops.")
         self._ops = filtered if filtered else list(self.DEFAULT_OPS)

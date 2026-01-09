@@ -1,35 +1,20 @@
 """
-monitor_v2: next-generation monitoring core built for unifying
+monitor_v2: next-generation monitoring core for unifying
 PyTorch / MindSpore monitor logic behind a single, clean abstraction.
 
-so that we can:
-  - keep production behaviour stable while iterating;
-  - migrate mature logic from `pytorch/monitor` and `mindspore/monitor`
-    in small, verifiable steps;
-  - enforce clearer layering and better performance constraints.
+Goal:
+  - keep production behavior stable while iterating;
+  - migrate mature logic from existing monitors in small steps;
+  - enforce clearer layering and performance constraints.
 
-High-level structure (to be implemented step by step):
-
+Current structure:
   base.py
     - BaseMonitorV2: minimal shared monitor scaffold.
-
-  framework.py
-    - config loading / framework resolution / monitor registry.
-
+  trainer.py
+    - TrainerMonitorV2: orchestrator for step gating and writer integration.
+  factory.py
+    - MonitorFactory: registry of framework-specific monitor classes.
   writer.py
-    - CSV / TB writers reused or refined from monitor.
-
-  grad_weight.py
-    - GradHookMonitorV2 + {PyTorch, MindSpore}WeightGradMonitorV2
-      built around per-backward (micro-step) hooks.
-
-  optimizer.py + optimizer_backends/*
-    - OptimizerMonitorV2 + framework-specific backends that reuse
-      proven logic from pytorch/monitor.* and mindspore/monitor.*.
-
-Initially we will:
-  1) wire a minimal pipeline (config → TrainerMonitorV2 → module/weight_grad),
-  2) migrate weight-grad behaviour from existing monitors as backend logic,
-  3) expand to optimizer and other monitors once behaviour/perf match.
+    - CSVWriterV2: CSV output for per-step monitor data.
 """
 
