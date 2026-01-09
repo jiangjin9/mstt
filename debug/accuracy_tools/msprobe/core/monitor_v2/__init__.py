@@ -17,4 +17,4 @@ Current structure:
   writer.py
     - CSVWriterV2: CSV output for per-step monitor data.
 """
-
+from trainer import TrainerMonitorV2
