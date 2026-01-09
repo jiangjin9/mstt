@@ -3,6 +3,9 @@
 
 # MindStudio Training Tools
 最新消息
+
+[2026.1.9]：[【变更通知】mstt 仓库协议变更及功能变更通知](https://gitcode.com/wugengjun/mstt/discussions/1)
+
 [2025.12.31]：MindStudio昇腾平台训练工具链全面开源
 涉及代码仓：
 
