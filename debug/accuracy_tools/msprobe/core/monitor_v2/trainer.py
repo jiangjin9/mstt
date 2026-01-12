@@ -93,19 +93,7 @@ class TrainerMonitorV2:
         self.rank = FmkAdp.get_rank_id()
 
         # `rank` in config is a list (or single int) of ranks to monitor.
-        rank_cfg = self.config.get("rank", [])
-        if isinstance(rank_cfg, int):
-            self._target_ranks = {rank_cfg}
-        elif isinstance(rank_cfg, list):
-            try:
-                validate_ranks(rank_cfg)
-                self._target_ranks = {int(r) for r in rank_cfg}
-            except Exception as exc:
-                logger.warning(f"[monitor_v2] Validate rank list failed: {exc}; fallback to all ranks.")
-                self._target_ranks = set()
-        else:
-            logger.warning("[monitor_v2] Rank config should be int or list; fallback to all ranks.")
-            self._target_ranks = set()
+        self._target_ranks = self._parse_target_ranks(self.config.get("rank", []))
 
         # Step control: start_step / stop_step define active window,
         # step_interval controls how often we write.
@@ -135,11 +123,15 @@ class TrainerMonitorV2:
         fmt = str(self.config.get("format", "csv")).strip().lower()
         if fmt != "csv":
             raise ValueError(f"[monitor_v2] Unsupported format '{fmt}', only 'csv' is currently supported.")
-        self.writer = CSVWriterV2(
-            self.output_dir,
-            rank=self.rank,
-            async_write=bool(self.config.get("async_write", False)),
-        )
+        self.writer: Optional[CSVWriterV2]
+        if self._is_target_rank():
+            self.writer = CSVWriterV2(
+                self.output_dir,
+                rank=self.rank,
+                async_write=bool(self.config.get("async_write", False)),
+            )
+        else:
+            self.writer = None
         self._writer_closed = False
         self._optimizer = None
         self._orig_step = None
@@ -212,8 +204,7 @@ class TrainerMonitorV2:
             # responsible for adding common metadata.
             if not isinstance(out, dict):
                 continue
-            rows = out.get("rows") or []
-            if not rows:
+            if not out.get("rows"):
                 continue
             if "slug" not in out:
                 slug = getattr(mon, "slug", None)
@@ -232,7 +223,8 @@ class TrainerMonitorV2:
                 out["step_count_per_record"] = self.step_count_per_record
             if "start_step" not in out:
                 out["start_step"] = self.start_step
-            self.writer.write_monitor_data(out)
+            if self.writer is not None:
+                self.writer.write_monitor_data(out)
         # 仅在实际写出数据时增加采集次数
         self._collected_steps += 1
 
@@ -255,9 +247,7 @@ class TrainerMonitorV2:
         monitors = []
 
         for name, cfg in monitors_cfg.items():
-            if not isinstance(cfg, dict):
-                continue
-            if not cfg.get("enabled", name == "module"):
+            if not isinstance(cfg, dict) or not cfg.get("enabled", name == "module"):
                 continue
             mon = MonitorFactory.create(self.framework, name)
             if mon is None:
@@ -268,6 +258,19 @@ class TrainerMonitorV2:
             monitors.append(mon)
 
         return monitors
+
+    def _parse_target_ranks(self, rank_cfg: Any) -> set[int]:
+        if isinstance(rank_cfg, int):
+            return {rank_cfg}
+        if isinstance(rank_cfg, list):
+            try:
+                validate_ranks(rank_cfg)
+                return {int(r) for r in rank_cfg}
+            except Exception as exc:
+                logger.warning(f"[monitor_v2] Validate rank list failed: {exc}; fallback to all ranks.")
+                return set()
+        logger.warning("[monitor_v2] Rank config should be int or list; fallback to all ranks.")
+        return set()
 
     def _should_collect_step(self, step: int) -> bool:
         """
@@ -292,6 +295,8 @@ class TrainerMonitorV2:
         return not self._target_ranks or self.rank in self._target_ranks
 
     def _close_writer(self) -> None:
+        if self.writer is None:
+            return
         if self._writer_closed:
             return
         try:
