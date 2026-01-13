@@ -114,7 +114,7 @@ main_install() {
 #        cp -r "$PWD"/* "$INSTALL_DIR"/
 #    fi
 
-    copy_file "$PWD"/* "$INSTALL_DIR"/
+    copy_file "$PWD/ms_fmk_transplt" "$INSTALL_DIR/mstt"/
 
     info "安装完成！"
     info "安装目录: $INSTALL_DIR"
@@ -130,7 +130,7 @@ function get_install_path() {
     else
         _install_path="${input_install_path}"
     fi
-    echo "${install_path}"
+    echo "${_install_path}"
 }
 
 # 主函数
