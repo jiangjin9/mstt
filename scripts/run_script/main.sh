@@ -107,13 +107,6 @@ main_install() {
 
     info "正在安装文件..."
 
-    # 复制文件到安装目录
-#    if [[ "$SUDO_USED" == "true" ]]; then
-#        sudo cp -r "$PWD"/* "$INSTALL_DIR"/
-#    else
-#        cp -r "$PWD"/* "$INSTALL_DIR"/
-#    fi
-
     copy_file "$PWD/ms_fmk_transplt" "$INSTALL_DIR/mstt"/
 
     info "安装完成！"
