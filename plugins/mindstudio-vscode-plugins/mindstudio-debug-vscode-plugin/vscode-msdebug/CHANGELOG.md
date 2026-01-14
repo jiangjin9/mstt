@@ -2,6 +2,11 @@
 
 All notable changes to the "MindStudio Debug VSCode Plugin" extension will be documented in this file.
 
+## [v1.0.8] - 2026-01-14
+
+### Added
+- 支持CPU域调试功能
+
 ## [v1.0.7] - 2025-12-08
 
 ### Changed

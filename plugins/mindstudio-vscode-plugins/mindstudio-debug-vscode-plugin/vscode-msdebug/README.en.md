@@ -70,7 +70,7 @@ sha256sum Ascend.MindStudio-Debug-VSCode-Plugin-{version}.vsix # 验证vsix包�
 * 后台命令行离线本地安装
 ```
  - 插件.vsix文件上传linux环境
- - 后台输入命令安装插件文件: code --install-extension /xx_dir/MindStudio-Debug-VSCode-Plugin-1.0.7.vsix
+ - 后台输入命令安装插件文件: code --install-extension /xx_dir/MindStudio-Debug-VSCode-Plugin-1.0.8.vsix
 ```
 4.  点开debug侧边工具栏，若未生成.vscode/launch.json文件，则根据提示点击生成launch.json文件(弹窗中调试器选择MSDebug)
 - 需要注意vscode`当前打开目录`的选择，因为当前目录会影响launch.json文件中`cwd`参数的值。若msdebug的调试参数文件和打断点的源码文件不直接在同一个目录下（比如源码在src目录下，测试用例在test目录下），则建议切换当前目录为共同的父目录下，再创建.vscode/launch.json文件。如果算子可执行文件必须以 `./${excutable_opp}`在当前目录执行（如build_output目录），则`cwd`参数需要设成可执行文件所在父目录的绝对路径。
