@@ -4,8 +4,6 @@
 # MindStudio Training Tools
 ## 最新消息
 
-[2026.1.12]：[mstt 仓库License变更通知](https://gitcode.com/Ascend/mstt/discussions/1)
-
 [2025.12.31]：MindStudio昇腾平台训练工具链全面开源，涉及如下代码仓。
 
 - [MindStudio-Profiler](https://gitcode.com/Ascend/msprof)
@@ -62,6 +60,12 @@ MindStudio Training Tools（MindStudio训练工具链，msTT）聚焦您在模�
 ├── mspti             // MindStudio Profiling Tools Interface工具源码目录
 └── README.md         // 整体仓代码说明
 ```
+
+## 快速入门
+
+msTT工具快速入门当前提供在PyTorch和MindSpore训练场景中，通过一个可执行样例，串联使用分析迁移、精度调试和性能调优流程对应的工具，帮助用户快速上手。
+
+详细介绍请参见《[PyTorch场景msTT工具快速入门](docs/zh/pytorch_mstt_quick_start.md)》和《[MindSpore场景msTT工具快速入门](docs/zh/mindspore_mstt_quick_start.md)》。
 
 ## 功能介绍
 
