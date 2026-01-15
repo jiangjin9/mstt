@@ -182,7 +182,7 @@ export function checkAndPrintPostLoadMessage(envs: any[], logFunc): any {
     let ascendToolkitVersion = '';
     for (const line of configLines) {
         if (line.startsWith('Install_Path_Param')) {
-            const versionRegex = /\/(\w+\.\w+\.\w+)/;
+            const versionRegex = /\/(.+)/;
             ascendToolkitVersion = line.match(versionRegex)[1];
         }
     }
