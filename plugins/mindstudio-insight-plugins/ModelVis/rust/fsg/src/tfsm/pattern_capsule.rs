@@ -69,12 +69,6 @@ pub struct PatternCapsule {
 }
 
 impl PatternCapsule {
-    /// Create a new Pattern Capsule
-    /// 
-    /// # Arguments
-    /// * `pattern_id` - Unique identifier for this pattern
-    /// * `dfs_code` - Canonical DFS code of the pattern
-    /// * `domain_size` - Number of candidate vertices in D(u)
     pub fn new(pattern_id: usize, dfs_code: DFSCode, domain_size: usize) -> Self {
         PatternCapsule {
             pattern_id,
@@ -87,14 +81,12 @@ impl PatternCapsule {
         }
     }
 
-    /// Get the current accumulated Fraction-Score
     pub fn get_fraction_score(&self) -> f64 {
         let bits = self.accumulated_fs.load(Ordering::Acquire);
         f64::from_bits(bits)
     }
 
-    /// Add a fractional contribution to the accumulated score (thread-safe)
-    /// Uses compare-and-swap loop for atomic floating-point addition
+    /// Thread-safe CAS loop for atomic floating-point addition
     pub fn add_fraction_score(&self, delta: f64) {
         loop {
             let current_bits = self.accumulated_fs.load(Ordering::Acquire);
@@ -114,7 +106,6 @@ impl PatternCapsule {
         }
     }
 
-    /// Get next domain index and increment atomically
     /// Returns None if all domain vertices have been assigned
     pub fn next_domain_vertex(&self) -> Option<usize> {
         let idx = self.domain_index.fetch_add(1, Ordering::AcqRel);
@@ -125,28 +116,24 @@ impl PatternCapsule {
         }
     }
 
-    /// Mark a MATCH task as completed, returns true if all tasks done
+    /// Returns true if all tasks done
     pub fn complete_task(&self) -> bool {
         let completed = self.completed_tasks.fetch_add(1, Ordering::AcqRel) + 1;
         completed == self.domain_size
     }
 
-    /// Get current pattern status
     pub fn get_status(&self) -> PatternStatus {
         PatternStatus::from(self.status.load(Ordering::Acquire))
     }
 
-    /// Set pattern status (thread-safe)
     pub fn set_status(&self, status: PatternStatus) {
         self.status.store(status as u8, Ordering::Release);
     }
 
-    /// Check if pattern has enough support (above threshold)
     pub fn is_frequent(&self, threshold: f64) -> bool {
         self.get_fraction_score() >= threshold
     }
 
-    /// Get number of pattern vertices
     pub fn vertex_count(&self) -> usize {
         self.dfs_code.count_node()
     }

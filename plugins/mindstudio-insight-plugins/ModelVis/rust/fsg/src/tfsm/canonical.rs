@@ -23,7 +23,6 @@ impl CanonicalChecker {
         }
     }
 
-    /// Check if the given DFS code is the minimum DFS code for its graph
     pub fn is_min(&self, dfs_code: &mut DFSCode) -> bool {
         if dfs_code.dfs_vec.len() <= 1 {
             return true;

@@ -13,17 +13,7 @@
 use std::collections::HashMap;
 use rustc_hash::FxHashSet;
 
-/// Compute the fractional contribution of a single MATCH result
-/// 
-/// For each embedding found, compute its fractional contribution based on
-/// how many vertices are shared with other embeddings.
-/// 
-/// # Arguments
-/// * `embeddings` - List of embeddings (vertex mappings) found for pattern
-/// * `vertex_usage` - Shared counter of how many times each data vertex is used
-/// 
-/// # Returns
-/// The fractional contribution Δ(v_i, P) for this match
+/// Compute Δ(v_i, P) - fractional contribution based on shared vertices
 pub fn compute_fractional_contribution(
     embeddings: &[Vec<usize>],
     vertex_counts: &HashMap<usize, usize>,
@@ -52,21 +42,10 @@ pub fn compute_fractional_contribution(
     total_contribution
 }
 
-/// Aggregate Fraction-Score from all completed MATCH tasks
-/// 
-/// # Arguments
-/// * `contributions` - List of fractional contributions from each MATCH task
-/// 
-/// # Returns
-/// Total Fraction-Score FS(P)
 pub fn aggregate_fraction_score(contributions: &[f64]) -> f64 {
     contributions.iter().sum()
 }
 
-/// Build vertex usage counts from a set of embeddings
-/// 
-/// Counts how many embeddings each data vertex participates in.
-/// Used to normalize fractional contributions.
 pub fn build_vertex_counts(embeddings: &[Vec<usize>]) -> HashMap<usize, usize> {
     let mut counts = HashMap::new();
     for embedding in embeddings {
@@ -77,8 +56,7 @@ pub fn build_vertex_counts(embeddings: &[Vec<usize>]) -> HashMap<usize, usize> {
     counts
 }
 
-/// Compute MNI-style support (for comparison with gSpan)
-/// Returns the minimum number of images across all pattern vertices
+/// MNI support = min images across pattern vertices (for gSpan comparison)
 pub fn compute_mni_support(embeddings: &[Vec<usize>], pattern_size: usize) -> usize {
     if embeddings.is_empty() || pattern_size == 0 {
         return 0;
@@ -99,17 +77,11 @@ pub fn compute_mni_support(embeddings: &[Vec<usize>], pattern_size: usize) -> us
     vertex_images.iter().map(|set| set.len()).min().unwrap_or(0)
 }
 
-/// Check if Fraction-Score passes threshold (pattern is frequent)
 pub fn is_frequent(fraction_score: f64, threshold: f64) -> bool {
     fraction_score >= threshold
 }
 
-/// Convert MNI threshold to approximate Fraction-Score threshold
-/// Since FS tends to be lower than MNI, we use a scaling factor
 pub fn mni_to_fs_threshold(mni_threshold: usize, _graph_size: usize) -> f64 {
-    // Heuristic: FS threshold ≈ MNI threshold * scaling factor
-    // A pattern with MNI=k typically has FS around k (for non-overlapping embeddings)
-    // For heavily overlapping patterns, FS will be lower
     mni_threshold as f64
 }
 

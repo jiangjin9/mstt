@@ -27,7 +27,6 @@ pub struct PatternResult {
 }
 
 impl TFSMResult {
-    /// Create a new empty result
     pub fn new() -> Self {
         TFSMResult {
             patterns: HashMap::new(),
@@ -35,7 +34,6 @@ impl TFSMResult {
         }
     }
 
-    /// Add a frequent pattern to results
     pub fn add_pattern(&mut self, dfs_code: DFSCode, fraction_score: f64, embeddings: Vec<Vec<usize>>) {
         let embedding_count = embeddings.len();
         self.patterns.insert(self.next_id, PatternResult {
@@ -47,22 +45,18 @@ impl TFSMResult {
         self.next_id += 1;
     }
 
-    /// Get the number of frequent patterns found
     pub fn pattern_count(&self) -> usize {
         self.patterns.len()
     }
 
-    /// Get total number of embeddings across all patterns
     pub fn total_embeddings(&self) -> usize {
         self.patterns.values().map(|p| p.embedding_count).sum()
     }
 
-    /// Get all patterns
     pub fn get_patterns(&self) -> &HashMap<usize, PatternResult> {
         &self.patterns
     }
 
-    /// Convert to JSON result format for API/UI compatibility
     pub fn to_json_results(&self, context: &Context) -> Vec<JSONResult> {
         use rayon::prelude::*;
         
@@ -147,7 +141,6 @@ impl TFSMResult {
         }).collect()
     }
 
-    /// Merge another result into this one
     pub fn merge(&mut self, other: TFSMResult) {
         for (_, pattern) in other.patterns {
             self.add_pattern(pattern.dfs_code, pattern.fraction_score, pattern.embeddings);
