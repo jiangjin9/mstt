@@ -11,7 +11,9 @@ use fsg::{get_context, tfsm::tfsm::TFSM, gspan::models::graph::Graph};
 
 #[test]
 fn test_tfsm_full_benchmark() -> Result<()> {
-    let benchmark_dir = PathBuf::from("C:\\graph\\benchmark_graphs");
+    let benchmark_dir_str = std::env::var("BENCHMARK_GRAPHS_DIR")
+        .expect("BENCHMARK_GRAPHS_DIR environment variable must be set");
+    let benchmark_dir = PathBuf::from(benchmark_dir_str.trim());
     let results_path = PathBuf::from("tfsm_results.md");
     let mut results_file = fs::File::create(&results_path)?;
 
@@ -34,7 +36,8 @@ fn test_tfsm_full_benchmark() -> Result<()> {
     for graph_path in graphs {
         let graph_name = graph_path.file_name().unwrap().to_string_lossy().to_string();
         
-        let model = match parse_bin(graph_path.to_str().unwrap()) {
+        let path_str = graph_path.to_str().unwrap();
+        let model = match parse_bin(path_str) {
             Ok(m) => m,
             Err(e) => {
                 let row = format!("| {} | - | - | - | - | Error: {} |", graph_name, e);
