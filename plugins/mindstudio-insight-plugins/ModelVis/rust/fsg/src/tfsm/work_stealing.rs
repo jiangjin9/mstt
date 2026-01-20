@@ -25,7 +25,6 @@ pub struct TaskQueue {
 }
 
 impl TaskQueue {
-    /// Create a new task queue
     pub fn new(injector: Arc<Injector<Task>>) -> Self {
         TaskQueue {
             local: Worker::new_lifo(),
@@ -34,30 +33,25 @@ impl TaskQueue {
         }
     }
 
-    /// Get a stealer handle for this queue (to be shared with other threads)
     pub fn stealer(&self) -> Stealer<Task> {
         self.local.stealer()
     }
 
-    /// Add stealers from other threads
     pub fn add_stealers(&mut self, stealers: Vec<Stealer<Task>>) {
         self.stealers = stealers;
     }
 
-    /// Push a task to local queue (LIFO - head)
-    /// Called by the owning thread when generating new tasks
+    /// LIFO push (head)
     pub fn push(&self, task: Task) {
         self.local.push(task);
     }
 
-    /// Pop a task from local queue (LIFO - head)
-    /// Called by the owning thread to get its next task
+    /// LIFO pop (head)
     pub fn pop(&self) -> Option<Task> {
         self.local.pop()
     }
 
-    /// Try to steal a task (FIFO - tail)
-    /// Called when local queue is empty
+    /// FIFO steal (tail) - tries other workers, then global injector
     fn steal_from_others(&self) -> Option<Task> {
         // Try stealing from other workers first
         for stealer in &self.stealers {
@@ -87,7 +81,6 @@ impl TaskQueue {
         self.steal_from_others()
     }
 
-    /// Check if local queue is empty
     pub fn is_empty(&self) -> bool {
         self.local.is_empty()
     }
@@ -102,7 +95,6 @@ pub struct WorkStealingPool {
 }
 
 impl WorkStealingPool {
-    /// Create a new work-stealing pool
     pub fn new(num_workers: usize) -> Self {
         WorkStealingPool {
             injector: Arc::new(Injector::new()),
@@ -110,19 +102,16 @@ impl WorkStealingPool {
         }
     }
 
-    /// Inject a task into the global queue
     pub fn inject(&self, task: Task) {
         self.injector.push(task);
     }
 
-    /// Inject multiple tasks into the global queue
     pub fn inject_batch(&self, tasks: impl IntoIterator<Item = Task>) {
         for task in tasks {
             self.injector.push(task);
         }
     }
 
-    /// Create worker queues with cross-references for stealing
     pub fn create_workers(&self) -> Vec<TaskQueue> {
         let mut workers: Vec<TaskQueue> = (0..self.num_workers)
             .map(|_| TaskQueue::new(self.injector.clone()))
@@ -144,12 +133,10 @@ impl WorkStealingPool {
         workers
     }
 
-    /// Check if global injector is empty
     pub fn is_empty(&self) -> bool {
         self.injector.is_empty()
     }
 
-    /// Get number of workers
     pub fn num_workers(&self) -> usize {
         self.num_workers
     }

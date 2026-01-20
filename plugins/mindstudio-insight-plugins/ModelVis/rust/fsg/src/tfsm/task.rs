@@ -102,7 +102,6 @@ pub struct Checkpoint {
 }
 
 impl Checkpoint {
-    /// Create a new empty checkpoint
     pub fn new() -> Self {
         Checkpoint {
             stack: Vec::new(),
@@ -110,13 +109,11 @@ impl Checkpoint {
         }
     }
 
-    /// Check if this checkpoint can be split (has remaining candidates)
     pub fn can_split(&self) -> bool {
         // We can split if any frame in the stack has multiple candidates
         self.stack.iter().any(|frame| frame.candidates.len() > 1)
     }
 
-    /// Split checkpoint into multiple sub-checkpoints for recomposition
     /// Splits the first frame that has multiple candidates
     pub fn split(self) -> Vec<Checkpoint> {
         if self.stack.is_empty() {
@@ -210,7 +207,6 @@ pub enum Task {
 }
 
 impl Task {
-    /// Create a new MATCH task
     pub fn new_match(
         pattern: Arc<PatternCapsule>,
         root_vertex: usize,
@@ -224,7 +220,6 @@ impl Task {
         }
     }
 
-    /// Create a MATCH task with checkpoint (for recomposition)
     pub fn new_match_with_checkpoint(
         pattern: Arc<PatternCapsule>,
         root_vertex: usize,
@@ -239,18 +234,15 @@ impl Task {
         }
     }
 
-    /// Create a new EVALUATE task
     pub fn new_evaluate(pattern: Arc<PatternCapsule>, threshold: f64) -> Self {
         Task::Evaluate { pattern, threshold }
     }
 
-    /// Create a new EXTEND task
     pub fn new_extend(pattern: Arc<PatternCapsule>, dfs_code: DFSCode) -> Self {
         Task::Extend { pattern, dfs_code }
     }
 
-    /// Get priority for task scheduling (lower = higher priority)
-    /// EVALUATE and EXTEND have higher priority than MATCH
+    /// Lower = higher priority. EVALUATE > EXTEND > MATCH
     pub fn priority(&self) -> u8 {
         match self {
             Task::Evaluate { .. } => 0,  // Highest priority
