@@ -136,7 +136,7 @@ impl WorkStealingPool {
                 .iter()
                 .enumerate()
                 .filter(|(j, _)| *j != i)
-                .map(|(_, s)| s.clone())
+                .map(|(_, s): (usize, &Stealer<Task>)| s.clone())
                 .collect();
             worker.add_stealers(others);
         }
