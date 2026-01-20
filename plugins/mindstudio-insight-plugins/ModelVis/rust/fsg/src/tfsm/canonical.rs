@@ -185,7 +185,7 @@ impl CanonicalChecker {
 
         let mut root = self.generate_e_to_p_map(projected, graph_is_min, |history| {
             let last_rm_path_edge = history.histories[min_rm_path[0]];
-            get_forward_pure(graph_is_min, last_rm_path_edge, min_label, history, is_dag)
+            get_forward_pure(graph_is_min, last_rm_path_edge, min_label, history)
         });
 
         if root.is_some() {
@@ -194,7 +194,7 @@ impl CanonicalChecker {
             for i in 0..min_rm_path.len() {
                 root = self.generate_e_to_p_map(projected, graph_is_min, |history| {
                     let cur_rm_path_edge = history.histories[min_rm_path[i]];
-                    get_forward_rm_path(graph_is_min, cur_rm_path_edge, min_label, history, is_dag)
+                    get_forward_rm_path(graph_is_min, cur_rm_path_edge, min_label, history)
                 });
                 if root.is_some() {
                     new_from = dfs_code_is_min.get_dfs(min_rm_path[i]).from;
