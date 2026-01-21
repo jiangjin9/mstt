@@ -321,7 +321,174 @@ fn worker_loop(
     }
 }
 
-/// Process a single task
+fn process_match_task(
+    pattern: Arc<PatternCapsule>,
+    root_vertex: usize,
+    checkpoint: Option<super::task::Checkpoint>,
+    task_timeout: Duration,
+    pool: &WorkStealingPool,
+    graph: &Graph,
+    embeddings_store: &Arc<DashMap<usize, PatternEmbeddings>>,
+    min_support: f64,
+    timeout: Duration,
+) {
+    if pattern.get_status() == PatternStatus::Pruned {
+        return;
+    }
+
+    if DEBUG_TFSM && pattern.dfs_code.dfs_vec.len() > 1 {
+        println!("[MATCH] Pattern {:3} ({}v {}e), root_v={}",
+            pattern.pattern_id,
+            pattern.vertex_count(),
+            pattern.dfs_code.dfs_vec.len(),
+            root_vertex);
+        println!("  DFS code:");
+        for (i, dfs) in pattern.dfs_code.dfs_vec.iter().enumerate() {
+            println!("    [{}] {}->{} labels:({},{},{})",
+                i, dfs.from, dfs.to, dfs.from_label, dfs.e_label, dfs.to_label);
+        }
+    }
+
+    let m_start = Instant::now();
+    let match_result = match_pattern(
+        &pattern.dfs_code,
+        graph,
+        root_vertex,
+        checkpoint,
+        task_timeout,
+    );
+    TOTAL_MATCH_TIME.fetch_add(m_start.elapsed().as_micros() as u64, Ordering::Relaxed);
+
+    if DEBUG_TFSM && pattern.dfs_code.dfs_vec.len() > 1 {
+        match &match_result {
+            MatchResult::Complete { embeddings, .. } =>
+                println!("[MATCH] Pattern {:3} root={}: FOUND {} embeddings",
+                    pattern.pattern_id, root_vertex, embeddings.len()),
+            MatchResult::NotFound =>
+                println!("[MATCH] Pattern {:3} root={}: NOT FOUND",
+                    pattern.pattern_id, root_vertex),
+            MatchResult::Timeout { .. } =>
+                println!("[MATCH] Pattern {:3} root={}: TIMEOUT",
+                    pattern.pattern_id, root_vertex),
+        }
+    }
+
+    match match_result {
+        MatchResult::Complete { fractional_contribution: _, embeddings } => {
+            if !embeddings.is_empty() {
+                embeddings_store
+                    .entry(pattern.pattern_id)
+                    .or_default()
+                    .embeddings.extend(embeddings);
+            }
+            if pattern.complete_task() {
+                pool.inject(Task::new_evaluate(pattern.clone(), min_support));
+            }
+        },
+        MatchResult::Timeout { checkpoint: cp } => {
+            let sub_checkpoints = cp.split();
+            for sub_cp in sub_checkpoints {
+                pool.inject(Task::new_match_with_checkpoint(
+                    pattern.clone(),
+                    root_vertex,
+                    sub_cp,
+                    timeout,
+                ));
+            }
+        },
+        MatchResult::NotFound => {
+            if pattern.complete_task() {
+                pool.inject(Task::new_evaluate(pattern.clone(), min_support));
+            }
+        }
+    }
+}
+
+fn process_evaluate_task(
+    pattern: Arc<PatternCapsule>,
+    threshold: f64,
+    pool: &WorkStealingPool,
+    graph: &Graph,
+    result: &Arc<Mutex<TFSMResult>>,
+    embeddings_store: &Arc<DashMap<usize, PatternEmbeddings>>,
+    pattern_counter: &AtomicUsize,
+    max_vertices: usize,
+    is_dag: bool,
+    timeout: Duration,
+    domain_table: &Arc<DomainTable>,
+) {
+    let embeddings = embeddings_store
+        .get(&pattern.pattern_id)
+        .map(|e| e.embeddings.clone())
+        .unwrap_or_default();
+
+    let counts = super::fraction_score::build_vertex_counts(&embeddings);
+    let fs = super::fraction_score::compute_fractional_contribution(&embeddings, &counts);
+
+    if DEBUG_TFSM {
+        println!("[EVALUATE] Pattern {:3}: FS={:.2}, threshold={:.2}, vertices={}, embeddings={}",
+            pattern.pattern_id, fs, threshold, pattern.vertex_count(), embeddings.len());
+    }
+
+    if fs >= threshold {
+        pattern.set_status(PatternStatus::Frequent);
+
+        {
+            let mut res = result.lock().unwrap();
+            res.add_pattern(pattern.dfs_code.clone(), fs, embeddings.clone());
+            if DEBUG_TFSM {
+                println!("[EVALUATE] Pattern {:3} is FREQUENT, added to result (total: {})",
+                    pattern.pattern_id, res.pattern_count());
+            }
+        }
+
+        if pattern.vertex_count() < max_vertices {
+            if DEBUG_TFSM {
+                println!("[EXTEND] Pattern {:3}: found {} embeddings for extension",
+                    pattern.pattern_id, embeddings.len());
+            }
+
+            let e_start = Instant::now();
+            let extensions = generate_extensions(
+                &pattern.dfs_code,
+                graph,
+                &embeddings,
+                domain_table,
+                is_dag,
+                pattern_counter,
+            );
+            TOTAL_EXTEND_TIME.fetch_add(e_start.elapsed().as_micros() as u64, Ordering::Relaxed);
+
+            if DEBUG_TFSM {
+                println!("[EXTEND] Pattern {:3}: generated {} child patterns",
+                    pattern.pattern_id, extensions.len());
+            }
+
+            let mut injected = 0;
+            for (child_capsule, child_domain) in extensions {
+                let child = Arc::new(child_capsule);
+                for root_v in child_domain {
+                    pool.inject(Task::new_match(child.clone(), root_v, timeout));
+                    injected += 1;
+                }
+            }
+            if DEBUG_TFSM && injected > 0 {
+                println!("[EXTEND] Pattern {:3}: injected {} new MATCH tasks",
+                    pattern.pattern_id, injected);
+            }
+        } else if DEBUG_TFSM {
+            println!("[EXTEND] Pattern {:3}: at max_vertices ({}), no extension",
+                pattern.pattern_id, max_vertices);
+        }
+    } else {
+        pattern.set_status(PatternStatus::Pruned);
+        if DEBUG_TFSM {
+            println!("[EVALUATE] Pattern {:3}: PRUNED (FS {:.2} < threshold {:.2})",
+                pattern.pattern_id, fs, threshold);
+        }
+    }
+}
+
 fn process_task(
     task: Task,
     _queue: &super::work_stealing::TaskQueue,
@@ -338,171 +505,18 @@ fn process_task(
 ) {
     match task {
         Task::Match { pattern, root_vertex, checkpoint, timeout: task_timeout } => {
-            // Skip if pattern already pruned
-            if pattern.get_status() == PatternStatus::Pruned {
-                return;
-            }
-            
-            if DEBUG_TFSM && pattern.dfs_code.dfs_vec.len() > 1 {
-                println!("[MATCH] Pattern {:3} ({}v {}e), root_v={}", 
-                    pattern.pattern_id, 
-                    pattern.vertex_count(),
-                    pattern.dfs_code.dfs_vec.len(),
-                    root_vertex);
-                println!("  DFS code:");
-                for (i, dfs) in pattern.dfs_code.dfs_vec.iter().enumerate() {
-                    println!("    [{}] {}->{} labels:({},{},{})", 
-                        i, dfs.from, dfs.to, dfs.from_label, dfs.e_label, dfs.to_label);
-                }
-            }
-            
-            // Execute subgraph isomorphism
-            let m_start = Instant::now();
-            let match_result = match_pattern(
-                &pattern.dfs_code,
-                graph,
-                root_vertex,
-                checkpoint,
-                task_timeout,
+            process_match_task(
+                pattern, root_vertex, checkpoint, task_timeout,
+                pool, graph, embeddings_store, min_support, timeout,
             );
-            TOTAL_MATCH_TIME.fetch_add(m_start.elapsed().as_micros() as u64, Ordering::Relaxed);
-            
-            if DEBUG_TFSM && pattern.dfs_code.dfs_vec.len() > 1 {
-                match &match_result {
-                    MatchResult::Complete { embeddings, .. } => 
-                        println!("[MATCH] Pattern {:3} root={}: FOUND {} embeddings", 
-                            pattern.pattern_id, root_vertex, embeddings.len()),
-                    MatchResult::NotFound => 
-                        println!("[MATCH] Pattern {:3} root={}: NOT FOUND", 
-                            pattern.pattern_id, root_vertex),
-                    MatchResult::Timeout { .. } => 
-                        println!("[MATCH] Pattern {:3} root={}: TIMEOUT", 
-                            pattern.pattern_id, root_vertex),
-                }
-            }
-            
-            match match_result {
-                MatchResult::Complete { fractional_contribution: _, embeddings } => {
-                    // FS is computed globally in EVALUATE, not incrementally
-                    // pattern.add_fraction_score(fractional_contribution);
-                    
-                    // Store embeddings for later EXTEND - lock-free per-entry access
-                    if !embeddings.is_empty() {
-                        embeddings_store
-                            .entry(pattern.pattern_id)
-                            .or_default()
-                            .embeddings.extend(embeddings);
-                    }
-                    
-                    // Check if all MATCH tasks for this pattern are complete
-                    if pattern.complete_task() {
-                        pool.inject(Task::new_evaluate(pattern.clone(), min_support));
-                    }
-                },
-                MatchResult::Timeout { checkpoint: cp } => {
-                    // Straggler mitigation: split and reschedule
-                    let sub_checkpoints = cp.split();
-                    for sub_cp in sub_checkpoints {
-                        pool.inject(Task::new_match_with_checkpoint(
-                            pattern.clone(),
-                            root_vertex,
-                            sub_cp,
-                            timeout,
-                        ));
-                    }
-                },
-                MatchResult::NotFound => {
-                    // No match from this root
-                    if pattern.complete_task() {
-                        pool.inject(Task::new_evaluate(pattern.clone(), min_support));
-                    }
-                }
-            }
         },
-        
         Task::Evaluate { pattern, threshold } => {
-            // Get stored embeddings for Global Fraction-Score computation
-            let embeddings = embeddings_store
-                .get(&pattern.pattern_id)
-                .map(|e| e.embeddings.clone())
-                .unwrap_or_default();
-
-            // Compute FS globally (paper compliance §6.3)
-            let counts = super::fraction_score::build_vertex_counts(&embeddings);
-            let fs = super::fraction_score::compute_fractional_contribution(&embeddings, &counts);
-            
-            if DEBUG_TFSM {
-                println!("[EVALUATE] Pattern {:3}: FS={:.2}, threshold={:.2}, vertices={}, embeddings={}",
-                    pattern.pattern_id, fs, threshold, pattern.vertex_count(), embeddings.len());
-            }
-            
-            if fs >= threshold {
-                // Pattern is frequent
-                pattern.set_status(PatternStatus::Frequent);
-                
-                // Add to result
-                {
-                    let mut res = result.lock().unwrap();
-                    res.add_pattern(pattern.dfs_code.clone(), fs, embeddings.clone());
-                    if DEBUG_TFSM {
-                        println!("[EVALUATE] Pattern {:3} is FREQUENT, added to result (total: {})",
-                            pattern.pattern_id, res.pattern_count());
-                    }
-                }
-                
-                // Generate extensions if not at max size
-                if pattern.vertex_count() < max_vertices {
-                    // Embeddings already fetched
-                    
-                    if DEBUG_TFSM {
-                        println!("[EXTEND] Pattern {:3}: found {} embeddings for extension",
-                            pattern.pattern_id, embeddings.len());
-                    }
-                    
-                    // Generate extensions from embeddings
-                    let e_start = Instant::now();
-                    let extensions = generate_extensions(
-                        &pattern.dfs_code,
-                        graph,
-                        &embeddings,
-                        domain_table,
-                        is_dag,
-                        pattern_counter,
-                    );
-                    TOTAL_EXTEND_TIME.fetch_add(e_start.elapsed().as_micros() as u64, Ordering::Relaxed);
-                    
-                    if DEBUG_TFSM {
-                        println!("[EXTEND] Pattern {:3}: generated {} child patterns",
-                            pattern.pattern_id, extensions.len());
-                    }
-                    
-                    // Inject MATCH tasks for each extended pattern
-                    let mut injected = 0;
-                    for (child_capsule, child_domain) in extensions {
-                        let child = Arc::new(child_capsule);
-                        for root_v in child_domain {
-                            pool.inject(Task::new_match(child.clone(), root_v, timeout));
-                            injected += 1;
-                        }
-                    }
-                    if DEBUG_TFSM && injected > 0 {
-                        println!("[EXTEND] Pattern {:3}: injected {} new MATCH tasks",
-                            pattern.pattern_id, injected);
-                    }
-                } else if DEBUG_TFSM {
-                    println!("[EXTEND] Pattern {:3}: at max_vertices ({}), no extension",
-                        pattern.pattern_id, max_vertices);
-                }
-            } else {
-                // Pattern is infrequent, prune
-                pattern.set_status(PatternStatus::Pruned);
-                if DEBUG_TFSM {
-                    println!("[EVALUATE] Pattern {:3}: PRUNED (FS {:.2} < threshold {:.2})",
-                        pattern.pattern_id, fs, threshold);
-                }
-            }
+            process_evaluate_task(
+                pattern, threshold,
+                pool, graph, result, embeddings_store, pattern_counter,
+                max_vertices, is_dag, timeout, domain_table,
+            );
         },
-        
         Task::Extend { .. } => {
             // Extension is handled inline in EVALUATE for correctness
         }
