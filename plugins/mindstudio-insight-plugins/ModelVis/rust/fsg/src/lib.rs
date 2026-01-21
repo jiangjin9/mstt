@@ -23,6 +23,7 @@ use crate::{
     models::graph::Graph,
     result::JSONResult,
 };
+use crate::gspan::gspan::GSpan;
 use crate::tfsm::tfsm::TFSM;
 
 pub fn get_context(model: &Model, strict_coincide: bool) -> Context {
@@ -31,14 +32,15 @@ pub fn get_context(model: &Model, strict_coincide: bool) -> Context {
     ctx
 }
 
-/// Mine frequent subgraphs from a binary model file using T-FSM algorithm
-/// 
+/// Mine frequent subgraphs from a binary model file
+///
 /// # Arguments
 /// * `path` - Path to the model file (ONNX, pbtxt, etc.)
-/// * `min_inner_support` - Minimum Fraction-Score support threshold
+/// * `min_inner_support` - Minimum support threshold
 /// * `min_vertices` - Minimum pattern size in vertices
 /// * `max_vertices` - Maximum pattern size in vertices
-/// 
+/// * `use_tfsm` - If true, use T-FSM algorithm; if false, use gSpan algorithm
+///
 /// # Returns
 /// Vector of JSONResult containing frequent patterns and their embeddings
 pub fn fsgs_bin(
@@ -46,6 +48,7 @@ pub fn fsgs_bin(
     min_inner_support: usize,
     min_vertices: usize,
     max_vertices: usize,
+    use_tfsm: bool,
 ) -> Result<Vec<JSONResult>> {
     let model = parse_bin(path)?;
 
@@ -55,30 +58,33 @@ pub fn fsgs_bin(
     }
     let graph = Graph::from_model_graph(&model, &mut context, true, false);
 
-    // Use T-FSM algorithm with Fraction-Score support metric
-    // num_threads=4, straggler_timeout=100ms for good balance
-    let mut tfsm = TFSM::new(
-        graph,
-        min_inner_support as f64,  // FS threshold
-        min_vertices,
-        max_vertices,
-        true,   // is_dag (ONNX graphs are DAGs)
-        4,      // num_threads
-        100,    // straggler_timeout_ms
-    );
-
-    let result = tfsm.run();
-
-    Ok(result.to_json_results(&context))
+    if use_tfsm {
+        let mut tfsm = TFSM::new(
+            graph,
+            min_inner_support as f64,
+            min_vertices,
+            max_vertices,
+            true,
+            4,
+            100,
+        );
+        let result = tfsm.run();
+        Ok(result.to_json_results(&context))
+    } else {
+        let gspan = GSpan::new(vec![graph], 1, min_inner_support, min_vertices, max_vertices, true);
+        let result = gspan.run();
+        Ok(result.get_result(&context))
+    }
 }
 
-/// Mine frequent subgraphs from a parsed Model using T-FSM algorithm
+/// Mine frequent subgraphs from a parsed Model
 ///
 /// # Arguments
 /// * `model` - Parsed model structure
-/// * `min_inner_support` - Minimum Fraction-Score support threshold
+/// * `min_inner_support` - Minimum support threshold
 /// * `min_vertices` - Minimum pattern size in vertices
 /// * `max_vertices` - Maximum pattern size in vertices
+/// * `use_tfsm` - If true, use T-FSM algorithm; if false, use gSpan algorithm
 ///
 /// # Returns
 /// Vector of JSONResult containing frequent patterns and their embeddings
@@ -87,6 +93,7 @@ pub fn fsgs_model(
     min_inner_support: usize,
     min_vertices: usize,
     max_vertices: usize,
+    use_tfsm: bool,
 ) -> Result<Vec<JSONResult>> {
     use std::time::Instant;
 
@@ -111,26 +118,33 @@ pub fn fsgs_model(
             graph.vertices.iter().map(|v| v.edges.len()).sum::<usize>());
     }
 
-    // Use T-FSM algorithm with Fraction-Score support metric
-    // num_threads=4, straggler_timeout=100ms for good balance
-    let mut tfsm = TFSM::new(
-        graph,
-        min_inner_support as f64,  // FS threshold
-        min_vertices,
-        max_vertices,
-        true,   // is_dag (ONNX graphs are DAGs)
-        4,      // num_threads
-        100,    // straggler_timeout_ms
-    );
+    let json_results = if use_tfsm {
+        let mut tfsm = TFSM::new(
+            graph,
+            min_inner_support as f64,
+            min_vertices,
+            max_vertices,
+            true,
+            4,
+            100,
+        );
+        let result = tfsm.run();
 
-    let result = tfsm.run();
+        let json_start = Instant::now();
+        let json_results = result.to_json_results(&context);
+        if PROFILE_FSG {
+            println!("[FSG_PROFILE] to_json_results: {:.2}ms (patterns: {})",
+                json_start.elapsed().as_secs_f64() * 1000.0,
+                json_results.len());
+        }
+        json_results
+    } else {
+        let gspan = GSpan::new(vec![graph], 1, min_inner_support, min_vertices, max_vertices, true);
+        let result = gspan.run();
+        result.get_result(&context)
+    };
 
-    let json_start = Instant::now();
-    let json_results = result.to_json_results(&context);
     if PROFILE_FSG {
-        println!("[FSG_PROFILE] to_json_results: {:.2}ms (patterns: {})",
-            json_start.elapsed().as_secs_f64() * 1000.0,
-            json_results.len());
         println!("[FSG_PROFILE] fsgs_model TOTAL: {:.2}ms", total_start.elapsed().as_secs_f64() * 1000.0);
     }
 
