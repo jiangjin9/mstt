@@ -5,9 +5,36 @@
 
 use std::time::{Duration, Instant};
 use smallvec::{SmallVec, smallvec};
-use crate::gspan::models::{dfs_code::DFSCode, graph::Graph};
-use super::task::{Checkpoint, MatchResult, StackFrame};
+use crate::gspan::models::{dfs_code::{DFSCode, DFSEntry}, graph::Graph};
+use super::task::{Checkpoint, MatchResult, StackFrame, FastMapping};
 
+#[inline]
+fn find_forward_candidates(
+    graph: &Graph,
+    mapping: &FastMapping,
+    dfs: &DFSEntry,
+) -> SmallVec<[usize; 8]> {
+    let u_data = mapping.data[dfs.from];
+    let mut candidates: SmallVec<[usize; 8]> = SmallVec::new();
+    for edge in &graph.vertices[u_data].edges {
+        if edge.e_label != dfs.e_label { continue; }
+        if graph.vertices[edge.to].label != dfs.to_label { continue; }
+        candidates.push(edge.to);
+    }
+    candidates
+}
+
+#[inline]
+fn check_backward_edge(
+    graph: &Graph,
+    mapping: &FastMapping,
+    dfs: &DFSEntry,
+) -> bool {
+    let u_data = mapping.data[dfs.from];
+    let v_data = mapping.data[dfs.to];
+    graph.vertices[u_data].edges.iter()
+        .any(|e| e.e_label == dfs.e_label && e.to == v_data)
+}
 
 pub fn match_pattern(
     pattern: &DFSCode,
@@ -100,15 +127,7 @@ pub fn match_pattern(
                     let next_dfs = &pattern_edges[next_idx];
 
                     if next_dfs.to == next_mapping.len {
-                        let u_data = next_mapping.data[next_dfs.from];
-                        let mut next_candidates: SmallVec<[usize; 8]> = SmallVec::new();
-
-                        for edge in &graph.vertices[u_data].edges {
-                            if edge.e_label != next_dfs.e_label { continue; }
-                            if graph.vertices[edge.to].label != next_dfs.to_label { continue; }
-                            next_candidates.push(edge.to);
-                        }
-
+                        let next_candidates = find_forward_candidates(graph, &next_mapping, next_dfs);
                         if !next_candidates.is_empty() {
                             stack.push(StackFrame {
                                 edge_index: next_idx,
@@ -116,22 +135,15 @@ pub fn match_pattern(
                                 candidates: next_candidates,
                             });
                         }
-                    } else {
-                        // Backward edge
-                        let u_data = next_mapping.data[next_dfs.from];
-                        let v_data = next_mapping.data[next_dfs.to];
-                        let exists = graph.vertices[u_data].edges.iter()
-                            .any(|e| e.e_label == next_dfs.e_label && e.to == v_data);
-                        if exists {
-                            if next_idx == num_pattern_edges - 1 {
-                                found_embeddings.push(next_mapping.to_vec());
-                            } else {
-                                stack.push(StackFrame {
-                                    edge_index: next_idx + 1,
-                                    mapping: next_mapping,
-                                    candidates: smallvec![0],
-                                });
-                            }
+                    } else if check_backward_edge(graph, &next_mapping, next_dfs) {
+                        if next_idx == num_pattern_edges - 1 {
+                            found_embeddings.push(next_mapping.to_vec());
+                        } else {
+                            stack.push(StackFrame {
+                                edge_index: next_idx + 1,
+                                mapping: next_mapping,
+                                candidates: smallvec![0],
+                            });
                         }
                     }
                 }
@@ -143,13 +155,7 @@ pub fn match_pattern(
                     let next_dfs = &pattern_edges[next_idx];
 
                     if next_dfs.to == next_mapping.len {
-                        let u_data = next_mapping.data[next_dfs.from];
-                        let mut next_candidates: SmallVec<[usize; 8]> = SmallVec::new();
-                        for edge in &graph.vertices[u_data].edges {
-                            if edge.e_label != next_dfs.e_label { continue; }
-                            if graph.vertices[edge.to].label != next_dfs.to_label { continue; }
-                            next_candidates.push(edge.to);
-                        }
+                        let next_candidates = find_forward_candidates(graph, &next_mapping, next_dfs);
                         if !next_candidates.is_empty() {
                             stack.push(StackFrame {
                                 edge_index: next_idx,
@@ -157,18 +163,12 @@ pub fn match_pattern(
                                 candidates: next_candidates,
                             });
                         }
-                    } else {
-                        let u_data = next_mapping.data[next_dfs.from];
-                        let v_data = next_mapping.data[next_dfs.to];
-                        let exists = graph.vertices[u_data].edges.iter()
-                            .any(|e| e.e_label == next_dfs.e_label && e.to == v_data);
-                        if exists {
-                            stack.push(StackFrame {
-                                edge_index: next_idx,
-                                mapping: next_mapping,
-                                candidates: smallvec![0],
-                            });
-                        }
+                    } else if check_backward_edge(graph, &next_mapping, next_dfs) {
+                        stack.push(StackFrame {
+                            edge_index: next_idx,
+                            mapping: next_mapping,
+                            candidates: smallvec![0],
+                        });
                     }
                 }
             }
