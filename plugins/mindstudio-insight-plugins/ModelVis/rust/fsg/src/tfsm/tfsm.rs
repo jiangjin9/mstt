@@ -523,6 +523,120 @@ fn process_task(
     }
 }
 
+type ForwardExtMap = rustc_hash::FxHashMap<(usize, usize, SmartString, usize), rustc_hash::FxHashSet<usize>>;
+type BackwardExtMap = rustc_hash::FxHashMap<(usize, usize, SmartString), rustc_hash::FxHashSet<usize>>;
+
+#[inline]
+fn collect_extensions_from_embeddings(
+    embeddings: &[Vec<usize>],
+    parent_code: &DFSCode,
+    graph: &Graph,
+    is_dag: bool,
+    rm_path: &[usize],
+    num_pattern_vertices: usize,
+    rightmost_pattern_vertex: usize,
+) -> (ForwardExtMap, BackwardExtMap) {
+    let mut forward_exts: ForwardExtMap = rustc_hash::FxHashMap::default();
+    let mut backward_exts: BackwardExtMap = rustc_hash::FxHashMap::default();
+
+    for (emb_idx, embedding) in embeddings.iter().enumerate() {
+        if embedding.len() < num_pattern_vertices {
+            if DEBUG_TFSM {
+                println!("  [EXT] Skipping embedding {}: len {} < {}",
+                    emb_idx, embedding.len(), num_pattern_vertices);
+            }
+            continue;
+        }
+
+        let rm_data_vertex = embedding[rightmost_pattern_vertex];
+        let root_data_vertex = embedding[0];
+
+        if DEBUG_TFSM && emb_idx < 3 {
+            println!("  [EXT] Embedding {}: {:?}, rm_data_v={}, root_v={}",
+                emb_idx, embedding, rm_data_vertex, root_data_vertex);
+            println!("    Edges from rm_data_v: {:?}",
+                graph.vertices[rm_data_vertex].edges.iter()
+                    .map(|e| format!("->{} ({})", e.to, e.e_label)).collect::<Vec<_>>());
+        }
+
+        // Forward extensions: from rightmost vertex to NEW vertex
+        for edge in &graph.vertices[rm_data_vertex].edges {
+            let to_data = edge.to;
+            if embedding.contains(&to_data) {
+                continue;
+            }
+
+            let to_label = graph.vertices[to_data].label;
+            let key = (rightmost_pattern_vertex, num_pattern_vertices, edge.e_label.clone(), to_label);
+
+            if DEBUG_TFSM && emb_idx < 3 {
+                println!("    Forward ext: pattern v{}->{}, e_label={}, to_label={}, root_v={}",
+                    rightmost_pattern_vertex, num_pattern_vertices, edge.e_label, to_label, root_data_vertex);
+            }
+
+            forward_exts.entry(key)
+                .or_default()
+                .insert(root_data_vertex);
+        }
+
+        // Backward extensions: from rightmost vertex to vertex ON rightmost path
+        // (Skip for DAGs as they don't have cycles)
+        if !graph.directed || !is_dag {
+            for &rm_idx in &rm_path[1..] {
+                let target_pattern_v = parent_code.dfs_vec[rm_idx].from;
+                let target_data_v = embedding[target_pattern_v];
+
+                for edge in &graph.vertices[rm_data_vertex].edges {
+                    if edge.to == target_data_v {
+                        let key = (rightmost_pattern_vertex, target_pattern_v, edge.e_label.clone());
+                        backward_exts.entry(key)
+                            .or_default()
+                            .insert(root_data_vertex);
+                    }
+                }
+            }
+        }
+    }
+
+    (forward_exts, backward_exts)
+}
+
+#[inline]
+fn try_create_extension(
+    parent_code: &DFSCode,
+    from_p: usize,
+    to_p: usize,
+    from_label: usize,
+    e_label: SmartString,
+    to_label: usize,
+    sources: rustc_hash::FxHashSet<usize>,
+    graph: &Graph,
+    is_dag: bool,
+    counter: &AtomicUsize,
+) -> Option<(PatternCapsule, Vec<usize>)> {
+    let mut new_code = parent_code.clone();
+    new_code.push(from_p, to_p, from_label, e_label, to_label);
+
+    if new_code.dfs_vec.is_empty() {
+        return None;
+    }
+
+    let c_start = Instant::now();
+    let checker = CanonicalChecker::new(graph.directed, true, is_dag);
+    let is_min = checker.is_min(&mut new_code);
+    TOTAL_CANONICAL_TIME.fetch_add(c_start.elapsed().as_micros() as u64, Ordering::Relaxed);
+
+    if !is_min {
+        return None;
+    }
+
+    let domain: Vec<usize> = sources.into_iter().collect();
+    let pattern_id = counter.fetch_add(1, Ordering::SeqCst);
+    let capsule = PatternCapsule::new(pattern_id, new_code, domain.len());
+
+    Some((capsule, domain))
+}
+
 /// Generate rightmost-path extensions from embeddings
 fn generate_extensions(
     parent_code: &DFSCode,
@@ -536,156 +650,58 @@ fn generate_extensions(
         if DEBUG_TFSM { println!("  [EXT] No embeddings, cannot extend"); }
         return Vec::new();
     }
-    
+
     let rm_path = parent_code.build_rm_path();
     if rm_path.is_empty() {
         if DEBUG_TFSM { println!("  [EXT] Empty rm_path, cannot extend"); }
         return Vec::new();
     }
-    
+
     let num_pattern_vertices = parent_code.count_node();
     let rightmost_pattern_vertex = parent_code.dfs_vec[rm_path[0]].to;
-    
+
     if DEBUG_TFSM {
         println!("  [EXT] rm_path={:?}, num_vertices={}, rm_vertex={}",
             rm_path, num_pattern_vertices, rightmost_pattern_vertex);
         println!("  [EXT] Parent DFS code:");
         for (i, dfs) in parent_code.dfs_vec.iter().enumerate() {
-            println!("    edge {}: {}->{} (labels: {}->{}->{})", 
+            println!("    edge {}: {}->{} (labels: {}->{}->{})",
                 i, dfs.from, dfs.to, dfs.from_label, dfs.e_label, dfs.to_label);
         }
     }
-    
-    // Collect extensions: (from, to, from_label, e_label, to_label) -> (source rm vertex, root vertex)
-    // NOTE: The domain for MATCH tasks must be the vertices matching pattern vertex 0 (the root),
-    // not the rightmost vertex! The matcher starts from root_vertex and checks first_dfs.from_label.
-    let mut forward_exts: rustc_hash::FxHashMap<(usize, usize, SmartString, usize), rustc_hash::FxHashSet<usize>> = 
-        rustc_hash::FxHashMap::default();
-    let mut backward_exts: rustc_hash::FxHashMap<(usize, usize, SmartString), rustc_hash::FxHashSet<usize>> = 
-        rustc_hash::FxHashMap::default();
-    
-    for (emb_idx, embedding) in embeddings.iter().enumerate() {
-        if embedding.len() < num_pattern_vertices {
-            if DEBUG_TFSM {
-                println!("  [EXT] Skipping embedding {}: len {} < {}", 
-                    emb_idx, embedding.len(), num_pattern_vertices);
-            }
-            continue;
-        }
-        
-        // Get data vertex corresponding to rightmost pattern vertex
-        let rm_data_vertex = embedding[rightmost_pattern_vertex];
-        // CRITICAL: Domain root is embedding[0] - the vertex matching pattern vertex 0
-        let root_data_vertex = embedding[0];
-        
-        if DEBUG_TFSM && emb_idx < 3 {
-            println!("  [EXT] Embedding {}: {:?}, rm_data_v={}, root_v={}", 
-                emb_idx, embedding, rm_data_vertex, root_data_vertex);
-            println!("    Edges from rm_data_v: {:?}", 
-                graph.vertices[rm_data_vertex].edges.iter()
-                    .map(|e| format!("->{} ({})", e.to, e.e_label)).collect::<Vec<_>>());
-        }
-        
-        // Forward extensions: from rightmost vertex to NEW vertex
-        for edge in &graph.vertices[rm_data_vertex].edges {
-            let to_data = edge.to;
-            
-            // Skip if target already in embedding (would be backward edge)
-            if embedding.contains(&to_data) {
-                continue;
-            }
-            
-            let to_label = graph.vertices[to_data].label;
-            let key = (rightmost_pattern_vertex, num_pattern_vertices, edge.e_label.clone(), to_label);
-            
-            if DEBUG_TFSM && emb_idx < 3 {
-                println!("    Forward ext: pattern v{}->{}, e_label={}, to_label={}, root_v={}",
-                    rightmost_pattern_vertex, num_pattern_vertices, edge.e_label, to_label, root_data_vertex);
-            }
-            
-            // Use root_data_vertex (embedding[0]) as domain - this is the correct match starting point!
-            forward_exts.entry(key)
-                .or_default()
-                .insert(root_data_vertex);
-        }
-        
-        // Backward extensions: from rightmost vertex to vertex ON rightmost path
-        // (Skip for DAGs as they don't have cycles)
-        if !graph.directed || !is_dag {
-            for &rm_idx in &rm_path[1..] {
-                let target_pattern_v = parent_code.dfs_vec[rm_idx].from;
-                let target_data_v = embedding[target_pattern_v];
-                
-                // Check if edge exists to target
-                for edge in &graph.vertices[rm_data_vertex].edges {
-                    if edge.to == target_data_v {
-                        let key = (rightmost_pattern_vertex, target_pattern_v, edge.e_label.clone());
-                        backward_exts.entry(key)
-                            .or_default()
-                            .insert(root_data_vertex);
-                    }
-                }
-            }
-        }
-    }
-    
+
+    let (forward_exts, backward_exts) = collect_extensions_from_embeddings(
+        embeddings, parent_code, graph, is_dag,
+        &rm_path, num_pattern_vertices, rightmost_pattern_vertex,
+    );
+
     if DEBUG_TFSM {
         println!("  [EXT] Found {} forward ext types, {} backward ext types",
             forward_exts.len(), backward_exts.len());
     }
-    
+
     let mut result = Vec::new();
-    
+
     // Create forward extension patterns
     for ((from_p, to_p, e_label, to_label), sources) in forward_exts {
-        let mut new_code = parent_code.clone();
-        new_code.push(from_p, to_p, Vertex::NIL_V_LABEL, e_label, to_label);
-        
-        // Strict canonical check (Paper §2.1)
-        // Match gSpan config: directed=true, avoid_overlap=true, is_dag=true (for this graph)
-        let c_start = Instant::now();
-        let checker = CanonicalChecker::new(graph.directed, true, is_dag);
-        let is_min = checker.is_min(&mut new_code);
-        TOTAL_CANONICAL_TIME.fetch_add(c_start.elapsed().as_micros() as u64, Ordering::Relaxed);
-        
-        if !is_min {
-            continue;
+        if let Some(ext) = try_create_extension(
+            parent_code, from_p, to_p, Vertex::NIL_V_LABEL, e_label, to_label,
+            sources, graph, is_dag, counter,
+        ) {
+            result.push(ext);
         }
-        
-        // Get domain for new pattern (unique sources)
-        let domain: Vec<usize> = sources.into_iter().collect();
-        
-        let pattern_id = counter.fetch_add(1, Ordering::SeqCst);
-        let capsule = PatternCapsule::new(pattern_id, new_code, domain.len());
-        result.push((capsule, domain));
     }
-    
+
     // Create backward extension patterns
     for ((from_p, to_p, e_label), sources) in backward_exts {
-        let mut new_code = parent_code.clone();
-        let from_label = Vertex::NIL_V_LABEL; // Backward edge doesn't add new vertex
-        new_code.push(from_p, to_p, from_label, e_label, Vertex::NIL_V_LABEL);
-        
-        if new_code.dfs_vec.is_empty() { continue; }
-        
-        // Strict canonical check (Paper §2.1)
-        // Match gSpan config: directed=true, avoid_overlap=true, is_dag=true (for this graph)
-        let c_start = Instant::now();
-        let checker = CanonicalChecker::new(graph.directed, true, is_dag);
-        let is_min = checker.is_min(&mut new_code);
-        TOTAL_CANONICAL_TIME.fetch_add(c_start.elapsed().as_micros() as u64, Ordering::Relaxed);
-        
-        if !is_min {
-            continue;
+        if let Some(ext) = try_create_extension(
+            parent_code, from_p, to_p, Vertex::NIL_V_LABEL, e_label, Vertex::NIL_V_LABEL,
+            sources, graph, is_dag, counter,
+        ) {
+            result.push(ext);
         }
-        
-        let domain: Vec<usize> = sources.into_iter().collect();
-        
-        let pattern_id = counter.fetch_add(1, Ordering::SeqCst);
-        let capsule = PatternCapsule::new(pattern_id, new_code, domain.len());
-        result.push((capsule, domain));
     }
-    
+
     result
 }
 
