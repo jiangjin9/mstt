@@ -67,7 +67,7 @@ MindStudio Training Tools（MindStudio训练工具链，msTT）聚焦您在模�
 
 ### 分析迁移工具
 
-[MindStudio Analysis and Migration Tool（MindStudio分析迁移工具，msfmktransplt）](https://gitcode.com/Ascend/mstt/tree/master/msfmktransplt)
+[MindStudio Analysis and Migration Tool（MindStudio分析迁移工具，msfmktransplt）](./msfmktransplt/docs/zh/msfmktransplt_instruct.md)
 
 PyTorch训练脚本一键式迁移至昇腾NPU的功能，开发者可做到少量代码修改或零代码完成迁移。
 
@@ -150,7 +150,7 @@ PyTorch训练脚本一键式迁移至昇腾NPU的功能，开发者可做到少�
 
 msTT产品的使用许可证，具体请参见[LICENSE](LICENSE)文件。
 
-介绍msProbe工具docs目录下的文档适用CC-BY 4.0许可证，具体请参见[LICENSE](docs/LICENSE)文件。
+msTT工具下的文档适用CC-BY 4.0许可证，具体请参见[LICENSE](docs/LICENSE)文件。
 
 ## 贡献声明
 
