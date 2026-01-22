@@ -174,7 +174,7 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
 |-i或--input|必选|待分析脚本文件所在文件夹或第三方库套件源码所在文件夹路径。
 |-o或--output|必选|分析结果文件的输出路径。会在该路径下生成xxxx_analysis文件夹。用户需确保分析结果文件的输出路径在运行前存在，否则分析迁移工具会提示error。
 |-v或--version|必选|待分析脚本或第三方库套件源码的PyTorch版本。
-|-m或--mode|可选|分析的模式。取值为：</br>• torch_apis：API支持情况分析</br>• third_party：第三方库套件分析</br>• affinity_apis：亲和API分析</br>• dynamic_shape：动态shape分析</br>默认值为torch_apis。
+|-m或--mode|可选|分析的模式。默认值为torch_apis。取值为：<ul><li>torch_apis：API支持情况分析</li><li>third_party：第三方库套件分析</li><li> affinity_apis：亲和API分析</li><li>dynamic_shape：动态shape分析</li><ul>
 |-env或--env-path|可选|分析时需要增加的PYTHONPATH环境变量路径，仅安装jedi后该参数才生效。</br>指定的第三方库待分析的路径，分析当前脚本中不支持的第三方库的API列表。
 |-api或--api-files|可选|第三方库不支持API的分析结果文件。</br>若第三方库存在不支持的API，且自定义函数调用了不支持的torch API，可使用分析torch API的功能。
 |-h或--help|可选|打印帮助信息。
