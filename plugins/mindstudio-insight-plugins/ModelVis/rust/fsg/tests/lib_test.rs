@@ -13,7 +13,7 @@ mod fsg_tests {
         let current_dir = env::current_dir().expect("Failed to get current directory");
         let filename = current_dir.join(r#"tests\onnx\light_bvlc_alexnet.onnx"#);
         let path = filename.to_str().expect("Failed to convert path to string");
-        match fsgs_bin(path, 2, 2, 10) {
+        match fsgs_bin(path, 2, 2, 10, false) {
             Ok(fsgs) => {
                 assert_eq!(24, fsgs.len());
             },
