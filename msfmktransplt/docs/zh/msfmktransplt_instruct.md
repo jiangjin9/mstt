@@ -16,7 +16,7 @@
 
 **环境准备**
 
-- 安装配套版本的CANN Toolkit开发套件包和ops算子包，请参见《[CANN 软件安装指南](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_quick.html?Mode=PmIns&InstallType=local&OS=openEuler&Software=cannToolKit)》。
+- 安装配套版本的CANN Toolkit开发套件包和ops算子包，请参见《[CANN 软件安装指南](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_0000.html?Mode=PmIns&InstallType=netconda&OS=openEuler)》。
 - 配置环境变量。
 
     安装CANN软件后，使用CANN运行用户进行编译、运行时，需要以CANN运行用户登录环境，执行`source $_{install_path}_set_env.sh`命令设置环境变量。其中${install_path}为CANN软件的安装目录，例如：/usr/local/Ascend/cann。
@@ -57,9 +57,9 @@ PyTorch GPU2Ascend工具可将基于GPU的训练脚本迁移为支持NPU的脚�
 
 **环境准备**
 
-- 准备一台基于Atlas 训练系列产品的训练服务器，并安装对应的驱动和固件。驱动和固件的安装请参考《[CANN 软件安装指南](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_quick.html?Mode=PmIns&InstallType=local&OS=openEuler&Software=cannToolKit)》中的“安装NPU驱动固件”章节。
-- 安装开发套件包Ascend-cann-toolkit及ops算子包，具体请参考《[CANN 软件安装指南](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_quick.html?Mode=PmIns&InstallType=local&OS=openEuler&Software=cannToolKit)》的“安装CANN”节点。
-- 以安装PyTorch 2.1.0版本为例，具体操作请参考《[Ascend Extension for PyTorch 软件安装指南](https://www.hiascend.com/document/detail/zh/Pytorch/730/configandinstg/instg/insg_0004.html)》的“安装PyTorch”章节，完成PyTorch框架和torch_npu插件的安装。
+- 准备一台基于Atlas 训练系列产品的训练服务器，并安装对应的驱动和固件。驱动和固件的安装请参考《[CANN 软件安装指南](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_0000.html?Mode=PmIns&InstallType=netconda&OS=openEuler)》中的“[安装NPU驱动固件](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_0005.html?Mode=PmIns&InstallType=local&OS=openEuler)”章节。
+- 安装开发套件包Ascend-cann-toolkit及ops算子包，具体请参考《[CANN 软件安装指南](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_0000.html?Mode=PmIns&InstallType=netconda&OS=openEuler)》的“[安装CANN](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_0008.html?Mode=PmIns&InstallType=local&OS=openEuler)”节点。
+- 以安装PyTorch 2.1.0版本为例，具体操作请参考《[Ascend Extension for PyTorch 软件安装指南](https://www.hiascend.com/document/detail/zh/Pytorch/730/configandinstg/instg/insg_0004.html)》的“[安装PyTorch](https://www.hiascend.com/document/detail/zh/Pytorch/730/configandinstg/instg/docs/zh/installation_guide/installation_via_binary_package.md)”章节，完成PyTorch框架和torch_npu插件的安装。
 - 使用PyTorch GPU2Ascend迁移前须执行如下命令安装依赖，如下命令如果使用非root用户安装，需要在安装命令后加上`--user`，例如：`pip3 install pandas --user`。
 
     ```shell
@@ -100,9 +100,8 @@ PyTorch GPU2Ascend工具可将基于GPU的训练脚本迁移为支持NPU的脚�
 1. 进入迁移工具所在路径。
 
     ```shell
-    cd ${INSTALL_DIR}/cann/tools/ms_fmk_transplt/   
+    cd msfmktransplt/src/ms_fmk_transplt/  
     ```
-    ${INSTALL_DIR}请替换为CANN软件安装后文件存储路径。以root用户安装为例，则安装后文件存储路径为：/usr/local/Ascend/cann。
 
 2. 执行脚本迁移任务，参考[**表 6** 参数说明](#参数说明)配置信息。
 
@@ -127,7 +126,7 @@ PyTorch GPU2Ascend工具可将基于GPU的训练脚本迁移为支持NPU的脚�
 
 5. 迁移工具自动保存权重成功，说明迁移成功。
 
-## 迁移分析功能介绍
+## 迁移分析
 
 **功能说明**  
 
@@ -192,11 +191,11 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
     参考[表2 参数说明](#参数说明1)配置信息，执行如下命令启动分析任务。
 
     ```shell
-    ./pytorch_analyse.sh -i /home/xxx/analysis -o /home/xxx/analysis_output -v 2.1.0 [-m torch_apis]    
+    bash pytorch_analyse.sh -i /home/xxx/analysis -o /home/xxx/analysis_output -v 2.1.0    
     ```
 
-    /home/xxx/analysis为待分析脚本路径，/home/xxx/analysis_output为分析结果输出路径，2.1.0为待分析脚本框架版本，torch_apis为分析模式。其中“[]”表示可选参数，实际使用可不用添加。
-
+    其中/home/xxx/analysis为待分析脚本路径，/home/xxx/analysis_output为分析结果输出路径，2.1.0为待分析脚本框架版本，torch_apis为分析模式。
+      
     若`-m`参数指定的分析模式为dynamic_shape，分析任务完成后需参考[训练配置](#训练配置)对训练脚本进行修改，才能获取动态shape分析报告。
 
 
@@ -236,11 +235,11 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
 
     ```tex
     ├── xxxx_analysis     // 分析结果输出目录
-    │   ├── cuda_op_list.csv             //CUDA API列表
-    │   ├── unknown_api.csv              //支持存疑的API列表
-    │   ├── unsupported_api.csv          //不支持的API列表
-    │   ├── api_precision_advice.csv    //API精度调优的专家建议
-    │   ├── api_performance_advice.csv  //API性能调优的专家建议
+    │   ├── cuda_op_list.csv             // CUDA API列表
+    │   ├── unknown_api.csv              // 支持存疑的API列表
+    │   ├── unsupported_api.csv          // 不支持的API列表
+    │   ├── api_precision_advice.csv    // API精度调优的专家建议
+    │   ├── api_performance_advice.csv  // API性能调优的专家建议
     │   ├── pytorch_analysis.txt         // 分析过程日志
     ```
 
@@ -251,8 +250,8 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
     |unsupported_api.csv|当前框架不支持的API列表，可以在昇腾开源社区寻求帮助。具体可参见[图1 不支持的API列表示例](#不支持的API列表示例)。|
     |cuda_op_list.csv|当前训练脚本包含的CUDA API信息。|
     |unknown_api.csv|支持存疑的API列表，具体的PyTorch API信息请参见[表4 PyTorch API接口信息](#PyTorchAPI接口信息)。如果训练失败，可以到[昇腾开源社区](https://gitcode.com/Ascend/pytorch)求助。|
-    |api_precision_advice.csv|当前训练脚本中可以进行精度调优的专家建议，除此之外，还可以使用《[精度调试工具用户指南](https://www.hiascend.com/document/detail/zh/canncommercial/850/devaids/ModelAccuracyAnalyzer/atlasaccuracy_16_1000.html)》进行调优。|
-    |api_performance_advice.csv|当前训练脚本中可以进行性能调优的专家建议和指导措施，除此之外，还可以使用《[性能调优工具用户指南](https://www.hiascend.com/document/detail/zh/canncommercial/850/devaids/Profiling/atlasprofiling_16_0001.html)》进行调优。分析结果基于原生PyTorch框架的API接口信息，具体请参见[表4 PyTorch API接口信息](#PyTorchAPI接口信息 )。|
+    |api_precision_advice.csv|当前训练脚本中可以进行精度调优的专家建议，除此之外，还可以使用[msProbe](https://gitcode.com/Ascend/msprobe)工具进行调优。|
+    |api_performance_advice.csv|当前训练脚本中可以进行性能调优的专家建议和指导措施，除此之外，还可以使用[Ascend PyTorch Profiler](https://gitcode.com/Ascend/pytorch/blob/v2.7.1/docs/zh/ascend_pytorch_profiler/ascend_pytorch_profiler_user_guide.md)工具进行调优。分析结果基于原生PyTorch框架的API接口信息，具体请参见[表4 PyTorch API接口信息](#PyTorchAPI接口信息 )。|
 
     **图1** 不支持的API列表示例![](figures/不支持的API列表示例.png)<a id="不支持的API列表示例"></a>
 
@@ -421,11 +420,11 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
 
     ```tex
     ├── xxxx_analysis     // 分析结果输出目录
-    │   ├── cuda_op.csv                  //CUDA API列表
-    │   ├── framework_unsupported_op.csv //框架不支持的API列表
-    │   ├── full_unsupported_results.csv //全量不支持的API列表
-    │   ├── migration_needed_op.csv      //待迁移的API列表
-    │   ├── unknown_op.csv              //支持情况存疑的API列表
+    │   ├── cuda_op.csv                  // CUDA API列表
+    │   ├── framework_unsupported_op.csv // 框架不支持的API列表
+    │   ├── full_unsupported_results.csv // 全量不支持的API列表
+    │   ├── migration_needed_op.csv      // 待迁移的API列表
+    │   ├── unknown_op.csv              // 支持情况存疑的API列表
     │   ├── pytorch_analysis.txt         // 分析过程日志
     ```
 
@@ -439,7 +438,7 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
     |migration_needed_op.csv|待迁移的API列表，列表中的API支持使用迁移工具进行迁移。|
     |unknown_op.csv|支持情况存疑的API列表。如果训练失败，可以到[昇腾开源社区](https://gitcode.com/Ascend/pytorch)求助。|
    
-    **图2**  不支持的API列表示例 
+    **图2**  不支持的API列表示例   
     ![](figures/框架不支持的API列表示例.png)<a id="不支持的API列表示例2"></a> 
 
 
@@ -462,7 +461,7 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
     ├── xxxx_analysis                   // 分析结果输出目录
     │   ├── 生成脚本文件                 // 与分析前的脚本文件目录结构一致
     │   ├── msft_dynamic_analysis
-    │         ├── hook.py              //包含动态shape分析的功能参数
+    │         ├── hook.py              // 包含动态shape分析的功能参数
     │         ├── __init__.py
     ```
 
@@ -487,9 +486,9 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
     > - 动态shape分析得到的模型训练脚本文件建议在GPU上执行。若已完成模型训练脚本文件迁移且需要在NPU上运行时，则存在动态shape的算子运行时间将会较长。
     > - 若生成的msft_dynamic_shape_analysis_report.csv文件内容为空时，表示训练脚本中没使用动态shape。
 
-## 迁移训练功能介绍
+## 迁移训练
 
-### 自动迁移方式功能
+### 自动迁移方式
 
 **功能说明**
 
@@ -526,7 +525,7 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
     -   使用分析迁移工具对模型脚本进行分析，获得支持情况存疑的API列表，进入[昇腾开源社区](https://gitcode.com/Ascend/pytorch)提出ISSUE求助。
     -   Ascend C算子请参考《[Ascend Extension for PyTorch](https://www.hiascend.com/document/detail/zh/Pytorch/730/ptmoddevg/Frameworkfeatures/featuresguide_00021.html)》中的“PyTorch框架特性指南 >  自定义算子适配开发 > [基于OpPlugin算子适配开发](https://www.hiascend.com/document/detail/zh/Pytorch/730/ptmoddevg/Frameworkfeatures/docs/zh/framework_feature_guide_pytorch/adaptation_description_opplugin.md)”章节进行算子适配。
 
-### PyTorch GPU2Ascend工具迁移方式功能
+### PyTorch GPU2Ascend工具迁移方式
 
 **功能说明**
 
@@ -550,9 +549,9 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
 
 ```shell
 #单卡
-./pytorch_gpu2npu.sh -i /home/train/ -o /home/out -v 2.1.0 [-s]
+bash pytorch_gpu2npu.sh -i /home/train/ -o /home/out -v 2.1.0 [-s]
 #分布式
-./pytorch_gpu2npu.sh -i /home/train/ -o /home/out -v 2.1.0 [-s] distributed -m /home/train/train.py [-t model]
+bash pytorch_gpu2npu.sh -i /home/train/ -o /home/out -v 2.1.0 [-s] distributed -m /home/train/train.py [-t model]
 ```
 
 “[]”表示可选参数，实际使用可不用添加。
@@ -561,14 +560,14 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
 
  **表 6**  参数说明<a id="参数说明"></a>
 
-|参数|参数说明|是否必选|取值示例|
-|--|--|--|--|
-|-i--input|要进行迁移的原始脚本文件所在文件夹路径。|必选。|/home/username/fmktransplt|
-|-o--output|脚本迁移结果文件输出路径。不开启distributed即迁移至单卡脚本场景下，输出目录名为xxx_msft；开启distributed即迁移至多卡脚本场景下，输出目录名为xxx_msft_multi，xxx为原始脚本所在文件夹名称。|必选。|/home/username/fmktransplt_output|
-|-v--version|待迁移脚本的PyTorch版本。|必选。|2.1.0、2.6.0、2.7.1、2.8.0|
-|-s--specify-device|可以通过环境变量DEVICE_ID指定device作为高级特性，但有可能导致原本脚本中分布式功能失效。|可选。|-|
-|distributed|将GPU单卡脚本迁移为NPU多卡脚本，仅支持[使用torch.utils.data.DataLoader方式加载数据的场景说明](#使用torchutilsdatadataloader方式加载数据的场景说明)。指定此参数后，才可以指定-t/--target_model参数。 <br>-m/--main：训练脚本的入口Python文件。<br>-t/--target_model：待迁移脚本中的实例化模型变量名，默认为“model”，如果变量名不为"model"时，则需要配置此参数，例如"my_model = Model()"，需要配置为-t my_model。|-m/--main：必选。<br>-t/--target_model：可选。|-|
-|-h--help|打印帮助信息。|-|-|
+|参数|是否必选|参数说明
+|--|--|--|
+|-i或--input|必选。|要进行迁移的原始脚本文件所在文件夹路径。
+|-o或--output|必选。|脚本迁移结果文件输出路径。不开启distributed即迁移至单卡脚本场景下，输出目录名为xxx_msft；开启distributed即迁移至多卡脚本场景下，输出目录名为xxx_msft_multi，xxx为原始脚本所在文件夹名称。
+|-v或--version|必选。|待迁移脚本的PyTorch版本。
+|-s或--specify-device|可选。|可以通过环境变量DEVICE_ID指定device作为高级特性，但有可能导致原本脚本中分布式功能失效。
+|distributed|-m/--main：必选。<br>-t/--target_model：可选。|将GPU单卡脚本迁移为NPU多卡脚本，仅支持[使用torch.utils.data.DataLoader方式加载数据的场景说明](#使用torchutilsdatadataloader方式加载数据的场景说明)。指定此参数后，才可以指定-t/--target_model参数。 <br>-m/--main：训练脚本的入口Python文件。<br>-t/--target_model：待迁移脚本中的实例化模型变量名，默认为“model”，如果变量名不为"model"时，则需要配置此参数，例如"my_model = Model()"，需要配置为-t my_model。
+|-h--help|-|打印帮助信息。
 
 **使用示例**
 
@@ -583,7 +582,7 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
     参考[**表 6** 参数说明](#参数说明)配置信息，执行如下命令启动迁移任务。
 
     ```shell
-    bash pytorch_gpu2npu.sh -i /home/username/fmktransplt -o /home/username/fmktransplt_output -v 2.1.0 [-s] [distributed -m /home/train/train.py -t model]  
+    bash pytorch_gpu2npu.sh -i /home/username/fmktransplt -o /home/username/fmktransplt_output -v 2.1.0 distributed -m /home/train/train.py   
     ```
     其中/home/username/fmktransplt为原始脚本路径，/home/username/fmktransplt_output为脚本迁移结果输出路径，2.1.0为原始脚本框架版本，/home/train/train.py为训练脚本的入口文件，model为目标模型变量名。distributed及其参数-m、-t在语句最后指定。
 
@@ -591,12 +590,10 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
 
     ```shell
     # 单卡
-    bash pytorch_gpu2npu.sh -i /home/train/ -o /home/out -v 2.1.0 [-s]
+    bash pytorch_gpu2npu.sh -i /home/train/ -o /home/out -v 2.1.0 
     # 分布式
-    bash pytorch_gpu2npu.sh -i /home/train/ -o /home/out -v 2.1.0 [-s] distributed -m /home/train/train.py [-t model]
+    bash pytorch_gpu2npu.sh -i /home/train/ -o /home/out -v 2.1.0  distributed -m /home/train/train.py 
     ```
-
-    “[]”表示可选参数，实际使用可不用添加。
 
 
 3. 完成脚本迁移，进入脚本迁移结果的输出路径查看结果件。
@@ -735,9 +732,9 @@ for images, labels in train_loader:
     ├── xxx_msft/xxx_msft_multi         // 脚本迁移结果输出目录
     │   ├── 生成脚本文件                 // 与迁移前的脚本文件目录结构一致
     │   ├── msFmkTranspltlog.txt        // 脚本迁移过程日志文件,日志文件限制大小为1M,若超过限制将分多个文件进行存储,最多不会超过10个
-    │   ├── cuda_op_list.csv            //分析出的CUDA算子列表
-    │   ├── unknown_api.csv             //支持情况存疑的API列表
-    │   ├── unsupported_api.csv         //不支持的API列表
+    │   ├── cuda_op_list.csv            // 分析出的CUDA算子列表
+    │   ├── unknown_api.csv             // 支持情况存疑的API列表
+    │   ├── unsupported_api.csv         // 不支持的API列表
     │   ├── change_list.csv              // 修改记录文件
     │   ├── run_distributed_npu.sh       // 多卡启动shell脚本
     ```
