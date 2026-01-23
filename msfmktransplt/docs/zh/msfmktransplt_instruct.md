@@ -567,7 +567,7 @@ bash pytorch_gpu2npu.sh -i /home/train/ -o /home/out -v 2.1.0 [-s] distributed -
 |-v或--version|必选。|待迁移脚本的PyTorch版本。
 |-s或--specify-device|可选。|可以通过环境变量DEVICE_ID指定device作为高级特性，但有可能导致原本脚本中分布式功能失效。
 |distributed|-m/--main：必选。<br>-t/--target_model：可选。|将GPU单卡脚本迁移为NPU多卡脚本，仅支持[使用torch.utils.data.DataLoader方式加载数据的场景说明](#使用torchutilsdatadataloader方式加载数据的场景说明)。指定此参数后，才可以指定-t/--target_model参数。 <br>-m/--main：训练脚本的入口Python文件。<br>-t/--target_model：待迁移脚本中的实例化模型变量名，默认为“model”，如果变量名不为"model"时，则需要配置此参数，例如"my_model = Model()"，需要配置为-t my_model。
-|-h--help|-|打印帮助信息。
+|-h或--help|-|打印帮助信息。
 
 **使用示例**
 
