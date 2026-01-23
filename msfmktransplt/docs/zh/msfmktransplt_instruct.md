@@ -194,8 +194,8 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
     bash pytorch_analyse.sh -i /home/xxx/analysis -o /home/xxx/analysis_output -v 2.1.0    
     ```
 
-    其中/home/xxx/analysis为待分析脚本路径，/home/xxx/analysis_output为分析结果输出路径，2.1.0为待分析脚本框架版本，torch_apis为分析模式。
-      
+    其中/home/xxx/analysis为待分析脚本路径，/home/xxx/analysis_output为分析结果输出路径，2.1.0为待分析脚本框架版本。
+
     若`-m`参数指定的分析模式为dynamic_shape，分析任务完成后需参考[训练配置](#训练配置)对训练脚本进行修改，才能获取动态shape分析报告。
 
 
