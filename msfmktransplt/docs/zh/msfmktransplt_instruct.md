@@ -41,9 +41,9 @@
 
 **安全注意事项**
 
-- 在linux环境使用工具时，出于安全性及权限最小化角度考虑，本工具不应使用root等高权限账户进行操作，建议使用普通用户权限安装执行。
-- 在linux环境使用工具时，请确保使用前执行用户的umask值大于等于0027，否则可能会造成工具生成的数据文件和目录权限过大。
-- 在linux环境使用工具时，用户须自行保证使用最小权限原则，如给工具输入的文件要求other用户不可写，在一些对安全要求更严格的功能场景下还需确保输入的文件group用户不可写。
+- 在Linux环境使用工具时，出于安全性及权限最小化角度考虑，本工具不应使用root等高权限账户进行操作，建议使用普通用户权限安装执行。
+- 在Linux环境使用工具时，请确保使用前执行用户的umask值大于等于0027，否则可能会造成工具生成的数据文件和目录权限过大。
+- 在Linux环境使用工具时，用户须自行保证使用最小权限原则，如给工具输入的文件要求other用户不可写，在一些对安全要求更严格的功能场景下还需确保输入的文件group用户不可写。
 - 由于本工具依赖CANN，为保证安全，应使用同一低权限用户默认安装的CANN包，source命令执行后请不要随意修改set_env.sh中涉及的环境变量。
 - 本工具为开发调测工具，不建议在生产环境使用。
 
@@ -51,13 +51,13 @@
 
 **概述**
 
-PyTorch GPU2Ascend工具可将基于GPU的训练脚本迁移为支持NPU的脚本，大幅度提高脚本迁移速度，降低开发者的工作量。本样例可以让开发者快速体验自动迁移（推荐）和PyTorch GPU2Ascend工具的迁移效率。
+分析迁移工具可将基于GPU的训练脚本迁移为支持NPU的脚本，大幅度提高脚本迁移速度，降低开发者的工作量。本样例可以让开发者快速体验自动迁移（推荐）和PyTorch GPU2Ascend工具的迁移效率。
 
 本样例选用ResNet50模型，数据集为ImageNet。
 
 **环境准备**
 
-- 准备一台基于Atlas 训练系列产品的训练服务器，并安装对应的驱动和固件。驱动和固件的安装请参考《[CANN 软件安装指南](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_0000.html?Mode=PmIns&InstallType=netconda&OS=openEuler)》中的“[安装NPU驱动固件](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_0005.html?Mode=PmIns&InstallType=local&OS=openEuler)”章节。
+- 准备一台基于Atlas训练系列产品的训练服务器，并安装对应的驱动和固件。驱动和固件的安装请参考《[CANN 软件安装指南](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_0000.html?Mode=PmIns&InstallType=netconda&OS=openEuler)》中的“[安装NPU驱动固件](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_0005.html?Mode=PmIns&InstallType=local&OS=openEuler)”章节。
 - 安装开发套件包Ascend-cann-toolkit及ops算子包，具体请参考《[CANN 软件安装指南](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_0000.html?Mode=PmIns&InstallType=netconda&OS=openEuler)》的“[安装CANN](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_0008.html?Mode=PmIns&InstallType=local&OS=openEuler)”节点。
 - 以安装PyTorch 2.1.0版本为例，具体操作请参考《[Ascend Extension for PyTorch 软件安装指南](https://www.hiascend.com/document/detail/zh/Pytorch/730/configandinstg/instg/insg_0004.html)》的“[安装PyTorch](https://www.hiascend.com/document/detail/zh/Pytorch/730/configandinstg/instg/docs/zh/installation_guide/installation_via_binary_package.md)”章节，完成PyTorch框架和torch_npu插件的安装。
 - 使用PyTorch GPU2Ascend迁移前须执行如下命令安装依赖，如下命令如果使用非root用户安装，需要在安装命令后加上`--user`，例如：`pip3 install pandas --user`。
@@ -195,7 +195,7 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
     ```
 
     其中/home/xxx/analysis为待分析脚本路径，/home/xxx/analysis_output为分析结果输出路径，2.1.0为待分析脚本框架版本。
-
+      
     若`-m`参数指定的分析模式为dynamic_shape，分析任务完成后需参考[训练配置](#训练配置)对训练脚本进行修改，才能获取动态shape分析报告。
 
 
@@ -438,8 +438,8 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
     |migration_needed_op.csv|待迁移的API列表，列表中的API支持使用迁移工具进行迁移。|
     |unknown_op.csv|支持情况存疑的API列表。如果训练失败，可以到[昇腾开源社区](https://gitcode.com/Ascend/pytorch)求助。|
    
-    **图2**  不支持的API列表示例   
-    ![](figures/框架不支持的API列表示例.png)<a id="不支持的API列表示例2"></a> 
+    **图2**  不支持的API列表示例 <a id="不支持的API列表示例2"></a>     
+    ![](figures/框架不支持的API列表示例.png)
 
 
 - 分析模式为“affinity_apis“时，分析结果如下所示：
@@ -608,7 +608,7 @@ bash pytorch_gpu2npu.sh -i /home/train/ -o /home/out -v 2.1.0 [-s] distributed -
 5. 成功保存权重，说明保存权重功能迁移成功。
 6. 训练完成后，迁移工具自动保存权重成功，说明迁移成功。
 
-### 训练配置功能
+### 训练配置
 
 **功能说明**
 
@@ -621,7 +621,7 @@ bash pytorch_gpu2npu.sh -i /home/train/ -o /home/out -v 2.1.0 [-s] distributed -
 
 **使用示例**
 
-- 为了提升模型运行速度，建议开启使用二进制算子，请参考《[CANN 软件安装指南](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_0008.html?Mode=PmIns&InstallType=local&OS=openEuler&Software=cannToolKit)》中的“安装CANN”章节安装Toolkit开发套件包及ops算子包后，参考如下方式开启：
+- 为了提升模型运行速度，建议开启使用二进制算子，请参考《[CANN 软件安装指南](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_0000.html?Mode=PmIns&InstallType=local&OS=openEuler)》中的“[安装CANN](https://www.hiascend.com/document/detail/zh/canncommercial/850/softwareinst/instg/instg_0008.html?Mode=PmIns&InstallType=local&OS=openEuler)”章节安装Toolkit开发套件包及ops算子包后，参考如下方式开启：
     - 单卡场景下，修改训练入口文件例如main.py文件，在import torch_npu下方添加如下代码。
 
         ```python
