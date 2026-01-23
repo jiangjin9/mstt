@@ -549,12 +549,12 @@ bash pytorch_analyse.sh -i <input> -o <output> -v <version> [-m <mode>] [-env <e
 
 ```shell
 #单卡
-bash pytorch_gpu2npu.sh -i /home/train/ -o /home/out -v 2.1.0 [-s]
+bash pytorch_gpu2npu.sh -i <input> -o <output> -v <version> [-s]
 #分布式
-bash pytorch_gpu2npu.sh -i /home/train/ -o /home/out -v 2.1.0 [-s] distributed -m /home/train/train.py [-t model]
+bash pytorch_gpu2npu.sh -i <input> -o <output> -v <version>  [-s] distributed -m [-t <model>]
 ```
 
-“[]”表示可选参数，实际使用可不用添加。
+其中“[]”表示可选参数，实际使用可不用添加；“<>”表示变量。
 
 **参数说明**
 
