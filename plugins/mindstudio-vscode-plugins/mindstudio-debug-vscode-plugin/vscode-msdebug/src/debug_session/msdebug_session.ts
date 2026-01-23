@@ -99,7 +99,7 @@ class MsDebugDebugSession extends DebugSessionExt {
 				initLogger();
 			}
 
-			if (!args.skipEnvCheck){
+			if (!args.skipEnvCheck && !msdebugMiPath.includes('gdb')){
 				checkAndPrintPostLoadMessage(this.miDebugger.envs, (msg)=>this.miDebugger.log("console", msg));
 			}
 
