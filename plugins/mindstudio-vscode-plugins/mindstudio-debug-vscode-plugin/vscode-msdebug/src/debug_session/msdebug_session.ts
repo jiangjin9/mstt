@@ -51,6 +51,8 @@ class MsDebugDebugSession extends DebugSessionExt {
 	}
 
 	protected async launchRequest(response: DebugProtocol.LaunchResponse, args: LaunchRequestArguments): Promise<void> {
+		args.skipEnvCheck = true;
+
 		if (args.type == 'msdebug-coredump') {
 			try {
 				let envs = processEnv(args.environment, args.environmentScripts);

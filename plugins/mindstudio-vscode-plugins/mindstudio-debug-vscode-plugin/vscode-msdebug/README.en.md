@@ -124,7 +124,6 @@ sha256sum Ascend.MindStudio-Debug-VSCode-Plugin-{version}.vsix # 验证vsix包�
 * `targetArgs` 可选配置，被调试的算子可执行文件的参数列表。举例`"targetArgs": ["arg1","arg2"]`，底层msdebug-mi调试命令调用效果等价于: `# msdebug ${target} ${arg1} ${arg2}`，若不配置target和targetArgs的绝对路径，则默认加上cwd的路径前缀。
 * `printMiInput` 可选配置，打印msdebug-mi的输入命令日志。默认为false建议不配置，避免生成大量冗余日志
 * `printMiOutput` 可选配置，打印msdebug-mi的命令输出信息日志。默认为false建议不配置，避免生成大量冗余日志
-* `skipEnvCheck` 可选配置，插件初始化加载时是否跳过环境校验。默认为false建议不配置
 * `enableLog` 可选配置，是否归档debug console生成的日志打印，用于问题定位，日志位置为vscode-server目录下的msdebuglogs/msdebug.log。默认为false建议不配置
 * `msdebugMiPath` 可选配置，调试器路径，不配置默认为$ASCEND_TOOLKIT_HOME/tools/msdebug/bin/msdebug-mi
 * `environmentScripts` 可选配置，为包含msdebug启动所需的环境变量的脚本数组(默认支持配置内容仅含export key=value的脚本文件，而含复杂逻辑脚本的environmentScripts配置方法参考[快速使用-第6点](#999))，依次加载数组中各脚本中的环境变量。若有重复设置可能会产生值覆盖。
@@ -179,7 +178,7 @@ sha256sum Ascend.MindStudio-Debug-VSCode-Plugin-{version}.vsix # 验证vsix包�
 }
 ```
 * launch.json参数说明
-  * 原先type=msdebug-mi配置参数继承：name、type（值不同）、requtest、cwd、msdebugMiPath、printMiInput、printMiOutput、environment、environmentScripts、enableLog、skipEnvCheck.
+  * 原先type=msdebug-mi配置参数继承：name、type（值不同）、requtest、cwd、msdebugMiPath、printMiInput、printMiOutput、environment、environmentScripts、enableLog.
   * 新增`dumpfilePath`参数：必要配置项，coredump文件路径（和`cwd`配置共同组合成coredump文件的绝对路径，也可单独设成绝对路径）。建议设置前`检查下coredump文件是否具备执行权限！！`
   * 新增`operatorObjectFile`参数：可选配置项，coredump文件对应的含有源码信息的.o目标文件，必须是绝对路径。配置该参数后，查看算子调用堆栈backtrace功能时，可显示和跳转到堆栈对应的精确代码位置
 * 使用方法：
