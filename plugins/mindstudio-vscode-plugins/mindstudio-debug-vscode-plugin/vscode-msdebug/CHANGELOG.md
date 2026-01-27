@@ -2,9 +2,21 @@
 
 All notable changes to the "MindStudio Debug VSCode Plugin" extension will be documented in this file.
 
-## [v1.0.8] - 2026-01-14
+## [v1.0.8] - 2026-01-27
+
+### Fixed
+
+- 跳过解析异常的环境变量行配置
+- 环境检查默认关闭
+- 环境检查跳过gdb
+- 修复环境配置文件读取失败
+
+### Changed
+
+- 内存位置取消disabled
 
 ### Added
+
 - 支持CPU域调试功能
 
 ## [v1.0.7] - 2025-12-08
