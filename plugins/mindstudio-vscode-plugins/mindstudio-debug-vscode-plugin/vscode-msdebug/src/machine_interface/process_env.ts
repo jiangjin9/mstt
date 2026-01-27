@@ -93,7 +93,7 @@ function readEnvFile(envFiles: string[]): Map<string, string>[] {
         let fileContent = readFileContent(filePath);
         let fileLines = fileContent.split(/\r?\n/);
         for (let fileLine of fileLines) {
-            if (fileLine.trim() == "") {
+            if (fileLine.trim() == "" || !fileLine.includes('=')) {
                 continue;
             }
 

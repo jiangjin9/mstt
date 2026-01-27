@@ -39,7 +39,7 @@ const app = Vue.createApp({
     components: { TableComponent },
     template: `
     <div class="control" v-if="!isError">
-        <el-select size="small" :disabled="isCustomStatus" v-model="position" placeholder="请选择内存地址" style="width: 180px">
+        <el-select size="small" v-model="position" placeholder="请选择内存地址" style="width: 180px">
             <template #prefix>内存位置: </template>
             <el-option
                 v-for="item in positions"
