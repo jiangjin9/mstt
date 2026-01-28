@@ -5,14 +5,14 @@
 
 use std::time::{Duration, Instant};
 use smallvec::{SmallVec, smallvec};
-use crate::gspan::models::{dfs_code::{DFSCode, DFSEntry}, graph::Graph};
+use crate::gspan::models::{dfs::DFS, dfs_code::DFSCode, graph::Graph};
 use super::task::{Checkpoint, MatchResult, StackFrame, FastMapping};
 
 #[inline]
 fn find_forward_candidates(
     graph: &Graph,
     mapping: &FastMapping,
-    dfs: &DFSEntry,
+    dfs: &DFS,
 ) -> SmallVec<[usize; 8]> {
     let u_data = mapping.data[dfs.from];
     let mut candidates: SmallVec<[usize; 8]> = SmallVec::new();
@@ -28,7 +28,7 @@ fn find_forward_candidates(
 fn check_backward_edge(
     graph: &Graph,
     mapping: &FastMapping,
-    dfs: &DFSEntry,
+    dfs: &DFS,
 ) -> bool {
     let u_data = mapping.data[dfs.from];
     let v_data = mapping.data[dfs.to];
