@@ -23,7 +23,6 @@ from ..utils.global_state import GraphState
 
 
 def check_file_type(func):
-
     def wrapper(*args, **kwargs):
         try:
             if len(args) <= 0:

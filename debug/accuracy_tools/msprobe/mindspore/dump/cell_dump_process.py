@@ -46,7 +46,10 @@ KEY_FORWARD = CoreConst.FORWARD
 KEY_BACKWARD = CoreConst.BACKWARD
 KEY_INPUT = CoreConst.INPUT
 KEY_OUTPUT = CoreConst.OUTPUT
-KEY_DUMP_TENSOR_DATA = "dump_tensor_data/"
+if (ms.__version__ > "2.7.0"):
+    KEY_DUMP_TENSOR_DATA = "dump_tensor_data/"
+else:
+    KEY_DUMP_TENSOR_DATA = "dump_tensor_data_"
 KEY_STATISTIC_CSV = "statistic.csv"
 KEY_TD_FLAG = "td_flag"
 # 设置落盘文件检测超时时间
@@ -602,6 +605,9 @@ def is_download_finished(directory, save_flag):
 def process_step(dump_path, flag_path, step, step_list):
     if step_list and step not in step_list:
         return
+
+    global dump_task
+    dump_task = CoreConst.TENSOR
 
     if not os.path.exists(dump_path):
         logger.warning('No grap cell data is dumped.')

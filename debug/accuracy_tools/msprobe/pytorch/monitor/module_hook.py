@@ -169,7 +169,7 @@ class TrainerMon:
         self.ratio_heatmap_visualizer = defaultdict(HeatmapVisualizer)
         self.fsdp_post_backward_hook = None
         self.fsdp2_foreach_reduce = None
-        self.config_timestamp = 0  # 后面有校验时间戳, 首次监控无需为了更新config文件时间戳而去改, 可通过dynamic_on开关直接打开
+        self.config_timestamp = 0  # 后面有校验时间戳, 首次监测无需为了更新config文件时间戳而去改, 可通过dynamic_on开关直接打开
         self.config = load_json(config_file_path)
         validate_config(self.config)
 
@@ -210,7 +210,7 @@ class TrainerMon:
         self.optimizer_mon = None
         self.optimizer_trans = None
 
-        # TYPE3: 会随着训练中途config配置更新或监控状态改变而重置的变量
+        # TYPE3: 会随着训练中途config配置更新或监测状态改变而重置的变量
         self.module_fwd_hook_context_by_module = defaultdict(ModuleHookContext)
         self.module_bwd_hook_context_by_module = defaultdict(ModuleHookContext)
         self.feature_hook_context_by_module = defaultdict(FeatureHookContext)
@@ -1254,7 +1254,7 @@ class TrainerMon:
             def wrapper(fsdp_params, unsharded_grads, *unused):
                 grad_dict = {}
                 for param, grad in zip(fsdp_params, unsharded_grads):
-                    tag = self.name2tag.get(self.origin2squash[param._param_fqn], {}).get(MonitorConst.PRE_GRAD)
+                    tag = self.name2tag.get(self.origin2squash.get(param._param_fqn)).get(MonitorConst.PRE_GRAD)
                     if tag is None:
                         continue
                     grad_dict[tag] = grad

@@ -277,6 +277,7 @@ class Const:
     DTENSOR_TYPE = "torch.distributed.tensor.DTensor"
     FAKE_TENSOR_TYPE = "torch._subclasses.fake_tensor.FakeTensor"
     AC_TENSOR_TYPE = "torch.distributed._functional_collectives.AsyncCollectiveTensor"
+    NESTED_TENSOR_TYPE = "torch.nested._internal.nested_tensor.NestedTensor"
 
     SUPPORT_API_FILE_NAME = "support_wrap_ops.yaml"
 
@@ -289,6 +290,7 @@ class Const:
     PT_API_TYPE_NPU = "torch_npu"
     PT_API_TYPE_ATEN = "aten"
     PT_API_TYPE_DIST = "distributed"
+    PT_API_TYPE_DIST_C10D = "distributed_c10d"
     PT_API_TYPE_NPU_DIST = "npu_distributed"
     PT_API_TYPE_MINDSPEED = "mindspeed"
 
@@ -323,6 +325,7 @@ class Const:
             PT_API_TYPE_NPU: PT_API_TYPE_NPU,
             PT_API_TYPE_ATEN: PT_API_TYPE_ATEN,
             PT_API_TYPE_DIST: PT_API_TYPE_DIST,
+            PT_API_TYPE_DIST_C10D: PT_API_TYPE_DIST,
             PT_API_TYPE_NPU_DIST: PT_API_TYPE_NPU_DIST,
             PT_API_TYPE_MINDSPEED: PT_API_TYPE_MINDSPEED
         },
@@ -353,6 +356,7 @@ class Const:
             PT_API_TYPE_NPU: NPU_API_TYPE_PREFIX,
             PT_API_TYPE_ATEN: ATEN_API_TYPE_PREFIX,
             PT_API_TYPE_DIST: DIST_API_TYPE_PREFIX,
+            PT_API_TYPE_DIST_C10D: DIST_API_TYPE_PREFIX,
             PT_API_TYPE_NPU_DIST: DIST_API_TYPE_PREFIX,
             PT_API_TYPE_MINDSPEED: MINDSPEED_API_TYPE_PREFIX
         },
@@ -731,7 +735,7 @@ class FileCheckConst:
     DB_SUFFIX = '.db'
     MAX_PKL_SIZE = 1073741824  # 1 * 1024 * 1024 * 1024
     MAX_NUMPY_SIZE = 10737418240  # 10 * 1024 * 1024 * 1024
-    MAX_JSON_SIZE = 1073741824  # 1 * 1024 * 1024 * 1024
+    MAX_JSON_SIZE = 10737418240  # 10 * 1024 * 1024 * 1024
     MAX_PT_SIZE = 10737418240  # 10 * 1024 * 1024 * 1024
     MAX_CSV_SIZE = 1073741824  # 1 * 1024 * 1024 * 1024
     MAX_XLSX_SIZE = 1073741824  # 1 * 1024 * 1024 * 1024
